@@ -202,7 +202,9 @@ class WheelLegRunner(OnPolicyRunner):
             extra["mixed_curriculum"] = env.mixed_curriculum.state_dict()
         super().save(path, extra)
 
-    def load(self, path: str, load_optimizer: bool = True, map_location=None) -> dict:
+    def load(
+        self, path: str, load_optimizer: bool = True, map_location=None, *, restore_curriculum: bool = True
+    ) -> dict:
         checkpoint = torch.load(path, map_location=map_location or "cpu", weights_only=True)
         infos = checkpoint["infos"]
         if not infos or infos.get("observation_contract") != self.observation_contract():
@@ -213,6 +215,8 @@ class WheelLegRunner(OnPolicyRunner):
             self.alg.encoder_optimizer.load_state_dict(infos["encoder_optimizer_state_dict"])
             self.alg.set_ppo_lr(self.alg.optimizer.param_groups[0]["lr"])
         self.current_learning_iteration = checkpoint["iter"]
+        if not restore_curriculum:
+            return infos  # Keep the newly constructed environment's curriculum, not fresh model/optimizers.
         env = self.env.unwrapped
         if env.shu is not None:
             env.shu.load_curriculum_state_dict(infos["shu_curriculum"])

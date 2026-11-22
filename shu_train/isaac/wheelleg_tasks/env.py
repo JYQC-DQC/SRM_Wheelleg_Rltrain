@@ -70,6 +70,9 @@ class WheelLegEnv(DirectRLEnv):
         self.nominal_friction = torch.tensor(t.shared["joint_coulomb_friction"], device=d)
         self.nominal_dynamic_friction = torch.tensor(t.shared["joint_dynamic_friction"], device=d)
         self.nominal_viscous_friction = torch.tensor(t.shared["joint_viscous_friction"], device=d)
+        if self.family == "p1" and not cfg.evaluation:
+            # One set of internal joint losses per simulated chassis, including across episode resets.
+            self._randomize_joint_friction(torch.arange(n, device=d))
         self.kp = torch.tensor(t.policy.kp, device=d).expand(n, -1).clone()
         self.kd = torch.tensor(t.policy.kd, device=d).expand(n, -1).clone()
         self.output_scale = torch.ones(n, 6, device=d)
@@ -980,6 +983,21 @@ class WheelLegEnv(DirectRLEnv):
         beam_start[:, 0] += p["beam_offset_from_entrance_m"]
         return tunnel_geometry(bounds, beam_start, beam_start[:, 2] + self.beam_top_z, p)
 
+    def _randomize_joint_friction(self, ids: torch.Tensor) -> None:
+        n, d = len(ids), self.device
+        r = self.training.shared["randomization"]
+        static_friction = self.nominal_friction.expand(n, -1).clone()
+        dynamic_friction = self.nominal_dynamic_friction.expand(n, -1).clone()
+        viscous_friction = self.nominal_viscous_friction.expand(n, -1).clone()
+        static_friction[:, self.legs] += uniform(r["hip_static_friction_add"], (n, 4), d)
+        dynamic_friction[:, self.legs] += uniform(r["hip_dynamic_friction_add"], (n, 4), d)
+        viscous_friction[:, self.legs] += uniform(r["hip_viscous_friction_add"], (n, 4), d)
+        static_friction[:, self.wheel_channels] += uniform(r["wheel_static_friction_add"], (n, 2), d)
+        dynamic_friction = torch.minimum(dynamic_friction, static_friction)
+        self.robot.write_joint_friction_coefficient_to_sim(static_friction, joint_ids=self.joints, env_ids=ids)
+        self.robot.write_joint_dynamic_friction_coefficient_to_sim(dynamic_friction, joint_ids=self.joints, env_ids=ids)
+        self.robot.write_joint_viscous_friction_coefficient_to_sim(viscous_friction, joint_ids=self.joints, env_ids=ids)
+
     def _randomize_controls(self, ids: torch.Tensor) -> None:
         t, n, d = self.training, len(ids), self.device
         r = t.shared["randomization"]
@@ -1003,17 +1021,8 @@ class WheelLegEnv(DirectRLEnv):
                 self.obs_delay.set_time_lag(t.settings["evaluation"]["observation_delay_steps"], ids)
             self.act_delay.set_time_lag(t.settings["evaluation"]["action_delay_steps"], ids)
             return
-        static_friction = self.nominal_friction.expand(n, -1).clone()
-        dynamic_friction = self.nominal_dynamic_friction.expand(n, -1).clone()
-        viscous_friction = self.nominal_viscous_friction.expand(n, -1).clone()
-        static_friction[:, self.legs] += uniform(r["hip_static_friction_add"], (n, 4), d)
-        dynamic_friction[:, self.legs] += uniform(r["hip_dynamic_friction_add"], (n, 4), d)
-        viscous_friction[:, self.legs] += uniform(r["hip_viscous_friction_add"], (n, 4), d)
-        static_friction[:, self.wheel_channels] += uniform(r["wheel_static_friction_add"], (n, 2), d)
-        dynamic_friction = torch.minimum(dynamic_friction, static_friction)
-        self.robot.write_joint_friction_coefficient_to_sim(static_friction, joint_ids=self.joints, env_ids=ids)
-        self.robot.write_joint_dynamic_friction_coefficient_to_sim(dynamic_friction, joint_ids=self.joints, env_ids=ids)
-        self.robot.write_joint_viscous_friction_coefficient_to_sim(viscous_friction, joint_ids=self.joints, env_ids=ids)
+        if p1_controls is None:
+            self._randomize_joint_friction(ids)
         gain_range = (p1_controls if p1_controls is not None else r)["gain_scale"]
         self.kp[ids] *= uniform(gain_range, (n, 6), d)
         self.kd[ids] *= uniform(gain_range, (n, 6), d)

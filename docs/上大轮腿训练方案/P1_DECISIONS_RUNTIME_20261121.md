@@ -1,6 +1,6 @@
 # P1 本轮定案与尚未改变的设计（2026-11-21）
 
-本页更新上一轮的[核对表](P1_REVIEW_FOLLOWUP_20261121.md)。B 保留关节内部摩擦幅值；启动/每回合的抽样时机本轮不改；H 仅核实出处，未把评测工况、选模门槛或续训改动视作批准。仅核实 P1 三阶段；P2/P3 的专项调度不因此重写。
+本页更新上一轮的[核对表](P1_REVIEW_FOLLOWUP_20261121.md)。2026-11-22 最终补充（P1 三阶段）：关节内部摩擦只在每个并行训练环境创建时独立抽一次，该次运行内跨回合保持，评估用标称摩擦；增量幅值不改。PPO 采用当前默认配方。续训允许恢复或重置当前阶段课程，不加新的跨阶段一致性检查。固定评测用例暂不定，以负责人手动 sim2sim 为主。详见[训练交接](TRAINING.md)。
 
 ## 本轮明确的修改
 
@@ -22,10 +22,10 @@
 
 **5 纵速（已确认）。** 所有 P1 “驾驶误差”统一成有符号水平航向速度 `v_h = v_world,x cos(yaw) + v_world,y sin(yaw)` 减当拍实际下发（已限幅）vx。直行/倒车、坡面、台阶斜入统一；不把跳动的 vz、车身俯仰或轮空转当作推进。它不是坡面弧长速度：25°坡上沿坡 2 m/s 仅对应约 1.81 m/s 水平速度，要达到 2 m/s 水平需约 2.21 m/s 沿坡。若主控定义的是“沿地表行驶速度”则是另一种任务，坡面局部切线只能在接触/坡向可信时定义，越阶不应靠扫描法线逐拍跳变切换目标。建议只保留一套水平驾驶正/负奖；附加沿坡速度先作诊断，不加第二个奖；按车体真实 yaw 投影，不锁成世界 X，也不改各校独立台阶课程的 body-vx 指标或 encoder 的三轴 body 速度监督。评估/critic 驾驶误差、训练奖与片段统计复用水平航向投影。斜入角是车头与阶沿法向夹角，不是机体速度与车头夹角；水平且沿车头行驶时机体系 vx 没有 cos(斜入角) 衰减。真实俯仰/垂速耦合、打滑或受阻会影响机体系跟踪指标；该指标仅在未位移升行时决定降行，不是 PPO 奖励。
 
-**H PPO。** 华南虎 26 国赛车 flat 与 mixed 的冻结 agent.yaml 均明确 5 epochs、4 minibatches；复旦 Upstairs v2 的 legged_robot_config.py 也是 5、4。是一次采集后把数据分 4 份，打乱重复 5 轮，对应 20 次 PPO minibatch 更新，不是 5 次训练。华南虎发布版每环境 rollout 为 24 步，上大为 48 步，不是完全复制两校的训练预算。评测用例与最终放行门槛依然由负责人确认。
+**H PPO。** 华南虎 26 国赛车 flat 与 mixed 的冻结 agent.yaml 均明确 5 epochs、4 minibatches；复旦 Upstairs v2 的 legged_robot_config.py 也是 5、4。是一次采集后把数据分 4 份，打乱重复 5 轮，对应 20 次 PPO minibatch 更新，不是 5 次训练。华南虎发布版每环境 rollout 为 24 步，上大为 48 步，不是完全复制两校的训练预算。本轮已确认保留现行 PPO 配方；固定评测用例暂不定，不增加发布门槛。
 
 参照：[华南虎 flat 冻结事件](../../../wheeled-legged_RL/pretrained/26_infantry/flat_and_rotation/2026-07-29_23-20-03/params/env.yaml#L404)、[华南虎 mixed 冻结事件](../../../wheeled-legged_RL/pretrained/26_infantry/rough_rotation_stair/2026-07-30_09-16-27/params/env.yaml#L408)、[华南虎 PPO](../../../wheeled-legged_RL/pretrained/26_infantry/rough_rotation_stair/2026-07-30_09-16-27/params/agent.yaml#L36)、[复旦 Upstairs v2 PPO](../../../fudan_rl_wheel_leg/plane/logs/wheel_legged/上台阶3_angz+添加随机地形，进一步训练v2/legged_robot_config.py#L298)、[上大接口及两校输入核对](INTERFACE.md)。
 
 **华南虎地面预设核查：** 发布 flat 的 0.2 s 零力矩释放不是接触免罚或免终止时间。V14 在平地以机身、腿连杆、云台、导轮为非期望名单，任一超 3 N 即触发二值项（−2）；普通接触终止名单是机身、云台、导轮。带云台非平地的终止名单可缩为云台，这是地形配置，不是预设恢复特例。上大保留自己已定的起身例外，不能将其归因于华南虎。[V14 名单代码](../../../wheeled-legged_RL/source/agent_tasks/agent_tasks/direct/wheelbipe/wheelbipe_V14/env.py#L118) · [接触计分](../../../wheeled-legged_RL/source/agent_tasks/agent_tasks/direct/wheelbipe/wheelbipe25_v3/env.py#L3929)。
 
-**B 辨识边界：** 扫频用于动态响应；参考[整车辨识手册 §4.4–4.7](../SWEEP_IDENT.md)，正反向多档匀速往返主要辨识等效库仑与黏性摩擦，另做静止缓升扭矩找起动摩擦，控制负载、温度与气弹簧影响。单次整腿扫频不能把每个被动铰链摩擦唯一拆开，也不能直接得到域随机化的幅值。
+**B 辨识边界（已定启动时抽样）：** 扫频用于动态响应；参考[整车辨识手册 §4.4–4.7](../SWEEP_IDENT.md)，正反向多档匀速往返主要辨识等效库仑与黏性摩擦，另做静止缓升扭矩找起动摩擦，控制负载、温度与气弹簧影响。单次整腿扫频不能把每个被动铰链摩擦唯一拆开，也不能直接得到域随机化的幅值。

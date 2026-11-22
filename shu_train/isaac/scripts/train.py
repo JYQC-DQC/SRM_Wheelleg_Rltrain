@@ -21,7 +21,14 @@ def main() -> None:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--resume", type=Path, help="Restore this task's policy, critic, optimizer and iteration")
     group.add_argument("--initialize-from", type=Path, help="Transfer the Actor and velocity encoder to a fresh stage")
+    parser.add_argument(
+        "--reset-curriculum",
+        action="store_true",
+        help="With P1 --resume: restart only the current stage curriculum; keep both optimizers and iteration",
+    )
     args, _ = parser.parse_known_args()
+    if args.reset_curriculum and (not args.resume or TASKS[args.task].policy != "p1"):
+        parser.error("--reset-curriculum is a P1 --resume option")
     path = (
         args.policy
         or Path(__file__).resolve().parents[2] / f"config/policies/{TASKS[args.task].policy}/policy_meta.yaml"
@@ -109,6 +116,7 @@ def main() -> None:
         num_envs=num_envs,
         iterations=iterations,
         resume=str(args.resume) if args.resume else None,
+        resume_curriculum=("restart" if args.reset_curriculum else "continue") if args.resume else None,
         initialize_from=str(args.initialize_from) if args.initialize_from else None,
         control_hz=cfg.robot.control_hz,
         policy_hz=cfg.robot.policy_hz,
@@ -145,7 +153,11 @@ def main() -> None:
                 old = json.loads((args.resume.parent / "params/run.json").read_text(encoding="utf-8"))
                 if old["task"] != args.task or old["obs_version"] != cfg.policy.obs_version:
                     raise ValueError("--resume requires the same task and observation contract; use --initialize-from")
-                runner.load(str(args.resume), load_optimizer=True)
+                runner.load(str(args.resume), load_optimizer=True, restore_curriculum=not args.reset_curriculum)
+                if TASKS[args.task].policy == "p1" and not args.reset_curriculum:
+                    # Wrapper initialized the scene before loading. First training actions must see
+                    # commands/birth heights/terrain rows sampled from the restored difficulty.
+                    wrapped.reset()
                 runner.current_learning_iteration += 1
                 env.training_iteration_offset = runner.current_learning_iteration
             elif args.initialize_from:

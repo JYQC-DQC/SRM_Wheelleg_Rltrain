@@ -411,12 +411,13 @@ def test_p1_reset_randomizes_training_latency_and_actuators_but_uses_fixed_eval_
     env.training.settings = dict(loaded.settings, evaluation={"action_delay_steps": 7})
     env.training.policy = SimpleNamespace(kp=[3.0] * 6, kd=[0.2] * 6)
     env.nominal_friction = env.nominal_dynamic_friction = env.nominal_viscous_friction = torch.zeros(6)
+    friction_writes = []
     for name in (
         "write_joint_friction_coefficient_to_sim",
         "write_joint_dynamic_friction_coefficient_to_sim",
         "write_joint_viscous_friction_coefficient_to_sim",
     ):
-        setattr(env.robot, name, lambda *args, **kwargs: None)
+        setattr(env.robot, name, lambda values, **kwargs: friction_writes.append(values.clone()))
     for name in ("collision_remaining", "push_remaining", "push_timer", "collision_timer"):
         setattr(env, name, torch.zeros(N))
     for name in ("collision_force", "push_force", "push_torque"):
@@ -425,8 +426,12 @@ def test_p1_reset_randomizes_training_latency_and_actuators_but_uses_fixed_eval_
     # Fixture normally bypasses control randomization. Exercise the real base method.
     randomize = runtime[0]._randomize_controls
     ids = torch.arange(N)
+    env._randomize_joint_friction(ids)  # P1 startup writes three material properties once.
+    assert len(friction_writes) == 3 and friction_writes[0][:, 0].unique().numel() > 1
+    assert (friction_writes[1] <= friction_writes[0]).all()
     for _ in range(4):
         randomize(env, ids)
+        assert len(friction_writes) == 3
         assert not env.obs_delay.time_lags.any()
         assert ((env.act_delay.time_lags >= 0) & (env.act_delay.time_lags <= 5)).all()
     assert env.act_delay.time_lags.unique().numel() > 1

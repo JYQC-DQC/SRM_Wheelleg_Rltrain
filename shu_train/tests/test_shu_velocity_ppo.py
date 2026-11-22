@@ -155,6 +155,12 @@ def test_ppo_updates_and_checkpoint_resume(tmp_path, monkeypatch):
     runner.save(str(path))
     deployed = load_actor(path, policy)
     torch.testing.assert_close(deployed(obs["policy"], obs["history"]), net.act_inference(obs))
+    restart = make_runner(policy, "p1-flat")
+    restart.load(str(path), restore_curriculum=False)
+    assert not hasattr(restart.env, "restored")
+    assert restart.current_learning_iteration == 17 and restart.alg.optimizer.state_dict()["state"]
+    assert restart.alg.encoder_optimizer.state_dict()["state"]
+    torch.testing.assert_close(restart.alg.policy.act_inference(obs), net.act_inference(obs))
     resumed = make_runner(policy, "p1-flat")
     resumed.load(str(path))
     assert resumed.current_learning_iteration == 17
