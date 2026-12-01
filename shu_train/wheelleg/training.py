@@ -640,16 +640,17 @@ def _validate_training(cfg: TrainingConfig) -> None:
     for key in (
         "joint_lower_rad",
         "joint_upper_rad",
-        "no_load_speed_rad_s",
-        "saturation_torque_nm",
+        "wheel_no_load_speed_rad_s",
+        "wheel_saturation_torque_nm",
     ):
         values = cfg.shared[key]
-        if len(values) != 6:
-            raise ValueError(f"robot.training.{key}: expected 6 logical joint channels")
+        expected = 2 if key.startswith("wheel_") else 6
+        if len(values) != expected:
+            raise ValueError(f"robot.training.{key}: expected {expected} channels")
         for value in values:
             if value is not None and (type(value) not in (float, int) or not isfinite(value)):
                 raise ValueError(f"robot.training.{key}: expected finite numbers or null")
-    for key in ("no_load_speed_rad_s", "saturation_torque_nm"):
+    for key in ("wheel_no_load_speed_rad_s", "wheel_saturation_torque_nm"):
         if any(x is not None and x <= 0 for x in cfg.shared[key]):
             raise ValueError(f"{key}: expected positive output-shaft units or null")
     for i in cfg.robot.leg_indices:

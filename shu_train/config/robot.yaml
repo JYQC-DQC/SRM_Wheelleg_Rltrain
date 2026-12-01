@@ -399,8 +399,8 @@ training:
       - [0.7654, 0.6506, 0.6506, 0.6519, 0.2954, 0.647]
       - [0.6018, 0.8276, 0.7349, 0.8167, 0.3357, 0.6262, 0.8105]
       - [0.4858, 0.8801, 0.3687, 0.5322, 0.4956, 0.8459]
-  no_load_speed_rad_s: [16.0, 16.0, 70.0, 16.0, 16.0, 72.0]  # training proxy, not measured no-load speeds
-  saturation_torque_nm: [40.0, 40.0, 5.0, 40.0, 40.0, 5.0]  # training intercepts, not measured stall torques
+  wheel_no_load_speed_rad_s: [70.0, 72.0]  # training proxy, not measured no-load speeds
+  wheel_saturation_torque_nm: [5.0, 5.0]  # training intercepts, not measured stall torques
   wheel_speed_limit_rad_s: 68.0  # absolute wheel velocity target cap, not a measured or physical limit
   passive_damping: 0.0       # J001 zero drive damping for unpowered axes; not a bearing-loss measurement
   passive_effort_limit: 0.0  # no passive PD effort, not a limit on constraint/contact forces

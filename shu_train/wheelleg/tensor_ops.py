@@ -82,13 +82,16 @@ def motor_torque(
     no_load_speed: torch.Tensor,
     wheels: list[int],
 ) -> torch.Tensor:
-    """Signed DC envelope; opposing/braking torque remains available at high speed."""
+    """Hip PD is torque-limited only; wheels retain the signed DC drive envelope."""
     position_error = q_target - q
     position_error[:, wheels] = 0
     effort = kp * position_error + kd * (qd_target - qd)
-    top = torch.minimum(saturation * (1 - qd / no_load_speed), limit).clamp_min(0)
-    bottom = torch.maximum(saturation * (-1 - qd / no_load_speed), -limit).clamp_max(0)
-    return torch.maximum(torch.minimum(effort, top), bottom)
+    command = effort.clamp(-limit, limit)
+    ratio = qd[:, wheels] / no_load_speed
+    top = (saturation * (1 - ratio)).clamp_min(0)
+    bottom = (saturation * (-1 - ratio)).clamp_max(0)
+    command[:, wheels] = command[:, wheels].clamp(bottom, top)
+    return command
 
 
 def slew(current: torch.Tensor, target: torch.Tensor, rate: torch.Tensor | float, dt: float) -> torch.Tensor:

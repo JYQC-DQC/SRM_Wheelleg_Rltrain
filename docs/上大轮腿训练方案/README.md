@@ -7,7 +7,7 @@
 - [1127 执行器辨识、力矩/弹簧/接触阈值与 USD 标定](1127_DYNAMICS.md)
 - [第 3 项｜J001 主轮 Fz 与地面预设被动释放](J001_CONTACT_RELEASE_20261201.md)
 - [第 1、2 项｜J001 四髋工作域、全出生域与 1129 碰撞对照](J001_SPAWN_ENVELOPE.md)
-- [第 4 项｜六轴训练动力包络估值与 MuJoCo 对照](ACTUATOR_ENVELOPE_20261201.md)
+- [第 4 项｜四髋仅限力矩、轮端速度降额与历史 MuJoCo 对照](ACTUATOR_ENVELOPE_20261201.md)
 
 - [P1 最近决定：时序修正、诊断、域随机化、跨格和纵速口径](P1_DECISIONS_RUNTIME_20261121.md)
 

@@ -79,7 +79,7 @@ def test_startup_mass_and_material_targets(make_env_cfg, task, evaluation):
         active_joint_names=data["joint_order"],
         spring_joint_names=["spring_l", "spring_r"],
     )
-    shared["saturation_torque_nm"] = [1] * 6
+    shared["wheel_saturation_torque_nm"] = [1] * 2
     shared["spring"]["force_limit_n"] = [1, 1]
     stage = {}
     if task == "p1-stairs":

@@ -97,8 +97,8 @@ class WheelLegEnv(DirectRLEnv):
         self.kp = torch.tensor(t.policy.kp, device=d).expand(n, -1).clone()
         self.kd = torch.tensor(t.policy.kd, device=d).expand(n, -1).clone()
         self.torque_limit = torch.tensor(t.policy.torque_limit_nm, dtype=torch.float32, device=d)
-        self.saturation = torch.tensor(t.shared["saturation_torque_nm"], device=d)
-        self.no_load_speed = torch.tensor(t.shared["no_load_speed_rad_s"], device=d)
+        self.saturation = torch.tensor(t.shared["wheel_saturation_torque_nm"], device=d)
+        self.no_load_speed = torch.tensor(t.shared["wheel_no_load_speed_rad_s"], device=d)
         self.power_scale = torch.ones(n, 1, device=d)
         self.voltage = torch.ones(n, 1, device=d)
         self.spring_bias = self.dynamics.f20_bias

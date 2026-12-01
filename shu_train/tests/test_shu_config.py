@@ -122,7 +122,7 @@ def test_j001_simulation_keeps_runtime_calibration_separate_from_deployment(tmp_
     for key in ("joint_lower_rad", "joint_upper_rad"):
         for i in range(6):
             assert (f"robot.training.{key}[{i}]" in sim) == (i in cfg.robot.leg_indices)
-    for key in ("no_load_speed_rad_s", "saturation_torque_nm"):
+    for key in ("wheel_no_load_speed_rad_s", "wheel_saturation_torque_nm"):
         assert not any(field.startswith(f"robot.training.{key}") for field in sim)
     assert {"hip_torque_calibration_and_envelope", "wheel_torque_calibration_and_envelope"} <= deployment - sim
 

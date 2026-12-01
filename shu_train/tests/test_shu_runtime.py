@@ -305,8 +305,8 @@ def make_runtime(runtime, stage, proof=None):
         airborne=dict(contact_force_n=2.0),
         critic_torque_scale=0.05,
         wheel_speed_limit_rad_s=30.0,
-        no_load_speed_rad_s=(100.0,) * 6,
-        saturation_torque_nm=(8.0,) * 6,
+        wheel_no_load_speed_rad_s=(100.0,) * 2,
+        wheel_saturation_torque_nm=(8.0,) * 2,
         spring=dict(
             direction=(1, -1),
             reference_q_m=(0.0, 0.0),
@@ -403,8 +403,8 @@ def make_runtime(runtime, stage, proof=None):
     e.kd.fill_(0.2)
     e.voltage = e.power_scale = torch.ones(N, 1)
     e.torque_limit = torch.tensor(policy.torque_limit_nm)
-    e.saturation = torch.tensor(shared["saturation_torque_nm"])
-    e.no_load_speed = torch.tensor(shared["no_load_speed_rad_s"])
+    e.saturation = torch.tensor(shared["wheel_saturation_torque_nm"])
+    e.no_load_speed = torch.tensor(shared["wheel_no_load_speed_rad_s"])
     e.spring_bias = e.dynamics.f20_bias
     e.torque = e.dynamics.motor_nm
     e.default_q = torch.zeros(6)
@@ -460,8 +460,8 @@ def test_identified_drive_in_physics_callback(runtime, task, high_demand):
     e.training.policy = cfg.policy
     e.training.shared["wheel_speed_limit_rad_s"] = cfg.shared["wheel_speed_limit_rad_s"]
     e.kp, e.kd, e.torque_limit = map(torch.tensor, (cfg.policy.kp, cfg.policy.kd, cfg.policy.torque_limit_nm))
-    e.saturation = torch.tensor(cfg.shared["saturation_torque_nm"])
-    e.no_load_speed = torch.tensor(cfg.shared["no_load_speed_rad_s"])
+    e.saturation = torch.tensor(cfg.shared["wheel_saturation_torque_nm"])
+    e.no_load_speed = torch.tensor(cfg.shared["wheel_no_load_speed_rad_s"])
     if family == "p1":
         e.shu.event.phase[:] = DRIVE
     else:
@@ -477,7 +477,7 @@ def test_identified_drive_in_physics_callback(runtime, task, high_demand):
     expected = available * (1 - torch.exp(-0.002 / tau))
     torch.testing.assert_close(e.torque[:, wheels], expected * sign)
     hip_tau = torch.tensor([0.013, 0.015, 0.013, 0.015])
-    hip_available = 20 if high_demand else 40
+    hip_available = 40
     torch.testing.assert_close(e.torque[:, e.legs], hip_available * (1 - torch.exp(-0.002 / hip_tau)) * sign)
     torch.testing.assert_close(
         e.robot.effort[:, [ACTIVE[i] for i in wheels]],
@@ -487,10 +487,10 @@ def test_identified_drive_in_physics_callback(runtime, task, high_demand):
 
 def test_signed_motor_envelope_derates_drive_but_does_not_force_braking():
     q = torch.zeros(1, 5)
-    qd = torch.tensor([[0.0, 8.0, -8.0, 12.0, -12.0]])
+    qd = torch.tensor([[32.0, 8.0, -8.0, 12.0, -12.0]])
     limit, saturation, speed = torch.tensor([5.0]), torch.tensor([10.0]), torch.tensor([10.0])
     one = torch.ones_like(q)
-    args = (q, qd, 100 * one, 100 * one, one, one, limit, saturation, speed, [1])
+    args = (q, qd, 100 * one, 100 * one, one, one, limit, saturation, speed, [1, 2, 3, 4])
     safe = motor_torque(*args)
     torch.testing.assert_close(safe, torch.tensor([[5.0, 2.0, 5.0, 0.0, 5.0]]))
 
