@@ -13,6 +13,22 @@ export/
 *.onnx
 *.mp4
 
+# Local MuJoCo log and unpacked reference-robot playback bundles.
+/MUJOCO_LOG.TXT
+/sim2sim/
+/terrain/
+/sim2sim(1).zip
+/terrain_sim2sim_5f764e8_latest.zip
+
+# Local diagnostics for the legacy training layout.
+/isaac/scripts/validate_contact_debounce.py
+/tests/test_contact_validation.py
+/tests/test_real2sim.py
+/tests/test_stairs_edge_speed.py
+/tests/test_stairs_guide_pause.py
+/tools/diagnose_jump.py
+/wheelleg/contact_validation.py
+
 # Keep unrelated local experiments untracked; ship the SHU regression suite.
 shu_train/tests/*
 !shu_train/tests/test_shu_*.py
