@@ -10,9 +10,9 @@ hidden_dims:
 activation: elu
 observation_scales:
   command:
+  - 3.0
   - 1.0
-  - 1.0
-  - 1.0
+  - 0.5
   height: 5.0
   angular_velocity: 0.5
   gravity: 1.0

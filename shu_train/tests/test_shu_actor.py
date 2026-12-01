@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.mark.parametrize("family", ("p1", "p2", "p3"))
 def test_deployed_policy_size_and_roundtrip(family):
     policy = load_policy(ROOT / f"config/policies/{family}/policy_meta.yaml")
+    assert policy.command_scale == (3.0, 1.0, 0.5)
     assert policy.obs_version == 4 and policy.hidden_dims == (128, 64, 32)
     module = DeployedPolicy(policy).eval()
     assert sum(p.numel() for p in module.parameters()) == 39_721
