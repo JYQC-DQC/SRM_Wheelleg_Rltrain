@@ -5,6 +5,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from shu_train.wheelleg.direct_asset import DIRECT_ASSETS, snapshot_direct_asset
 from shu_train.wheelleg.tasks import TASKS
 from shu_train.wheelleg.training import load_training, runner_config
 
@@ -109,6 +110,7 @@ def main() -> None:
     guide_payload = b"\0".join(p.read_bytes() for p in guide_paths)
     manifest = dict(
         task=args.task,
+        robot_profile=args.robot.name,
         git_commit=commit,
         workspace_dirty=bool(
             subprocess.run(["git", "status", "--porcelain"], check=True, capture_output=True, text=True).stdout.strip()
@@ -125,14 +127,9 @@ def main() -> None:
         guide_sources=[p.as_posix() for p in guide_paths],
         guide_sha256=hashlib.sha256(guide_payload).hexdigest(),
     )
-    if cfg.asset.get("model_id") == "shu_1127_direct_j001":
-        from shu_train.wheelleg.direct_asset import COLLISION_NAME, DATA, USD_SHA256
-
-        manifest["usd_sha256"] = USD_SHA256
-        manifest["geometry_sha256"] = {}
-        for name in ("direct_spawn_1127.yaml", COLLISION_NAME):
-            shutil.copy2(DATA / name, params / name)
-            manifest["geometry_sha256"][name] = hashlib.sha256((params / name).read_bytes()).hexdigest()
+    model_id = cfg.asset.get("model_id")
+    if model_id in DIRECT_ASSETS:
+        manifest.update(snapshot_direct_asset(model_id, params))
     (params / "run.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     print(json.dumps(manifest, indent=2))
     app = AppLauncher(args).app

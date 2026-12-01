@@ -7,7 +7,7 @@ from types import MappingProxyType
 import yaml
 
 from .config import PolicyConfig, RobotConfig, load_policy, load_robot, missing_parameters
-from .direct_asset import bind_direct_files, verify_direct_usd
+from .direct_asset import DIRECT_ASSETS, MODEL_1129, bind_direct_files, verify_direct_usd
 from .tasks import TASKS
 
 SPIN_SIM_LIMIT_RAD_S = 14.0
@@ -389,7 +389,7 @@ class TrainingConfig:
         elif not needs_shu_collision:
             asset.pop("collision_body_names", None)
         asset.setdefault("usd_path", None)
-        j001 = self.asset.get("model_id") == "shu_1127_direct_j001"
+        j001 = self.asset.get("model_id") in DIRECT_ASSETS
         leg_limits = []
         if j001:
             for key in ("joint_lower_rad", "joint_upper_rad"):
@@ -422,8 +422,9 @@ class TrainingConfig:
         usd = Path(self.asset["usd_path"])
         if not usd.is_file():
             raise ValueError(f"robot.asset.usd_path: file does not exist: {usd}")
-        if self.asset.get("model_id") == "shu_1127_direct_j001":
-            verify_direct_usd(usd)
+        direct_asset = DIRECT_ASSETS.get(self.asset.get("model_id"))
+        if direct_asset is not None:
+            verify_direct_usd(usd, direct_asset.usd_sha256)
         if TASKS[self.task].policy == "p1":
             # Reuse the reset implementation's geometric/closure checks before launching Isaac.
             from .shu_spawn import DirectSpawnConfig, SpawnConfig
@@ -472,6 +473,8 @@ def load_training(task: str, robot_path: str | Path, policy_path: str | Path) ->
     robot_path, policy_path = Path(robot_path).resolve(), Path(policy_path).resolve()
     robot, policy = load_robot(robot_path), load_policy(policy_path)
     r = yaml.safe_load(robot_path.read_text(encoding="utf-8"))
+    if r["asset"].get("model_id") == MODEL_1129 and task != "p1-flat":
+        raise ValueError("The 1129 fixed-gimbal profile is only supported for p1-flat")
     bind_direct_files(r, robot_path)
     p = yaml.safe_load(policy_path.read_text(encoding="utf-8"))
     try:

@@ -13,4 +13,20 @@
 
 以上是资产验证，不是带云台策略训练或实车验收。1127 的资产 SHA 与整车最低点碰撞树不能直接复用为 1129 的。完整测量和逐文件校验见交付包。
 
+## P1 平地训练入口
+
+在 SHU-Train 根目录执行：
+
+```powershell
+python -m shu_train.isaac.scripts.train --task p1-flat --robot shu_train/config/robot_1129_fixed_gimbal.yaml --check-only
+```
+
+正式运行去掉 `--check-only`，并指定 `--run-name`。此配置仅用于 P1 平地；评估仍需填写已有的评估参数。默认 `robot.yaml` 仍为 1127。将交付版 `SHU_1129_FixedGimbal_Direct_J001.usd` 放到配置同目录，或用 `SHU_1129_DIRECT_USD` 指定绝对路径；本机也可从桌面交付目录自动找到。启动前校验 J001 的 SHA-256，不接受 J0 或 1127。原 `SHU_DIRECT_USD` 仍只用于 1127。
+
+1129 简化 URDF 生成的 `direct_collision_1129.json` 只改变 `base_link` 的包络；关节树、CAD 限位和 MJCF 闭链锚点不变，因此继续使用 `direct_spawn_1127.yaml` 与原底盘标定。正式运行的 `params/run.json` 记录所选配置、USD 身份和 SHA-256，以及实际快照的重置表和 1129 碰撞树的 SHA-256。
+
+```powershell
+python -m shu_train.tools.direct_collision_tree ../experiments/shu_1129_fixed_direct/model/simple.urdf shu_train/config/direct_collision_1129.json
+```
+
 **云台包络注意：** 显式自碰扫描发现云台箱与右 hip / crank 凸包最多重叠约 7 / 22 mm。这不是实物干涉量。交付保持原本禁用自碰，若要开启，需先细化包络；见[姿态扫描](J001_SPAWN_ENVELOPE.md)。

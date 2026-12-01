@@ -13,6 +13,7 @@ from isaaclab.utils.buffers import DelayBuffer
 from isaaclab.utils.math import euler_xyz_from_quat, quat_apply_inverse, quat_from_euler_xyz, wrap_to_pi
 
 from shu_train.wheelleg.commands import Commands, uniform
+from shu_train.wheelleg.direct_asset import DIRECT_ASSETS
 from shu_train.wheelleg.dynamics import IdentifiedDynamics
 from shu_train.wheelleg.history import HistoryBuffer
 from shu_train.wheelleg.jump import JumpEvent, TrainingJumpButton, collision_bounds_w, tunnel_geometry
@@ -86,7 +87,7 @@ class WheelLegEnv(DirectRLEnv):
         self.target_upper[self.legs] = self.target_upper[self.legs].clamp(max=cap)
         # J001 drive shafts are continuous. Only the CAD knee/slider have physical stops:
         # the sampled four-drive operating envelope limits targets/rewards, not PhysX joints.
-        if t.asset.get("model_id") != "shu_1127_direct_j001":
+        if t.asset.get("model_id") not in DIRECT_ASSETS:
             self.robot.write_joint_position_limit_to_sim(
                 torch.stack((self.lower[self.legs], self.upper[self.legs]), -1).expand(n, -1, -1),
                 joint_ids=[self.joints[i] for i in self.legs],
