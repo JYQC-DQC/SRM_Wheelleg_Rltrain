@@ -175,8 +175,6 @@ class ShuP1:
             t.settings["shu_rewards"],
             leg_lower_rad=env.lower[env.legs],
             leg_upper_rad=env.upper[env.legs],
-            heading_kp=cp["heading_kp"],
-            heading_max_wz=cp["heading_max_wz"],
         )
         self.last_command_tick = -1
         self.reset_rows = torch.ones(n, dtype=torch.bool, device=dev)
@@ -311,13 +309,13 @@ class ShuP1:
         self.prev_qd[ids] = qd[:, env.joints]
         self.reset_rows[ids] = True
 
-    def observe_commands(self, yaw):
+    def observe_commands(self):
         e, c, ev = self.env, self.commands, self.event
         tick = e._sim_step_counter
         phase = ev.phase
         recovering = (phase == RELEASE) | (phase == RISE)
         age = (tick - ev.born) // e.training.robot.decimation
-        args = (yaw, phase == DRIVE, recovering, ev.air_birth, age)
+        args = (phase == DRIVE, recovering, ev.air_birth, age)
         route = None if e.mixed_curriculum is None else e.mixed_curriculum.route_open
         fixed_ids = slice(None)
         if self.free_map is not None:
@@ -338,7 +336,7 @@ class ShuP1:
             # Only free driving uses the external fixed command. Route gates, signed targets,
             # slew, and the independent route height clock stay authoritative in evaluation.
             if e.mixed_curriculum is not None:
-                fixed_ids = torch.arange(len(yaw), device=yaw.device)[fixed_ids][~c.route[fixed_ids]]
+                fixed_ids = torch.arange(len(phase), device=phase.device)[fixed_ids][~c.route[fixed_ids]]
             target, height = e.fixed_command
             raw = torch.as_tensor(target, device=e.device, dtype=c.value.dtype)
             cap = ev.air_birth[fixed_ids] & (age[fixed_ids] < 300)
@@ -353,7 +351,6 @@ class ShuP1:
             c.height_rate[fixed_ids] = 0.0
             c.vx_active[fixed_ids] = cmd[:, 0] != 0
             c.wz_active[fixed_ids] = cmd[:, 2] != 0
-            c.heading_active[fixed_ids] = False
 
     def sample(self, tick):
         e, ev = self.env, self.event
@@ -421,13 +418,10 @@ class ShuP1:
         q = e.robot.data.joint_pos[:, e.joints]
         qd = e.robot.data.joint_vel[:, e.joints]
         s.update(
-            heading_ref=c.reference_yaw,
             vx_cmd=c.value[:, 0],
             wz_cmd=c.value[:, 2],
-            heading_wz_cmd=c.value[:, 2],
             vx_active=c.vx_active,
             wz_active=c.wz_active,
-            heading_active=c.heading_active,
             height_target_rate=c.height_rate,
             wheel_x_b=s["wheel_position_b"][:, :, 0],
             wheel_heading_x=rel[:, :, 0] * yaw.cos()[:, None] + rel[:, :, 1] * yaw.sin()[:, None],

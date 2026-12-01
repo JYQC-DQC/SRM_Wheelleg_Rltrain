@@ -108,10 +108,6 @@ def spin_speed(s, p):
     return torch.exp(-s["speed_error"].square() / p["spin_velocity_sigma"])
 
 
-def spin_heading(s, p):
-    return torch.exp(-s["heading_error"].square() / p["spin_heading_sigma"]) * (s["requested_speed"] > 0)
-
-
 def spin_velocity_error(s, p):
     return s["translation_error"].square().sum(-1)
 
@@ -154,7 +150,6 @@ TERMS = {
         termination,
         spin_velocity,
         spin_speed,
-        spin_heading,
         spin_velocity_error,
         spin_speed_error,
         leg_symmetry,

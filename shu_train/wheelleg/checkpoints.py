@@ -42,8 +42,7 @@ def initialize_actor(runner, checkpoint: str | Path) -> None:
 
 def load_landing_transfer(checkpoint: str | Path, policy: PolicyConfig, *, source_task: str, commands: Mapping) -> dict:
     """Require a full flat command curriculum before creating a landing environment."""
-    from .shu_curriculum import N_KINDS
-    from .training import mutable
+    from .shu_commands import matching_flat_transfer
 
     checkpoint = Path(checkpoint)
     data = torch.load(checkpoint, map_location="cpu", weights_only=True)
@@ -54,12 +53,8 @@ def load_landing_transfer(checkpoint: str | Path, policy: PolicyConfig, *, sourc
     if infos["observation_contract"].get("task") != source_task:
         raise ValueError(f"{checkpoint}: landing requires a {source_task} checkpoint")
     proof = infos.get("shu_curriculum", {}).get("flat_transfer") or {}
-    if not (
-        proof.get("stage") == "p1-flat"
-        and proof.get("all_full") is True
-        and proof.get("fractions") == [1.0] * N_KINDS
-        and proof.get("commands") == mutable(commands)
-    ):
+    proof = matching_flat_transfer(proof, commands)
+    if proof is None:
         raise ValueError(f"{checkpoint}: landing requires all flat command buckets at full range and matching commands")
     return proof
 

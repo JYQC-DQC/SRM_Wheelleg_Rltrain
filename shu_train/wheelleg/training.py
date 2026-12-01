@@ -73,8 +73,6 @@ _SHU_COMMANDS = (
     "angular_slew_rad_s2",
     "segment_probabilities",
     "combined_wz_limit_rad_s",
-    "heading_kp",
-    "heading_max_wz",
 )
 _SHU_CONTACT = ("contact_force_n", "wheel_contact_force_n", "support_force_n", "release_s")
 _SHU_CONTACT_BODIES = ("guide_body_names", "leg_body_names")
@@ -480,6 +478,10 @@ def load_training(task: str, robot_path: str | Path, policy_path: str | Path) ->
     try:
         if p["policy_family"] != TASKS[task].policy:
             raise ValueError(f"{policy_path}: policy_family does not match {task}")
+        if task == "p2-spin":
+            # Saved policy YAML may still carry the retired travel-direction reward.
+            p["training"]["rewards"].pop("spin_heading", None)
+            p["training"]["reward_parameters"].pop("spin_heading_sigma", None)
         cfg = TrainingConfig(
             task,
             robot,
@@ -674,10 +676,9 @@ def _validate_training(cfg: TrainingConfig) -> None:
             weights = _values(probabilities, "commands.segment_probabilities", 6)
             if any(x < 0 for x in weights) or (len(weights) == 6 and abs(sum(weights) - 1) > 1e-6):
                 raise ValueError("Segment probabilities must be nonnegative and sum to one")
-        for key in ("combined_wz_limit_rad_s", "heading_kp", "heading_max_wz"):
-            value = commands.get(key)
-            if value is not None and (type(value) not in (float, int) or not isfinite(value) or value <= 0):
-                raise ValueError(f"commands.{key}: expected a finite positive value")
+        limit = commands.get("combined_wz_limit_rad_s")
+        if limit is not None and (type(limit) not in (float, int) or not isfinite(limit) or limit <= 0):
+            raise ValueError("commands.combined_wz_limit_rad_s: expected a finite positive value")
     else:
         weights = cfg.settings["rewards"]
         if weights.get("leg_symmetry") and (weights.get("no_fork") or weights.get("no_fork_square")):

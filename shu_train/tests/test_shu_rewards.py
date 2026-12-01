@@ -12,7 +12,7 @@ def inputs(n, dtype=torch.float64):
     def zeros(*dims):
         return torch.zeros(n, *dims, dtype=dtype)
 
-    state = {key: zeros() for key in ("yaw", "heading_ref", "vx_cmd", "wz_cmd", "height_error", "height_target_rate")}
+    state = {key: zeros() for key in ("yaw", "vx_cmd", "wz_cmd", "height_error", "height_target_rate")}
     state.update({key: zeros(3) for key in ("velocity_w", "angular_velocity", "gravity")})
     state.update({key: zeros(2) for key in ("wheel_x_b", "wheel_heading_x", "wheel_rim_speed")})
     for key in (
@@ -28,7 +28,6 @@ def inputs(n, dtype=torch.float64):
     for key in (
         "vx_active",
         "wz_active",
-        "heading_active",
         "fork_threshold_enabled",
         "leg_or_guide_contact",
         "other_undesired_contact",
@@ -48,8 +47,6 @@ def inputs(n, dtype=torch.float64):
         "wz_tol_knee": 1.0,
         "vx_error_sigma": 2.5,
         "wz_error_sigma": 1.0,
-        "heading_kp": 2.0,
-        "heading_max_wz": 0.3,
     }
     return state, parameters
 
@@ -219,25 +216,25 @@ def test_zero_axes_use_segment_masks_and_signed_tiny_commands():
         torch.testing.assert_close(changed[name][:2], value[:2])
 
 
-def test_heading_wrap_clip_with_no_yaw_bonus():
-    state, p = inputs(3)
-    state["yaw"][:] = math.pi - 0.1
-    state["heading_ref"][:] = -math.pi + 0.1
-    state["heading_active"].fill_(True)
-    state["vx_active"][:2] = True
-    state["wz_active"][2] = True  # pure rotation ignores heading even if flag is stale
-    state["wz_cmd"][2] = -0.3
-    state["angular_velocity"][:, 2] = torch.tensor([0.3, 0, -0.3], dtype=torch.float64)
-    state["velocity_w"][:, 0] = state["heading_ref"].cos()
-    state["velocity_w"][:, 1] = state["heading_ref"].sin()
-    state["vx_cmd"][:2] = math.cos(0.2)
-    terms = shu_reward_terms(state, torch.full((3,), DRIVE), p, _DT)
+def test_straight_penalizes_real_yaw_rate_at_any_yaw_and_turn_tracks_signed_target():
+    state, p = inputs(6)
+    state["yaw"][:] = torch.tensor([math.pi - 0.1, -math.pi + 0.1, 0.6, 0.6, 0.6, 0.6], dtype=torch.float64)
+    state["vx_active"][:4] = True
+    state["vx_cmd"][:4] = 1.0
+    state["velocity_w"][:4, 0] = state["yaw"][:4].cos()
+    state["velocity_w"][:4, 1] = state["yaw"][:4].sin()
+    state["wz_active"][4:] = True
+    state["wz_cmd"][4:] = -0.3
+    state["angular_velocity"][:, 2] = torch.tensor([0.0, 0.0, -0.3, 0.3, -0.3, 0.3], dtype=torch.float64)
+
+    terms = shu_reward_terms(state, torch.full((6,), DRIVE), p, _DT)
+    zero_target_cost = math.expm1(-(0.3**2))
+    active_tol = p["wz_tol_max"] * 0.3 / (p["wz_tol_knee"] + 0.3)
     assert_rates(
         terms,
-        track_lin_vel=[1, 1, 0],
-        track_ang_vel=[0, 0, 1],
-        ang_vel_error=[0, math.expm1(-0.09), 0],
-        stand_still=[0, 0, -1],
+        track_lin_vel=[1, 1, 1, 1, 0, 0],
+        track_ang_vel=[0, 0, 0, 0, 1, math.exp(-((0.6 / active_tol) ** 2))],
+        ang_vel_error=[0, 0, zero_target_cost, zero_target_cost, 0, math.expm1(-(0.6**2))],
     )
 
 

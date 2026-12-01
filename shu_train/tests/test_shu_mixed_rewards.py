@@ -63,7 +63,7 @@ def test_mixed_terrain_only_changes_selected_reward_terms():
             torch.testing.assert_close(value, legacy[name])
 
 
-def test_mixed_signed_horizontal_speed_and_zero_yaw_vs_free_heading():
+def test_mixed_signed_horizontal_speed_and_zero_wz_on_route_and_free_terrain():
     s, p = inputs(4)
     s["yaw"].fill_(pi / 2)  # The longitudinal axis is world +Y, not +X or the tilted body X.
     s["velocity_w"][:] = s["velocity_w"].new_tensor([[0.5, -1, 0.4], [0.5, 1, 0.4], [0.4, 0.3, 0], [0, 1, 0]])
@@ -71,8 +71,6 @@ def test_mixed_signed_horizontal_speed_and_zero_yaw_vs_free_heading():
     s["vx_cmd"][:] = s["vx_cmd"].new_tensor([-1, -1, 0, 1])
     s["vx_active"] = s["vx_cmd"] != 0
     s["angular_velocity"][:, 2] = s["yaw"].new_tensor([0.4, 0.4, 0.0, 0.25])
-    s["heading_active"][-1] = True
-    s["heading_wz_cmd"] = s["yaw"].new_tensor([0, 0, 0, 0.25])
     s["height_error"][:3] = 0.1
     pyramid = torch.tensor([True, True, True, False])
     terms = shu_reward_terms(s, torch.full((4,), DRIVE), p, _DT, terrain_masks=(pyramid, pyramid))
@@ -81,7 +79,7 @@ def test_mixed_signed_horizontal_speed_and_zero_yaw_vs_free_heading():
         track_lin_vel=[1, exp(-56.25), 0, 1],
         lin_vel_error=[0, expm1(-4 / 2.5), 0, 0],
         track_ang_vel=[0, 0, 0, 0],
-        ang_vel_error=[expm1(-0.16), expm1(-0.16), 0, 0],
+        ang_vel_error=[expm1(-0.16), expm1(-0.16), 0, expm1(-(0.25**2))],
         stand_still=[0, 0, -0.7, 0],
     )
 
@@ -98,7 +96,7 @@ def test_adapter_uses_current_surface_and_mixed_height_kernel_stays_annealed(run
     e.shu.free_map = ShuFreeMap(generator, {}, e.device)
     e.cfg.evaluation = True  # all flat replay births are ordinary in this driving-only comparison
     e._reset_idx(torch.arange(e.num_envs))
-    e.shu.observe_commands(e._measure()["yaw"])
+    e.shu.observe_commands()
     free = ~e.mixed_curriculum.traverse
     assert free.any() and (~free).any()
     torch.testing.assert_close(e.commands.fraction, torch.ones_like(e.commands.fraction))

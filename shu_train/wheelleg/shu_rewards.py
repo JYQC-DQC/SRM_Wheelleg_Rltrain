@@ -1,7 +1,6 @@
 """Stateless, batched SHU P1 continuous rewards. Events are scored by the caller."""
 
 from collections.abc import Mapping
-from math import pi
 
 import torch
 
@@ -78,14 +77,9 @@ def shu_reward_terms(
     State (all tensors; scalar-per-env fields are (N,), not (N,1)):
         velocity_w, angular_velocity, gravity: (N,3), true world root linear velocity
             [m/s], body angular velocity [rad/s], and body unit gravity projection.
-        yaw, heading_ref: current world yaw and latched straight heading [rad]. The caller
-            latches at straight entry or driving handoff; no latch in pure rotation.
-        vx_cmd, wz_cmd: signed issued translation and turn commands. On a heading segment,
-            supply heading_wz_cmd (N,) from the actual post-limit issued yaw command.
-            If omitted, reconstruct the legacy raw-command heading target from yaw/ref.
-        vx_active, wz_active, heading_active: bool masks from command-segment semantics,
-            not command magnitudes. ``wz_active`` denotes a requested turn, not correction;
-            ``heading_active`` enables heading correction on a straight segment only.
+        yaw: current world yaw [rad] for horizontal velocity projection.
+        vx_cmd, wz_cmd: signed issued translation and turn commands after limits.
+        vx_active, wz_active: bool masks for requested translation and turn segments.
         height_error, height_target_rate: actual root height above ground minus issued
             target [m], and issued target derivative [m/s] (used only while driving).
         wheel_x_b, wheel_heading_x: (N,2) wheel-center offsets from root [m], projected onto
@@ -108,10 +102,7 @@ def shu_reward_terms(
         vx_tol_max, vx_tol_knee, wz_tol_max, wz_tol_knee: positive active tracking tolerance
             parameters in the axis units, for tol(|cmd|) = max * |cmd| / (knee + |cmd|).
         vx_error_sigma, wz_error_sigma: positive broad error-kernel denominators (axis units squared).
-            Broad error cost is exp(-error**2/sigma)-1. Heading/zero yaw error uses
-            that same wz penalty, without a yaw positive reward.
-        heading_kp, heading_max_wz: gain [1/s] and positive limit [rad/s]; required only
-            when heading_wz_cmd is omitted, not used to re-limit an issued correction.
+            Inactive yaw rate tracks zero with the error penalty only.
     """
     drive, air, catch, rise = (phase == value for value in (DRIVE, AIR, CATCH, RISE))
     drop = air | catch
@@ -121,15 +112,7 @@ def shu_reward_terms(
     s = state
 
     vx_active, wz_active = s["vx_active"], s["wz_active"]
-    straight = vx_active & ~wz_active
-    use_heading = straight & s["heading_active"]
-    yaw, ref = s["yaw"], s["heading_ref"]
-    if "heading_wz_cmd" in s:
-        heading_wz = s["heading_wz_cmd"]
-    else:
-        yaw_error = torch.remainder(ref - yaw + pi, 2 * pi) - pi
-        heading_wz = (p["heading_kp"] * yaw_error).clamp(-p["heading_max_wz"], p["heading_max_wz"])
-    yaw_target = torch.where(wz_active, s["wz_cmd"], torch.where(use_heading, heading_wz, 0.0))
+    yaw = s["yaw"]
 
     vx_w, vy_w, vz_w = s["velocity_w"].unbind(-1)
     cy, sy = yaw.cos(), yaw.sin()
@@ -138,7 +121,7 @@ def shu_reward_terms(
     horizontal_l1 = forward.abs() + (vy_w * cy - vx_w * sy).abs()
     vx_error = forward - s["vx_cmd"]
     wx, wy, wz = s["angular_velocity"].unbind(-1)
-    wz_error = wz - torch.where(rise, 0.0, yaw_target)
+    wz_error = wz - torch.where(wz_active & ~rise, s["wz_cmd"], 0.0)
     one = torch.ones_like(vz_w)
     steady_scale = torch.where(rise, 0.5, one)
 

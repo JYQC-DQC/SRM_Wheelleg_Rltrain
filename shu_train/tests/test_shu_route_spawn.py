@@ -265,7 +265,7 @@ def test_flat_replay_matches_full_flat_reset_commands_and_rewards(runtime, evalu
         e.robot.refresh()
         if not evaluation:
             e.commands.target[ids, 0] = 1.5
-        e.shu.observe_commands(e._measure()["yaw"])
+        e.shu.observe_commands()
     nonflat, on_pyramid = mixed.shu.free_map.reward_masks_at(mixed.robot.data.root_pos_w)
     assert nonflat[ids].all() and on_pyramid[ids].any()
 
@@ -292,10 +292,10 @@ def test_flat_replay_matches_full_flat_reset_commands_and_rewards(runtime, evalu
             s["gravity"][ids, 0] = 0.02
             s["wheel_position_b"][ids, 0, 0] = 0.1
             e.test_terms = e.shu.rewards(s)
-            e.shu.observe_commands(s["yaw"])
+            e.shu.observe_commands()
         for key in ("phase", "reward_phase", "handoff", "rise_succeeded"):
             torch.testing.assert_close(getattr(mixed.shu.event, key)[ids], getattr(flat.shu.event, key)[ids])
-        for key in ("value", "height", "height_rate", "vx_active", "wz_active", "heading_active", "reference_yaw"):
+        for key in ("value", "height", "height_rate", "vx_active", "wz_active"):
             torch.testing.assert_close(getattr(mixed.commands, key)[ids], getattr(flat.commands, key)[ids])
         for key in ("remaining", "height_remaining", "steps"):
             torch.testing.assert_close(getattr(mixed.commands, key)[ids], getattr(flat.commands, key)[ids])
@@ -345,13 +345,13 @@ def test_pyramid_height_ranges_and_resampling_for_center_out_routes(runtime):
     assert ((200 <= c.height_remaining[ids]) & (c.height_remaining[ids] <= 600)).all()
     assert ((bounds[:, :1] <= c.height[ids]) & (c.height[ids] <= bounds[:, 1:])).all()
 
-    e.shu.observe_commands(e._measure()["yaw"])
+    e.shu.observe_commands()
     c.height_remaining[ids] = c.remaining[ids] = 1
     before = c.height[ids].clone()
     c.finish(c._issued, e.reset_terminated, e.reset_time_outs)
     assert not c.height_remaining[ids].any()
     e._sim_step_counter += e.training.robot.decimation
-    e.shu.observe_commands(e._measure()["yaw"])
+    e.shu.observe_commands()
     assert (c.height[ids] != before).all()
     assert ((200 <= c.height_remaining[ids]) & (c.height_remaining[ids] <= 600)).all()
     assert ((bounds[:, :1] <= c.height[ids]) & (c.height[ids] <= bounds[:, 1:])).all()
@@ -369,8 +369,8 @@ def test_route_rewards_penalize_yaw_rate_not_absolute_yaw(runtime):
     e._reset_idx(torch.arange(e.num_envs))
     s = e._measure()
     route = e.mixed_curriculum.traverse
-    e.shu.observe_commands(s["yaw"])
-    assert not e.commands.heading_active[route].any()
+    e.shu.observe_commands()
+    assert not e.commands.value[route, 2].any() and not e.commands.wz_active[route].any()
     s["angular_velocity"] = torch.zeros_like(s["angular_velocity"])
     zero_rate = e.shu.rewards(s)
     s["angular_velocity"][:, 2] = 0.4
@@ -406,7 +406,7 @@ def test_mixed_route_diagnostics_settle_without_entering_ppo(runtime):
     mix.reverse_completed = torch.zeros_like(mix.traverse)
     mix.step = Mock()
     e._reset_idx(ids)
-    e.shu.observe_commands(e._measure()["yaw"])
+    e.shu.observe_commands()
     e._sim_step_counter += 5
     e.episode_length_buf += 1
     e.contact.data.net_forces_w[:, e.contact_wheels, 2] = 20

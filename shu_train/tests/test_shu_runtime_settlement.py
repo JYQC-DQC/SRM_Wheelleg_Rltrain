@@ -40,7 +40,7 @@ def test_rise_confirmation_pays_last_rise_progress_then_switches_next_action(run
     e.robot.root[preset, 3] = 1
     e.robot.root[preset, 4:] = 0
     e.robot.refresh()
-    e.shu.observe_commands(torch.zeros(e.num_envs))
+    e.shu.observe_commands()
     support = torch.ones(e.num_envs, dtype=torch.bool)
     transport.interval(e, support)
     assert event.rise_succeeded[preset].all() and (event.phase[preset] == DRIVE).all()

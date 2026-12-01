@@ -65,8 +65,6 @@ training:
     - 0.15
     dash_speed_abs_m_s: [2.0, 3.0]  # uniform magnitude; equally likely forward or reverse
     combined_wz_limit_rad_s: 4.0
-    heading_kp: 3.0
-    heading_max_wz: 3.141592653589793  # +/-pi rad/s; heading correction only
   shu_rewards:
     # Shapes are implemented; unapproved tolerances require explicit tuning before training.
     vx_tol_max: 0.50

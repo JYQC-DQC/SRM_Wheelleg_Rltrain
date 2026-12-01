@@ -31,15 +31,13 @@ def settings(kind=STRAIGHT, **overrides):
         combined_wz_limit_rad_s=2.0,
         linear_slew_m_s2=2.0,
         angular_slew_rad_s2=10.0,
-        heading_kp=2.0,
-        heading_max_wz=3.0,
     )
     return dict(cfg, **overrides)
 
 
-def ordinary(c, yaw=None):
+def ordinary(c):
     z = torch.zeros_like(c.kind, dtype=torch.bool)
-    c.prepare(c.value[:, 0] * 0 if yaw is None else yaw, ~z, z, z, c.steps)
+    c.prepare(~z, z, z, c.steps)
 
 
 def observed(c):
@@ -159,40 +157,54 @@ def test_falls_win_on_last_tick_and_early_interrupt_not_a_success():
     assert flat.falls[STRAIGHT] == 2 and flat.interruptions[STRAIGHT] == 1 and seen == [STRAIGHT, STRAIGHT]
 
 
-def test_exact_wrap_straight_handoff_at_real_yaw_and_no_heading_pure_turn():
-    c = ShuCommands.for_mixed(settings(segment_duration_s=(1.0, 1.0)), 2, "cpu")
+def test_air_handoff_keeps_straight_zero_and_active_turn_signed():
+    c = ShuCommands.for_mixed(settings(vx_range_m_s=(1.5, 1.5), segment_duration_s=(1.0, 1.0)), 2, "cpu")
     ids = torch.arange(2)
     c.reset(ids)
     c.kind[1] = TURN
-    c.target[1, 2] = 1.0
-    y = torch.tensor([0.1, -0.2])
-    air = torch.tensor([True, True])
+    c.target[1] = torch.tensor([0.0, 0.0, -1.0])
+    air = torch.ones(2, dtype=torch.bool)
     z = ~air
-    c.prepare(y, z, z, air, ids * 0)
-    assert not c.heading_active.any()
-    y2 = torch.tensor([pi - 0.04, 0.6])
-    c.handoff(air, y2)
-    assert c.reference_yaw.tolist() == pytest.approx([pi - 0.04, 0.0]) and c.heading_active.tolist() == [True, False]
-    assert c.value[0, 2] == 0 and c.value[1, 2].item() == pytest.approx(1.0)
+    c.prepare(z, z, air, ids * 0)
+    expected = torch.tensor([[1.5, 0.0, 0.0], [0.0, 0.0, -1.0]])
+    torch.testing.assert_close(c.value, expected, rtol=0, atol=0)
+    c.handoff(air)
+    torch.testing.assert_close(c.value, expected, rtol=0, atol=0)
     c.finish(observed(c), z, z)
-    c.prepare(torch.tensor([-pi + 0.04, 1.1]), air, z, air, ids * 0 + 1)
-    assert c.value[0, 2].item() == pytest.approx(-0.16, abs=2e-6)
-    assert c.reference_yaw[1] == 0 and c.value[1, 2].item() == pytest.approx(1.0)
+    c.prepare(air, z, air, ids * 0 + 1)
+    torch.testing.assert_close(c.value, expected, rtol=0, atol=0)
+    assert c.vx_active.tolist() == [True, False]
+    assert c.wz_active.tolist() == [False, True]
 
 
-@pytest.mark.parametrize("fraction, expected", [(1.0, pi), (0.4, 0.8 * pi)])
-def test_p1_heading_uses_shipped_cap_and_narrower_curriculum(fraction, expected):
+@pytest.mark.parametrize("fraction", [1.0, 0.4])
+def test_p1_active_turn_range_scales_with_its_bucket(fraction):
     policy = Path(__file__).resolve().parents[1] / "config/policies/p1/policy_meta.yaml"
     commands = yaml.safe_load(policy.read_text(encoding="utf-8"))["training"]["commands"]
-    commands.update(height_range_m=(0.2, 0.3), segment_probabilities=[float(i == STRAIGHT) for i in range(6)])
-    assert commands["wz_range_rad_s"] == [-2 * pi, 2 * pi]  # active turns retain their range
-    c = ShuCommands(commands, 2, "cpu", flat=FlatCommandCurriculum(fraction, 512, "cpu"))
-    c.reset(torch.arange(2))
-    ordinary(c)  # latch the initial heading before inducing drift
-    z = torch.zeros(2, dtype=torch.bool)
-    c.finish(observed(c), z, z)
-    ordinary(c, torch.tensor([-2.0, 2.0]))
-    assert c.value[:, 2].tolist() == pytest.approx([expected, -expected])
+    assert {"heading_kp", "heading_max_wz"}.isdisjoint(commands)
+    assert commands["wz_range_rad_s"] == [-2 * pi, 2 * pi]
+    commands.update(height_range_m=(0.2, 0.3), segment_probabilities=[float(i == TURN) for i in range(6)])
+    torch.manual_seed(29)
+    c = ShuCommands(commands, 512, "cpu", flat=FlatCommandCurriculum(fraction, 512, "cpu"))
+    c.reset(torch.arange(512))
+    ordinary(c)
+    assert c.wz_active.all()
+    turn = c.value[:, 2]
+    assert -2 * pi * fraction <= turn.min().item() < -1.9 * pi * fraction
+    assert 1.9 * pi * fraction < turn.max().item() <= 2 * pi * fraction
+
+
+@pytest.mark.parametrize("kind", [STRAIGHT, DASH, BRAKE_REVERSE, STAND])
+def test_zero_wz_segments_clear_previous_turn_on_first_tick(kind):
+    c = ShuCommands.for_mixed(settings(TURN, wz_range_rad_s=(-1.0, -1.0)), 1, "cpu")
+    c.reset(torch.tensor([0]))
+    ordinary(c)
+    assert c.value[0, 2] == pytest.approx(-0.1) and c.wz_active.item()
+    c.kind.fill_(kind)
+    c.target[0] = torch.tensor([0.0 if kind == STAND else -1.0, 0.0, 0.0])
+    ordinary(c)
+    assert c.value[0, 2] == 0 and not c.wz_active.item()
+    assert c.value[0, 0].item() == pytest.approx(0.0 if kind == STAND else -0.02)
 
 
 def test_air_limit_by_birth_age_not_contact_or_drive_no_freeze_other_groups():
@@ -212,12 +224,12 @@ def test_air_limit_by_birth_age_not_contact_or_drive_no_freeze_other_groups():
     c.target[:] = torch.tensor([4.0, 0.0, -4.0])
     air = ids < 2
     rise = ids == 2
-    c.prepare(ids.float(), ~rise, rise, air, torch.tensor([299, 300, 0, 123]))
+    c.prepare(~rise, rise, air, torch.tensor([299, 300, 0, 123]))
     assert c.value[:, 0].tolist() == pytest.approx([2.5, 4, 0, 4])
     assert c.value[:, 2].tolist() == pytest.approx([-pi / 2, -4, 0, -4])
     c.finish(observed(c), ids < 0, ids < 0)
     c.target[0, 0] = -0.23
-    c.prepare(ids.float(), ids == 3, rise, air, ids * 0 + 1)
+    c.prepare(ids == 3, rise, air, ids * 0 + 1)
     assert c.value[0, 0].item() == pytest.approx(-0.23)
 
 
@@ -230,12 +242,12 @@ def test_preset_holds_height_and_zero_motion_through_handoff_no_partial_flat_sco
     initial = c.height[0, 0].item()
     torch.manual_seed(17)
     for tick in range(8):  # many height boundaries and two motion changes in ordinary env 1
-        c.prepare(ids.float(), ~rise, rise, z, ids * 0 + tick)
+        c.prepare(~rise, rise, z, ids * 0 + tick)
         assert c.height[0, 0] == initial and c.height_target[0, 0] == initial and c.height_rate[0] == 0
         assert c.value[0].eq(0).all() and c.zero_translation[0]
         if tick == 7:
-            c.handoff(rise, torch.tensor([1.4, 2.0]))
-            assert c.reference_yaw[0].item() == pytest.approx(1.4)
+            c.handoff(rise)
+            assert c.vx_active[0] and not c.wz_active[0] and c.value[0, 2] == 0
         c.finish(observed(c), z, z, lambda k, e, m: e.sum(-1) == 0)
     assert c.height_remaining[0] == 1 and c.height[0, 0] == initial
     for tick in range(2):
@@ -262,7 +274,7 @@ def test_tiny_nonzero_semantics_and_brake_reverse_depend_on_previous_effective_v
         and (c.target[:, 0] == -0.00003).any()
         and torch.equal(c.zero_translation, c.target[:, 0] == 0)
     )
-    assert torch.equal(c.heading_active, ~c.zero_translation)
+    assert not c.wz_active.any() and not c.value[:, 2].any()
 
 
 def test_per_bucket_ranges_stand_height_expands_landing_gate_mixed_factory_and_reserved_vy():
@@ -321,15 +333,15 @@ def test_true_air_reset_starts_at_capped_target_but_a_later_air_segment_still_sl
     z = ids < 0
     c.reset(ids)
     c.target[:] = torch.tensor([3.0, 0.0, -4.0])
-    c.prepare(ids.float(), ~air, z, air, ids * 0)
+    c.prepare(~air, z, air, ids * 0)
     torch.testing.assert_close(c.value[0], torch.tensor([2.5, 0, -pi / 2]))
     torch.testing.assert_close(c.value[1], torch.tensor([0.02, 0.0, -0.1]))
     c.finish(observed(c), z, z)
-    c.prepare(ids.float(), ~air, z, air, ids * 0 + 1)
+    c.prepare(~air, z, air, ids * 0 + 1)
     assert 2.48 - 1e-6 <= c.value[0, 0] <= 2.5 and -pi / 2 - 1e-6 <= c.value[0, 2] <= -pi / 2 + 0.1 + 1e-6
     c.reset(ids[:1])
     c.target[0] = torch.tensor([-1.4, 0.0, 0.43])
-    c.prepare(ids.float(), ~air, z, air, ids * 0)
+    c.prepare(~air, z, air, ids * 0)
     torch.testing.assert_close(c.value[0], torch.tensor([-1.4, 0.0, 0.43]))
 
 
@@ -344,7 +356,7 @@ def test_bad_sample_cannot_win_on_exact_segment_boundary_even_if_criterion_accep
     assert c.flat.interruptions[STRAIGHT] == 2 and c.flat.attempts[STRAIGHT] == 1 and c.flat.successes[STRAIGHT] == 1
 
 
-def test_mixed_route_label_uses_own_speed_without_heading_or_changing_free_turns():
+def test_mixed_route_uses_own_speed_and_zero_wz_while_free_turns():
     c = ShuCommands.for_mixed(
         settings(TURN, wz_range_rad_s=(1.0, 1.0)),
         2,
@@ -357,14 +369,12 @@ def test_mixed_route_label_uses_own_speed_without_heading_or_changing_free_turns
     c.reset(ids, route=open_route)
     assert c.kind.tolist() == [TURN, STRAIGHT]
     torch.testing.assert_close(c.target, torch.tensor([[0.0, 0.0, 1.0], [0.5, 0.0, 0.0]]))
-    yaw = torch.full((2,), 0.4)
     for _ in range(30):
-        c.prepare(yaw, ~no, no, no, c.steps, route_open=open_route)
+        c.prepare(~no, no, no, c.steps, route_open=open_route)
         c.finish(observed(c), no, no)
     torch.testing.assert_close(c.value, torch.tensor([[0.0, 0.0, 1.0], [0.5, 0.0, 0.0]]))
-    assert not c.heading_active.any()
-    assert c.reference_yaw[1] == 0 and c.vx_active.tolist() == [False, True]
-    c.prepare(yaw, ~no, no, no, c.steps, route_open=no)
+    assert c.wz_active.tolist() == [True, False] and c.vx_active.tolist() == [False, True]
+    c.prepare(~no, no, no, c.steps, route_open=no)
     assert not c.value[1].any() and not c.vx_active[1]
     assert c.value[0, 2] == 1.0
     c.reset(ids[1:], route=no[1:])
@@ -388,18 +398,17 @@ def test_prepare_reset_rows_isolates_survivors_keeps_route_gate_and_matches_firs
         route=dict(vx_range_m_s=(0.5, 0.5)),
     )
     c.reset(ids, route=route)
-    c.prepare(ids.float(), ~z, z, z, ids * 0, route_open=route)
+    c.prepare(~z, z, z, ids * 0, route_open=route)
     c.finish(observed(c), z, z)
     # This observation tick has already advanced both slew axes for survivors.
     c.height_target[keep] = c.height[keep] + 0.01
-    c.prepare(ids.float(), ~z, z, z, ids * 0 + 1, route_open=route)
+    c.prepare(~z, z, z, ids * 0 + 1, route_open=route)
     before_h = c.height[keep].clone()
     assert (c.height_rate[keep] > 0).all()
     c.reset(born, route=route[born])
     air, rise = ids == 3, ids == 2
     new_gate = ids == 6  # request a changed gate for survivor 4 too; subset path must ignore it
-    yaw = ids.float() / 10
-    args = (yaw, ~(air | rise), rise, air, ids * 0)
+    args = (~(air | rise), rise, air, ids * 0)
     oracle = deepcopy(c)
     oracle.prepare(*args, route_open=new_gate)
     # No resampling/promotion or extra interval clock on either a subset issue or a repeated read.
@@ -417,8 +426,8 @@ def test_prepare_reset_rows_isolates_survivors_keeps_route_gate_and_matches_firs
     for name in rows(born):
         assert torch.equal(getattr(c, name)[born], getattr(oracle, name)[born]), name
     assert c.value[3, 0] == 2.5 and c.value[2].eq(0).all() and c.value[1].eq(0).all()
-    assert c.value[5, 0].item() == pytest.approx(0.02) and c.reference_yaw[5] == yaw[5]
-    assert c.value[6, 0] > 0 and c.reference_yaw[6] == 0 and c._route_open[4]
+    assert c.value[5, 0].item() == pytest.approx(0.02) and c.value[5, 2] == 0
+    assert c.value[6, 0] > 0 and c.value[6, 2] == 0 and c._route_open[4]
     first = rows(ids)
     c.prepare_reset_rows(born, *args, route_open=z)
     c.prepare_reset_rows(born[:0], *args)
@@ -443,7 +452,7 @@ def test_up_height_holds_down_height_resamples_within_bounds_even_across_motion_
     assert ((born[:, 0] >= bounds[:, 0]) & (born[:, 0] <= bounds[:, 1])).all()
     no = torch.zeros_like(route)
     for i in range(8):
-        c.prepare(ids.float(), ~no, no, no, c.steps, route_open=route if i < 3 else no)
+        c.prepare(~no, no, no, c.steps, route_open=route if i < 3 else no)
         torch.testing.assert_close(c.height[0], born[0], rtol=0, atol=0)
         assert c.height_rate[0] == 0
         assert bounds[1, 0] <= c.height[1, 0] <= bounds[1, 1]
@@ -468,23 +477,22 @@ def test_pyramid_keeps_episode_direction_and_zero_turn_across_resampling():
     c.reset(ids, route=yes, reverse_descent=reverse, birth_height_bounds=torch.tensor([[0.21, 0.24]] * 2))
     birth_target, birth_height = c.target.clone(), c.height.clone()
     for step in range(8):
-        yaw = torch.tensor([0.2 + step / 10, pi - 0.2 - step / 10])
-        c.prepare(yaw, yes, no, no, c.steps, route_open=yes)
+        c.prepare(yes, no, no, c.steps, route_open=yes)
         assert ((c.target[:, 0].abs() >= 0.5) & (c.target[:, 0].abs() <= 2.5)).all()
         assert c.target[0, 0] > 0 > c.target[1, 0] and c.value[0, 0] > 0 > c.value[1, 0]
-        assert c.vx_active.all() and not (c.heading_active | c.wz_active).any()
-        assert not c.value[:, 1:].any() and not c.reference_yaw.any()
+        assert c.vx_active.all() and not c.wz_active.any()
+        assert not c.value[:, 1:].any()
         assert ((c.height >= 0.21) & (c.height <= 0.24)).all()
         if step == 0:
             torch.testing.assert_close(c.value[:, 0], torch.tensor([0.02, -0.02]))
         if step == 2:
             assert not torch.equal(c.target, birth_target) and not torch.equal(c.height, birth_height)
         c.finish(observed(c), no, no)
-    c.prepare(yaw, yes, no, no, c.steps, route_open=~reverse)
+    c.prepare(yes, no, no, c.steps, route_open=~reverse)
     assert c.vx_active.tolist() == [True, False] and not c.value[1].any()
     # Recycling a reverse row into a forward route must not carry its sign over.
     c.reset(ids[1:], route=yes[1:])
-    c.prepare_reset_rows(ids[1:], yaw, yes, no, no, c.steps, route_open=yes)
+    c.prepare_reset_rows(ids[1:], yes, no, no, c.steps, route_open=yes)
     assert c.value[1, 0] > 0 and not c.value[1, 1:].any()
 
 

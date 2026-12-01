@@ -121,7 +121,7 @@ def test_pyramid_forward_and_reverse_keep_signed_drive_after_completion():
     cmd = ShuCommands.for_mixed(command_settings(), len(ids), "cpu", route=dict(vx_range_m_s=(1.0, 1.0)))
     cmd.reset(ids, route=mix.traverse, reverse_descent=mix.reverse_descent)
     yaw = torch.tensor([0.0, 0.2, pi - 0.2])
-    cmd.prepare(yaw, ~no, no, no, ids * 0, route_open=mix.route_open)
+    cmd.prepare(~no, no, no, ids * 0, route_open=mix.route_open)
     assert cmd.value[:, 0].sign().tolist() == [1, 1, -1]
 
     center = terrain.env_origins.clone()
@@ -130,7 +130,7 @@ def test_pyramid_forward_and_reverse_keep_signed_drive_after_completion():
     mix.step(terrain, center, apron, cmd.value[:, 0] * yaw.cos(), no, ~wheels)
     assert mix.route_open.all() and mix.reward_active.all()
     mix.step(terrain, apron, apron, cmd.value[:, 0] * yaw.cos(), no, wheels)
-    cmd.prepare(yaw, ~no, no, no, ids * 0 + 1, route_open=mix.route_open)
+    cmd.prepare(~no, no, no, ids * 0 + 1, route_open=mix.route_open)
     assert cmd.value[:, 0].sign().tolist() == [1, 1, -1]
     assert cmd.vx_active.all()
     assert mix.crossed.tolist() == [True, True, False]

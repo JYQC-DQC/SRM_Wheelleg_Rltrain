@@ -68,7 +68,6 @@ training:
     fork_deadzone_m: 0.05  # threshold term only, never deducted from squared offset
     contact_force_n: 3.0
     spin_velocity_sigma: null
-    spin_heading_sigma: null
     fork_square_scale: 5.0
   rewards:
     track_ang_vel: 1.0
@@ -84,7 +83,6 @@ training:
     termination: -4.0
     spin_velocity: null
     spin_speed: null
-    spin_heading: null
     spin_velocity_error: null
     spin_speed_error: null
     leg_symmetry: 0.0

@@ -80,7 +80,7 @@ def test_full_mesh_edges_and_actual_variant_columns():
 
 
 @pytest.mark.parametrize("kind", [DASH, TURN])
-def test_current_tile_caps_final_dash_heading_and_turn_without_changing_route(kind):
+def test_current_tile_caps_dash_and_active_turn_without_changing_route(kind):
     ids = torch.arange(3)
     route = torch.tensor([False, False, True])
     drive = torch.ones_like(route)
@@ -92,18 +92,18 @@ def test_current_tile_caps_final_dash_heading_and_turn_without_changing_route(ki
         route=dict(vx_range_m_s=(2.1, 2.1)),
     )
     c.reset(ids, route=route)
-    c.prepare(torch.zeros(3), drive, no, no, c.steps, route_open=route)
+    c.prepare(drive, no, no, c.steps, route_open=route)
     c.finish(c._issued, no, no)
     c.target[:2, 2 if kind == TURN else 0] = torch.tensor([-3.0, 3.0])
     c.free_limits = capped_atlas().limits_at(torch.tensor([[0.0, 1, 0], [0, 1, 0], [0, 1, 0]]))
-    c.prepare(torch.tensor([1.0, -1.0, 1.0]), drive, no, no, c.steps, route_open=route)
-    expected = [[-0.8, 0.0, -0.4], [0.8, 0.0, 0.4]] if kind == DASH else [[0, 0, -0.4], [0, 0, 0.4]]
+    c.prepare(drive, no, no, c.steps, route_open=route)
+    expected = [[-0.8, 0.0, 0.0], [0.8, 0.0, 0.0]] if kind == DASH else [[0, 0, -0.4], [0, 0, 0.4]]
     torch.testing.assert_close(c.value, torch.tensor([*expected, [0.8, 0.0, 0.0]]))
     torch.testing.assert_close(c._issued[:, :2], c.value[:, (0, 2)])
 
     # Exit across a column seam mid-segment: restore the target without waiting for resampling.
     c.free_limits = capped_atlas().limits_at(torch.tensor([[0.0, -1, 0], [0, 1, 0], [0, -1, 0]]))
-    c.prepare(torch.tensor([1.0, -1.0, 1.0]), drive, no, no, c.steps, route_open=route)
+    c.prepare(drive, no, no, c.steps, route_open=route)
     assert c.value[0, 2 if kind == TURN else 0] == -3
     assert c.value[2, 0] == pytest.approx(2.1)
     torch.testing.assert_close(c.value[1], torch.tensor(expected[1]))
@@ -129,13 +129,12 @@ def test_fixed_special_command_respects_current_variants_and_same_tick_reset(run
     e = mixed_runtime(runtime)
     e.commands_fixed, e.fixed_command = True, (torch.tensor([-4.0, 7.0, 5.0]), 0.28)
     e.robot.data.root_pos_w[:5, 1] = torch.tensor([1.0, -1.0, 13.0, 1.0, 1.0])
-    yaw = torch.full((e.num_envs,), 0.43)
-    e.shu.observe_commands(yaw)
+    e.shu.observe_commands()
     c, mix = e.commands, e.mixed_curriculum
     torch.testing.assert_close(
         c.value[:5], torch.tensor([[-0.8, 0, 0.4], [-4, 0, 5], [-1.6, 0, 5], [0.02, 0, 0], [-0.02, 0, 0]])
     )
-    assert not c.heading_active[:5].any() and not c.wz_active[3:5].any()
+    assert c.wz_active[:5].tolist() == [True, True, True, False, False]
     torch.testing.assert_close(c.height[3:5], c.height_target[3:5])
     old = c.value.clone()
 
@@ -145,7 +144,7 @@ def test_fixed_special_command_respects_current_variants_and_same_tick_reset(run
     e.robot.data.root_pos_w[ids, 1] = 1
     e.fixed_command = (torch.tensor([4.0, -7.0, -5.0]), 0.29)
     e.shu.reset_rows[ids] = True
-    e.shu.observe_commands(yaw)
+    e.shu.observe_commands()
     torch.testing.assert_close(c.value[ids], torch.tensor([[-0.02, 0, 0], [0.8, 0, -0.4]]))
     survivors = ~torch.isin(torch.arange(e.num_envs), ids)
     torch.testing.assert_close(c.value[survivors], old[survivors])
@@ -153,7 +152,7 @@ def test_fixed_special_command_respects_current_variants_and_same_tick_reset(run
 
     mix.route_open[3:5] = False
     e._sim_step_counter += e.training.robot.decimation
-    e.shu.observe_commands(yaw)
+    e.shu.observe_commands()
     assert not c.value[3:5].any() and not c.vx_active[3:5].any()
 
 
@@ -166,7 +165,7 @@ def test_free_outer_edge_adds_timeout_and_physical_failure_wins(runtime, at_hori
     e.robot.data.root_lin_vel_b[4, 0] = torch.nan
     e.shu.event.fall_steps[2] = 100  # an already sustained fall persists on the boundary tick
     e.robot.data.root_quat_w[2] = torch.tensor([0.0, 1.0, 0.0, 0.0])
-    e.shu.observe_commands(torch.zeros(e.num_envs))
+    e.shu.observe_commands()
     terminated, timeout = e._get_dones()
     assert terminated[:5].tolist() == [False, False, True, False, True]
     assert timeout[:5].tolist() == [at_horizon, True, False, True, False]
@@ -185,7 +184,7 @@ def test_flat_replay_never_inherits_atlas_height_or_edge(runtime):
     e.scanner.data.ray_hits_w[0, :, 2] = torch.inf
     e.robot.data.root_pos_w[:2, 0] = 80  # both outside the atlas; only the upper-layer round is cut
     torch.testing.assert_close(e._measure()["base_height"][:2], torch.tensor([0.25, 0.25]))
-    e.shu.observe_commands(e._measure()["yaw"])
+    e.shu.observe_commands()
     _, timeout = e._get_dones()
     assert timeout[:2].tolist() == [False, True]
     obs = e._get_observations()

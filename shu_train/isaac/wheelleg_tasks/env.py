@@ -685,9 +685,6 @@ class WheelLegEnv(DirectRLEnv):
                 s["translation_error"] = actual - target
                 s["requested_speed"] = target.norm(dim=-1)
                 s["speed_error"] = actual.norm(dim=-1) - s["requested_speed"]
-                s["heading_error"] = wrap_to_pi(
-                    torch.atan2(actual[:, 1], actual[:, 0]) - torch.atan2(target[:, 1], target[:, 0])
-                )
                 s["linear_error"] = s["translation_error"].norm(dim=-1)
             weights = t.settings["rewards"]
             if self.jump is not None:
@@ -760,18 +757,17 @@ class WheelLegEnv(DirectRLEnv):
         if self.shu is not None and (not self.commands_fixed or self.mixed_curriculum is not None):
             event = self.shu.event
             handoff = event.handoff & ~self.shu.flat_replay if self.commands_fixed else event.handoff
-            self.commands.handoff(handoff, s["yaw"])
+            self.commands.handoff(handoff)
         return torch.stack(list(terms.values())).sum(0) if terms else s["base_height"].new_zeros(n)
 
     def _get_observations(self) -> dict[str, torch.Tensor]:
         self._sample_sensors(self._sim_step_counter)
         if self.shu is None:
             self._prepare_stage_command()
+        else:
+            self.shu.observe_commands()
         s = self._measure()
         t = self.training
-        if self.shu is not None:
-            self.shu.observe_commands(s["yaw"])
-            s = self._measure()  # privileged next-observation errors follow the newly issued command
         sensor = self._sensors()
 
         def make_fields(values):

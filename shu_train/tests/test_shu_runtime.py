@@ -3,7 +3,7 @@
 import importlib.util
 import sys
 from dataclasses import asdict, replace
-from math import pi
+from math import cos, pi, sin
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
@@ -259,8 +259,6 @@ def make_runtime(runtime, stage, proof=None):
         combined_wz_limit_rad_s=2.0,
         linear_slew_m_s2=2.0,
         angular_slew_rad_s2=10.0,
-        heading_kp=2.0,
-        heading_max_wz=3.0,
     )
     shared = dict(
         **geometry,
@@ -541,6 +539,22 @@ def checkpoint(e, path):
     )
 
 
+def test_flat_observation_keeps_straight_wz_zero_as_measured_yaw_drifts(runtime):
+    e = make_runtime(runtime, "p1-flat")
+    reset(e, 32)
+    driving = e.shu.event.phase == DRIVE
+    assert driving.any() and (e.commands.value[driving, 0] > 0).all()
+    e.robot.root[driving, 3:7] = torch.tensor([cos(0.4), 0.0, 0.0, sin(0.4)])
+    e.robot.root[driving, 10:13] = torch.tensor([0.0, 0.0, -0.4])
+    e.robot.refresh()
+    _, obs = interval(e, driving)
+    assert not obs["policy"][driving, 2].any()
+    assert not e.commands.wz_active[driving].any()
+    terms = e.shu.rewards(e._measure())
+    assert not terms["track_ang_vel"][driving].any()
+    assert (terms["ang_vel_error"][driving] < 0).all()
+
+
 def test_flat_first_reset_and_landing_checkpoint_gate(runtime, tmp_path):
     flat = make_runtime(runtime, "p1-flat")
     obs = reset(flat, 32)
@@ -564,6 +578,16 @@ def test_flat_first_reset_and_landing_checkpoint_gate(runtime, tmp_path):
         load_landing_transfer(source, flat.training.policy, **(args | {"commands": changed}))
     proof = load_landing_transfer(source, flat.training.policy, **args)
     assert proof["fractions"] == [1.0] * 6
+
+    legacy = torch.load(source, weights_only=True)
+    legacy_commands = legacy["infos"]["shu_curriculum"]["flat_transfer"]["commands"]
+    legacy_commands.update(heading_kp=3.0, heading_max_wz=pi)
+    legacy_path = tmp_path / "flat_legacy_heading.pt"
+    torch.save(legacy, legacy_path)
+    assert load_landing_transfer(legacy_path, flat.training.policy, **args) == proof
+    with pytest.raises(ValueError, match="matching commands"):
+        load_landing_transfer(legacy_path, flat.training.policy, **(args | {"commands": changed}))
+
     landing = make_runtime(runtime, "p1-landing", proof)
     assert landing.shu.flat is None
     checkpoint(landing, source)

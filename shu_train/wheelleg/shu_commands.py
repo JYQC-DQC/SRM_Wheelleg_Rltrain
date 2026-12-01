@@ -1,16 +1,34 @@
 """SHU P1 commands. All motion clocks count executed 100 Hz policy intervals, not physics substeps."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from copy import deepcopy
 from math import ceil, floor, isfinite, pi
 
 import torch
 
 from .shu_curriculum import BRAKE_REVERSE, COMBINED, DASH, N_KINDS, STRAIGHT, TURN, FlatCommandCurriculum
-from .training import command_rate
+from .training import command_rate, mutable
 
 Criterion = Callable[[torch.Tensor, torch.Tensor, torch.Tensor], torch.Tensor]
 _DT = 0.01
+
+
+def matching_flat_transfer(proof: Mapping, commands: Mapping) -> dict | None:
+    """Accept old flat proofs while comparing every command setting still in use."""
+    saved = proof.get("commands")
+    if not (
+        proof.get("stage") == "p1-flat"
+        and proof.get("all_full") is True
+        and proof.get("fractions") == [1.0] * N_KINDS
+        and isinstance(saved, Mapping)
+    ):
+        return None
+
+    def active(settings):
+        return {k: mutable(v) for k, v in settings.items() if k not in ("heading_kp", "heading_max_wz")}
+
+    current = active(commands)
+    return dict(proof, commands=current) if active(saved) == current else None
 
 
 class ShuCommands:
@@ -19,8 +37,8 @@ class ShuCommands:
     Keep settings equal across transfer. Six buckets are the requested motion profiles; braking
     still has zero-translation semantics. From rest, a brake/reverse request first draws a real straight lead-in;
     never score a fictitious brake.
-    ``value`` is the ACTUALLY issued [vx, 0, wz], including heading replacement and birth restrictions.
-    All yaw/phase/age arguments have shape (N,); age_steps=0 on the first interval after birth.
+    ``value`` is the ACTUALLY issued [vx, 0, wz], after slew and birth restrictions.
+    All phase/age arguments have shape (N,); age_steps=0 on the first interval after birth.
     """
 
     def __init__(
@@ -48,8 +66,6 @@ class ShuCommands:
             "combined_wz_limit_rad_s",
             "linear_slew_m_s2",
             "angular_slew_rad_s2",
-            "heading_kp",
-            "heading_max_wz",
         ):
             v = settings[key]
             self.settings[key] = list(v) if isinstance(v, (list, tuple)) else v
@@ -71,24 +87,12 @@ class ShuCommands:
             lo, hi = self._ticks(key)
             if lo <= 0 or lo > hi:
                 raise ValueError(f"{key} must admit at least one positive 100 Hz duration")
-        for key in (
-            "combined_wz_limit_rad_s",
-            "heading_kp",
-            "heading_max_wz",
-        ):
-            if not isfinite(p[key]) or p[key] <= 0:
-                raise ValueError(f"{key} must be positive and finite")
+        if not isfinite(p["combined_wz_limit_rad_s"]) or p["combined_wz_limit_rad_s"] <= 0:
+            raise ValueError("combined_wz_limit_rad_s must be positive and finite")
         self.flat = flat
         self._rollout_fraction = flat.fraction.clone() if flat is not None else None
-        if landing_metadata is not None:
-            m = landing_metadata
-            if not (
-                m.get("stage") == "p1-flat"
-                and m.get("all_full") is True
-                and m.get("fractions") == [1.0] * N_KINDS
-                and m.get("commands") == p
-            ):
-                raise ValueError("landing requires full p1-flat fractions and the same final command settings")
+        if landing_metadata is not None and matching_flat_transfer(landing_metadata, settings) is None:
+            raise ValueError("landing requires full p1-flat fractions and the same final command settings")
         self.value = torch.zeros(count, 3, device=device)
         self.prob = self.value.new_tensor(p["segment_probabilities"])
         if (
@@ -108,10 +112,8 @@ class ShuCommands:
         self.height_remaining = torch.zeros_like(self.kind)
         self.steps = torch.zeros_like(self.kind)
         self.fraction = torch.ones_like(self.height_rate)
-        self.reference_yaw = torch.zeros_like(self.height_rate)
         self.vx_active = torch.zeros_like(self.kind, dtype=torch.bool)
         self.wz_active = self.vx_active.clone()
-        self.heading_active = self.vx_active.clone()
         self.route = self.vx_active.clone()
         self.upstairs = self.route.clone()
         self.reverse_descent = self.route.clone()
@@ -256,11 +258,11 @@ class ShuCommands:
         self.value[ids] = 0
         self._brake_pending[ids] = False
         self._first_interval[ids] = True
-        self._driving[ids] = self.heading_active[ids] = self.vx_active[ids] = self.wz_active[ids] = False
+        self._driving[ids] = self.vx_active[ids] = self.wz_active[ids] = False
         self._motion(ids)
         self._heights(ids)
         self.height[ids] = self.height_target[ids]
-        self.height_rate[ids] = self.reference_yaw[ids] = 0
+        self.height_rate[ids] = 0
 
     def clamp_free_motion(self, command: torch.Tensor, ids=slice(None)) -> None:
         if self.free_limits is not None:
@@ -268,8 +270,7 @@ class ShuCommands:
             command[:, 0].clamp_(-vx, vx)
             command[:, 2].clamp_(-wz, wz)
 
-    def _issue(self, ids: torch.Tensor, yaw: torch.Tensor, latch: torch.Tensor) -> None:
-        # yaw/latch here are local to ids. A subset reissue at handoff consumes NO extra slew step.
+    def _issue(self, ids: torch.Tensor) -> None:
         k = self.kind[ids]
         moving = (k == STRAIGHT) | (k == DASH) | (k == COMBINED) | ((k == BRAKE_REVERSE) & (self.target[ids, 0] != 0))
         turning = (k == TURN) | (k == COMBINED)
@@ -279,16 +280,10 @@ class ShuCommands:
         route_open = self._route_open[ids] & drive
         self.vx_active[ids] = torch.where(route, route_open, moving) & ~rise
         self.wz_active[ids] = turning & ~rise & ~route
-        heading = moving & ~turning & drive & ~rise & ~route
-        self.heading_active[ids] = heading
-        self.reference_yaw[ids] = torch.where(heading & latch, yaw, self.reference_yaw[ids])
-        error = torch.remainder(self.reference_yaw[ids] - yaw + pi, 2 * pi) - pi
-        wz_range = max(abs(v) for v in self.settings["wz_range_rad_s"]) * self.fraction[ids]
-        limit = wz_range.clamp_max(self.settings["heading_max_wz"])
-        correction = (self.settings["heading_kp"] * error).clamp(-limit, limit)
         prev = self._previous[ids]
         cmd = prev + (self.target[ids] - prev).clamp(-self._rates, self._rates)
-        cmd[:, 2] = torch.where(heading, correction, cmd[:, 2])
+        # A straight segment starts at zero yaw rate even immediately after a turn.
+        cmd[:, 2].masked_fill_(~self.wz_active[ids], 0.0)
         air = self._air_limit[ids]
         cmd[:, 0] = torch.where(air, cmd[:, 0].clamp(-2.5, 2.5), cmd[:, 0])
         cmd[:, 2] = torch.where(air, cmd[:, 2].clamp(-pi / 2, pi / 2), cmd[:, 2])
@@ -300,7 +295,6 @@ class ShuCommands:
     def prepare_reset_rows(
         self,
         ids: torch.Tensor,
-        yaw: torch.Tensor,
         driving: torch.Tensor,
         recovering: torch.Tensor,
         air_birth: torch.Tensor,
@@ -323,14 +317,13 @@ class ShuCommands:
         self._driving[ids], self._recovering[ids], self._height_held[ids] = drive, rise, rise | self.upstairs[ids]
         self._air_limit[ids] = air & (age_steps[ids] < 300)
         self._previous[ids] = torch.where(air[:, None], self.target[ids], self.value[ids])
-        self._issue(ids, yaw[ids], self._first_interval[ids])
+        self._issue(ids)
         self._issued[ids] = torch.stack((self.value[ids, 0], self.value[ids, 2], self.height[ids, 0]), -1)
         self._whole_drive[ids] &= drive & ~rise
         self._first_interval[ids] = False
 
     def prepare(
         self,
-        yaw: torch.Tensor,
         driving: torch.Tensor,
         recovering: torch.Tensor,
         air_birth: torch.Tensor,
@@ -349,14 +342,13 @@ class ShuCommands:
         issued_height = torch.where(recovering[:, None], self.height, self.height_target)
         self.height_rate.copy_((issued_height[:, 0] - self.height[:, 0]) / _DT)
         self.height.copy_(issued_height)
-        latch = (self.steps == 0) | (~self._driving & driving)
         self._driving.copy_(driving)
         self._recovering.copy_(recovering)
         self._air_limit.copy_(air_birth & (age_steps < 300))
         # Air starts at a moving request, independent of sampled root speed. Apply the birth
         # cap in _issue; after the first interval, ordinary slew and segment resampling resume.
         self._previous.copy_(torch.where((air_birth & self._first_interval)[:, None], self.target, self.value))
-        self._issue(torch.arange(len(yaw), device=yaw.device), yaw, latch)
+        self._issue(torch.arange(len(driving), device=driving.device))
         self._first_interval.zero_()
         # Freeze the evidence for the interval. A post-physics handoff cannot rewrite its sampled commands.
         self._issued[:, 0], self._issued[:, 1], self._issued[:, 2] = (
@@ -366,11 +358,11 @@ class ShuCommands:
         )
         self._whole_drive &= driving & ~recovering
 
-    def handoff(self, mask: torch.Tensor, yaw: torch.Tensor) -> None:
+    def handoff(self, mask: torch.Tensor) -> None:
         """After event detection, BEFORE handing the same observation/reward to driving. No second timer tick."""
         ids = mask.nonzero().flatten()
         self._driving[ids], self._recovering[ids] = True, False
-        self._issue(ids, yaw[ids], mask[ids])
+        self._issue(ids)
 
     def finish(
         self,

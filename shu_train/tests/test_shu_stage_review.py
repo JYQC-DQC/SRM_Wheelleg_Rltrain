@@ -344,6 +344,21 @@ def test_stage_rejects_unphysical_slew(tmp_path, task, key, value):
         load_training(task, BASE / "config/robot.yaml", path)
 
 
+def test_p2_saved_config_discards_retired_spin_heading_reward(tmp_path):
+    policy_path = ROOT / "config/policies/p2/policy_meta.yaml"
+    config = yaml.safe_load(policy_path.read_text(encoding="utf-8"))
+    assert "spin_heading" not in config["training"]["rewards"]
+    assert "spin_heading_sigma" not in config["training"]["reward_parameters"]
+    config["training"]["rewards"]["spin_heading"] = 1.0
+    config["training"]["reward_parameters"]["spin_heading_sigma"] = 0.25
+    legacy_path = tmp_path / "p2_legacy_heading.yaml"
+    legacy_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    current = load_training("p2-spin", BASE / "config/robot.yaml", policy_path)
+    legacy = load_training("p2-spin", BASE / "config/robot.yaml", legacy_path)
+    assert legacy.settings["rewards"] == current.settings["rewards"]
+    assert legacy.settings["reward_parameters"] == current.settings["reward_parameters"]
+
+
 @pytest.mark.parametrize("rate", [-14.0, 14.0])
 def test_p2_valid_signed_rates_never_request_planar_translation(rate):
     t = fake_env("p2-spin").training

@@ -172,7 +172,7 @@ def main() -> None:
                 return
             (args.output / "evaluation.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
             lines = [
-                "| Case | Episodes | Failures | Mean abs vx error | Mean abs yaw error | Mean abs height error |",
+                "| Case | Episodes | Failures | Mean abs vx error | Mean abs wz error | Mean abs height error |",
                 "|---|---:|---:|---:|---:|---:|",
             ]
             for row in report:
