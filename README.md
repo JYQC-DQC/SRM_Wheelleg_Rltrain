@@ -8,6 +8,7 @@ P1 通行先练平地，再练被动落地与预设起身，最后混合地形�
 - [策略输入、历史帧与动作合同](docs/上大轮腿训练方案/INTERFACE.md)
 - [上大训练方案：奖励、课程与待定项](docs/上大轮腿训练方案/README.md)
 - [扫频与辨识指南](docs/SWEEP_IDENT.md)
+- [轮腿 RL 执行手册](docs/轮腿RL_执行手册.md)和[推进指南](docs/轮腿RL_推进指南_v2.md)保留了固件分工、H7 推理和上车验证流程。当前 SHU 的观测、历史帧和动作按[冻结的 v4 接口](docs/上大轮腿训练方案/INTERFACE.md)执行，增益与执行限幅以所选训练运行的配套配置为准。
 
 本仓负责训练与策略导出；固件部署和辨识在 `D:/Code-RM/github` 的 `wheelleg_RL` 分支进行。缺少本车 CAD、USD 或实测参数时保留 `null`，不借用参考车数据启动正式训练。方案里的历史实现固定在[参考车快照 1a56b67](https://github.com/JYQC-DQC/SRM_Wheelleg_Rltrain/tree/1a56b67067accd185bc5e7c41175dc0795e3d8fb)，不是本分支的训练入口。
 
