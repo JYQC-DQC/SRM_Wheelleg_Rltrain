@@ -43,6 +43,6 @@
 
 - [J001 远程 GPU PhysX 出生验证原始记录](direct_spawn_1127_remote_smoke_20261201.json)：普通、空中及地面预设的 38 轴复位与短物理步，不是 PPO 或起身成功验收。
 
-- [1129 固定云台模型交付与双引擎验证](1129_FIXED_GIMBAL_EXPORT.md)
+- [1129 固定云台模型交付、双引擎验证及 P1 平地训练入口](1129_FIXED_GIMBAL_EXPORT.md)
 
 - [P1-flat 正式参数云端 PPO 两次更新与 checkpoint 验证](P1_FLAT_PPO_SMOKE_20261201.json)

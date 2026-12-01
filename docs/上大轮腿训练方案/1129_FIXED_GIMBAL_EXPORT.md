@@ -30,3 +30,14 @@ python -m shu_train.tools.direct_collision_tree ../experiments/shu_1129_fixed_di
 ```
 
 **云台包络注意：** 显式自碰扫描发现云台箱与右 hip / crank 凸包最多重叠约 7 / 22 mm。这不是实物干涉量。交付保持原本禁用自碰，若要开启，需先细化包络；见[姿态扫描](J001_SPAWN_ENVELOPE.md)。
+
+## 8192 并行的两机训练（2026-12-01）
+
+两台各跑一份 P1-flat，从头训练，不共享 checkpoint。每台 8192 环境、10000 次 PPO 更新、每 200 轮保存；归档配置在实例上的 `/root/gpufree-data/SHU_flat_8192_v1/p1_run.yaml`，不改变仓库其他任务的默认配方。每轮 48 个策略步。进程通过独立 session 后台运行，SSH 断开不影响；关闭实例会中断。
+
+| 实例端口 | 资产 | 实例上的运行目录（相对 `/root/gpufree-data/SHU_flat_8192_v1/`） |
+|---|---|---|
+| 31442 | 1127 纯底盘 J001 | `code/runs/shu_train/p1_flat_1127/` |
+| 30973 | 1129 固定云台 J001 | `code/runs/shu_train/p1_flat_1129/` |
+
+两机可在各自实例运行 `tail -f /root/gpufree-data/SHU_flat_8192_v1/train.log`。训练目录的 `params/` 含实际配置和资产哈希。`model_0.pt` 为第一次更新后存档，随后是 `model_200.pt`、`model_400.pt` 等，正常收尾时还会保存末轮。训练 checkpoint 不是已验收的实车策略。
