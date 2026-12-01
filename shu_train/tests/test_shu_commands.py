@@ -1,9 +1,11 @@
 """CPU only. Command bounds, durations and success predicates here are synthetic test inputs."""
 
 from math import pi
+from pathlib import Path
 
 import pytest
 import torch
+import yaml
 
 from shu_train.wheelleg.shu_commands import ShuCommands
 from shu_train.wheelleg.shu_curriculum import (
@@ -176,6 +178,21 @@ def test_exact_wrap_straight_handoff_at_real_yaw_and_no_heading_pure_turn():
     c.prepare(torch.tensor([-pi + 0.04, 1.1]), air, z, air, ids * 0 + 1)
     assert c.value[0, 2].item() == pytest.approx(-0.16, abs=2e-6)
     assert c.reference_yaw[1] == 0 and c.value[1, 2].item() == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("fraction, expected", [(1.0, pi), (0.4, 0.8 * pi)])
+def test_p1_heading_uses_shipped_cap_and_narrower_curriculum(fraction, expected):
+    policy = Path(__file__).resolve().parents[1] / "config/policies/p1/policy_meta.yaml"
+    commands = yaml.safe_load(policy.read_text(encoding="utf-8"))["training"]["commands"]
+    commands.update(height_range_m=(0.2, 0.3), segment_probabilities=[float(i == STRAIGHT) for i in range(6)])
+    assert commands["wz_range_rad_s"] == [-2 * pi, 2 * pi]  # active turns retain their range
+    c = ShuCommands(commands, 2, "cpu", flat=FlatCommandCurriculum(fraction, 512, "cpu"))
+    c.reset(torch.arange(2))
+    ordinary(c)  # latch the initial heading before inducing drift
+    z = torch.zeros(2, dtype=torch.bool)
+    c.finish(observed(c), z, z)
+    ordinary(c, torch.tensor([-2.0, 2.0]))
+    assert c.value[:, 2].tolist() == pytest.approx([expected, -expected])
 
 
 def test_air_limit_by_birth_age_not_contact_or_drive_no_freeze_other_groups():

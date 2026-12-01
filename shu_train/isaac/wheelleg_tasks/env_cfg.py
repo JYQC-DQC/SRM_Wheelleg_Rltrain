@@ -50,20 +50,35 @@ def make_env_cfg(
     t.require_ready(evaluation=evaluation, simulate_jump_button=simulate_jump_button)
     asset, physics = t.asset, t.shared
     names = list(asset["active_joint_names"])
-    # The explicit motor envelope and randomized PD run every physics step in _apply_action.
+    dynamics = physics["identified_1127"]
+    # Leave room for the passive torque applied after current/PD command limiting.
+    passive = max(
+        abs(b) + h for b, h in zip(dynamics["direction_bias_nm"], dynamics["direction_amplitude_nm"], strict=True)
+    )
+    passive = max(passive, max(abs(b) + h for b, h in dynamics["right_direction_scenarios"]))
+    wheel_bias_bound = max(map(max, dynamics["wheel_breakaway_events_a"])) * dynamics["wheel_torque_nm_per_a"]
+    effort = {
+        name: t.policy.torque_limit_nm[i] + (passive if i in t.robot.leg_indices else wheel_bias_bound)
+        for i, name in enumerate(names)
+    }
+    armature = dict.fromkeys(names, dynamics["hip_solver_armature_kg_m2"])
+    for i, total, body in zip(
+        t.robot.wheel_indices,
+        dynamics["wheel_total_inertia_kg_m2"],
+        dynamics["wheel_body_axial_inertia_kg_m2"],
+        strict=True,
+    ):
+        armature[names[i]] = total - body
     active = IdealPDActuatorCfg(
         joint_names_expr=names,
         stiffness=0.0,
         damping=0.0,
-        effort_limit={
-            n: max(t.policy.torque_limit_nm[i], physics["saturation_torque_nm"][i])
-            * physics["randomization"]["hip_torque_scale" if i in t.robot.leg_indices else "wheel_torque_scale"][1]
-            for i, n in enumerate(names)
-        },
-        armature=dict(zip(names, physics["joint_armature"], strict=True)),
-        friction=dict(zip(names, physics["joint_coulomb_friction"], strict=True)),
-        dynamic_friction=dict(zip(names, physics["joint_dynamic_friction"], strict=True)),
-        viscous_friction=dict(zip(names, physics["joint_viscous_friction"], strict=True)),
+        effort_limit=effort,
+        effort_limit_sim=effort,
+        armature=armature,
+        friction=0.0,
+        dynamic_friction=0.0,
+        viscous_friction=0.0,  # installed together at episode reset
     )
     actuators = {
         "active": active,
@@ -71,7 +86,11 @@ def make_env_cfg(
             joint_names_expr=list(asset["spring_joint_names"]),
             stiffness=0.0,
             damping=0.0,
+            friction=0.0,
+            dynamic_friction=0.0,
+            viscous_friction=0.0,
             effort_limit=max(physics["spring"]["force_limit_n"]),
+            effort_limit_sim=max(physics["spring"]["force_limit_n"]),
         ),
     }
     if asset["passive_joint_names"]:
@@ -189,9 +208,10 @@ def make_env_cfg(
         p1 = TASKS[t.task].policy == "p1"
         wheels = SceneEntityCfg("robot", body_names=list(asset["wheel_body_names"]))
         if p1:
-            limb_names = [*asset["mass_randomized_leg_body_names"], *asset["wheel_body_names"]]
+            limb_names = list(asset["mass_randomized_leg_body_names"])
         else:
-            limb_names = [f"(?!{asset['base_body_name']}$).*"]
+            fixed = "|".join([asset["base_body_name"], *asset["wheel_body_names"]])
+            limb_names = [f"(?!(?:{fixed})$).*"]
         cfg.events = SimpleNamespace(
             base_mass=EventTermCfg(
                 func=mdp.randomize_rigid_body_mass,
@@ -212,7 +232,9 @@ def make_env_cfg(
                 },
             ),
             inertia=EventTermCfg(
-                func=randomize_inertia, mode="startup", params={"scale_range": tuple(r["inertia_scale"])}
+                func=randomize_inertia,
+                mode="startup",
+                params={"scale_range": tuple(r["inertia_scale"]), "fixed_wheels": list(asset["wheel_body_names"])},
             ),
             com=EventTermCfg(
                 func=mdp.randomize_rigid_body_com,

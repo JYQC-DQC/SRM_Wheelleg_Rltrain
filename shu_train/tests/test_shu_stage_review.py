@@ -84,7 +84,7 @@ def fake_env(task):
     stage.update(height_range_m=(0.2, 0.2), event_duration_s=0.8, landing_stable_s=0.02, landing_tilt_rad=0.1)
     if task == "p2-spin":
         settings["evaluation"]["height_m"] = 0.3
-        stage.update(spin_rates_rad_s=(-18, 0, 18), spin_probabilities=(0.3, 0.4, 0.3))
+        stage.update(spin_rates_rad_s=(-14, 0, 14), spin_probabilities=(0.3, 0.4, 0.3))
     elif task == "p3-tunnel":
         stage["tunnel"].update(vx_range_m_s=(2.0, 2.0), ground_tolerance_m=0.01)
     shared.update(wheel_radius_m=0.1, hip_pivot_positions_b_m=((0, 0, 0), (0, 0, 0)))
@@ -235,7 +235,7 @@ def test_p3_flat_press_does_not_freeze_motion_slew(env_methods):
 
 def test_p2_action_interval_uses_command_that_policy_observed(env_methods):
     env = fake_env("p2-spin")
-    env.commands.target[:, 2] = 18.0
+    env.commands.target[:, 2] = 14.0
     env_methods._prepare_stage_command(env)
     before_action = env.commands.value.clone()
     assert before_action[0, 2].item() == pytest.approx(0.01)
@@ -325,7 +325,7 @@ def test_p3_event_deadline_still_pays_failure_not_truncation(env_methods):
 def test_shared_p2_cases_follow_signed_yaw_only_contract():
     env = fake_env("p2-spin")
     cases = evaluation_cases(env.training)
-    assert {case.command for case in cases} == {(0.0, 0.0, x) for x in (-18, 0, 18)}
+    assert {case.command for case in cases} == {(0.0, 0.0, x) for x in (-14, 0, 14)}
     assert all(case.translation == (0.0, 0.0) for case in cases)
 
 
@@ -344,15 +344,26 @@ def test_stage_rejects_unphysical_slew(tmp_path, task, key, value):
         load_training(task, BASE / "config/robot.yaml", path)
 
 
-def test_p2_valid_signed_rates_never_request_planar_translation():
-    commands = fake_env("p2-spin").commands
+@pytest.mark.parametrize("rate", [-14.0, 14.0])
+def test_p2_valid_signed_rates_never_request_planar_translation(rate):
+    t = fake_env("p2-spin").training
+    t.stage.update(spin_rates_rad_s=(rate,), spin_probabilities=(1.0,))
+    commands = Commands(t, 1, "cpu")
+    commands.reset(torch.tensor([0]))
     commands.value[0, :2] = torch.tensor([1.0, -1.0])
     commands.translation.fill_(1)
-    commands.target[0, 2] = -18.0
     commands.remaining.fill_(torch.inf)
     commands.step(30.0, torch.tensor([False]))
-    assert commands.value.tolist() == [[0.0, 0.0, -18.0]]
+    assert commands.value.tolist() == [[0.0, 0.0, rate]]
     assert not commands.world_translation().any()
+
+
+@pytest.mark.parametrize("rate", [-14.01, 14.01])
+def test_p2_commands_reject_out_of_range_overrides(rate):
+    t = fake_env("p2-spin").training
+    t.stage.update(spin_rates_rad_s=(rate,), spin_probabilities=(1.0,))
+    with pytest.raises(ValueError, match=r"spin_rates_rad_s.*14 rad/s"):
+        Commands(t, 1, "cpu")
 
 
 def test_p3_first_timed_interval_uses_action_that_saw_the_press(env_methods):

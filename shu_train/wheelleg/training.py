@@ -1,6 +1,6 @@
 import re
 from dataclasses import dataclass
-from math import ceil, isfinite
+from math import ceil, isclose, isfinite
 from pathlib import Path
 from types import MappingProxyType
 
@@ -8,6 +8,8 @@ import yaml
 
 from .config import PolicyConfig, RobotConfig, load_policy, load_robot, missing_parameters
 from .tasks import TASKS
+
+SPIN_SIM_LIMIT_RAD_S = 14.0
 
 
 def command_rate(commands, key):
@@ -240,7 +242,6 @@ class TrainingConfig:
             shared.pop("shu_reset_map", None)
             asset.pop("shu_leg_reset_joint_names", None)
             shared.pop("shu_contact", None)
-            shared.pop("wheel_rim_sign", None)
             for key in ("guide_body_names", "leg_body_names"):
                 asset.pop(key, None)
             asset.setdefault("termination_contact_body_names", None)
@@ -439,11 +440,102 @@ def load_training(task: str, robot_path: str | Path, policy_path: str | Path) ->
     if legacy is not None and legacy.get("probability") != 0:
         raise ValueError("transition_reset is retired; remove the legacy state-library configuration")
     _validate_asset_names(cfg)
+    _validate_1127(cfg)
     _validate_training(cfg)
     if TASKS[task].policy == "p1":
         _validate_reset_map(cfg)
     _validate_shu(cfg)
     return cfg
+
+
+def _validate_1127(cfg: TrainingConfig) -> None:
+    c = cfg.shared["identified_1127"]
+    for section, key, width in (
+        (cfg.shared, "wheel_rim_sign", 2),
+        (c, "hip_asset_to_firmware_sign", 4),
+        (cfg.shared["spring"], "direction", 2),
+    ):
+        if any(x not in (-1, 1) for x in _values(section[key], key, width)):
+            raise ValueError(f"{key}: expected calibrated signs or null")
+    if cfg.robot.joint_order != (
+        "left_front",
+        "left_rear",
+        "left_wheel",
+        "right_front",
+        "right_rear",
+        "right_wheel",
+    ) or (cfg.robot.leg_indices != (0, 1, 3, 4) or cfg.robot.wheel_indices != (2, 5)):
+        raise ValueError("1127 calibration requires LF/LR/LW/RF/RR/RW ordering")
+
+    def positive(values, width, key):
+        if width < 1 or len(_values(values, key, width)) != width or min(values) <= 0:
+            raise ValueError(f"identified_1127.{key}: expected positive values")
+
+    for key in (
+        "wheel_total_inertia_kg_m2",
+        "wheel_body_axial_inertia_kg_m2",
+        "wheel_torque_nm_per_a",
+        "wheel_speed_kp_a_per_rad_s",
+        "wheel_current_limit_a",
+        "direction_width_rad",
+    ):
+        if key.endswith("kg_m2"):
+            positive(c[key], 2, key)
+        else:
+            positive((c[key],), 1, key)
+    if any(
+        body > total
+        for body, total in zip(c["wheel_body_axial_inertia_kg_m2"], c["wheel_total_inertia_kg_m2"], strict=True)
+    ):
+        raise ValueError("wheel_body_axial_inertia_kg_m2 exceeds identified total")
+    if c["speed_loop_period_s"] != 1 / cfg.robot.control_hz:
+        raise ValueError("speed_loop_period_s must equal the physics step")
+    for i in cfg.robot.wheel_indices:
+        gain = c["wheel_torque_nm_per_a"] * c["wheel_speed_kp_a_per_rad_s"]
+        # The mechanical torque ceiling is separate from the electrical current clamp.
+        if any(
+            x is not None and not isclose(x, expected)
+            for x, expected in (
+                (cfg.policy.kp[i], 0.0),
+                (cfg.policy.kd[i], gain),
+            )
+        ):
+            raise ValueError("1127 wheel PD must use zero position gain and K * speed Kp")
+
+    for key in ("hip_tau_s", "hip_coulomb_nm", "hip_viscous_nm_s_rad"):
+        positive(c[key], 4, key)
+    for key in ("hip_friction_scale", "f20_scale", "stiffness_scale"):
+        positive(c[key], 2, key)
+        if not c[key][0] <= 1 <= c[key][1]:
+            raise ValueError(f"{key}: expected bounds around nominal")
+    if len(c["hip_tau_range_s"]) != 4:
+        raise ValueError("hip_tau_range_s requires four joint ranges")
+    for bounds, tau in zip(c["hip_tau_range_s"], c["hip_tau_s"], strict=True):
+        positive(bounds, 2, "hip_tau_range_s")
+        if not bounds[0] <= tau <= bounds[1]:
+            raise ValueError("hip_tau_s must fall inside its range in seconds")
+    tables = c["wheel_scenarios"]
+    if (
+        type(c["nominal_scenario"]) is not int
+        or not 0 <= c["nominal_scenario"] < len(tables)
+        or any(len(row) != 2 for row in tables)
+    ):
+        raise ValueError("wheel_scenarios must contain paired left/right mechanics")
+    for row in tables:
+        for side in row:
+            positive(side, 4, "wheel_scenarios")
+    for key, width in (("wheel_breakaway_nm", 2), ("wheel_breakaway_events_a", 4)):
+        if len(c[key]) != width:
+            raise ValueError(f"{key}: invalid direction count")
+        for row in c[key]:
+            positive(row, 2 if key == "wheel_breakaway_nm" else len(row), key)
+    for key in ("direction_bias_nm", "direction_amplitude_nm"):
+        if len(_values(c[key], key, 2)) != 2:
+            raise ValueError(f"{key}: expected left/right torque")
+    for key in ("reference_q_m", "force_limit_n", "f20_n", "stiffness_n_m", "damping_n_s_m"):
+        values = _values(cfg.shared["spring"][key], key, 2)
+        if key != "reference_q_m" and any(x < 0 or (x == 0 and key != "damping_n_s_m") for x in values):
+            raise ValueError(f"spring.{key}: invalid magnitude")
 
 
 def _validate_training(cfg: TrainingConfig) -> None:
@@ -464,14 +556,6 @@ def _validate_training(cfg: TrainingConfig) -> None:
     if TASKS[cfg.task].policy == "p1":
         _validate_p1_randomization(cfg)
         controls = cfg.settings.get("control_randomization") or {}
-        spring_bias = _values(controls.get("spring_bias_n"), "policy.training.control_randomization.spring_bias_n", 2)
-        if len(spring_bias) != 2 or spring_bias[0] > spring_bias[1]:
-            raise ValueError("policy.training.control_randomization.spring_bias_n: expected ordered bounds in newtons")
-        for key in ("gain_scale", "output_scale"):
-            path = f"policy.training.control_randomization.{key}"
-            bounds = _values(controls.get(key), path, 2)
-            if len(bounds) != 2 or not 0 < bounds[0] <= bounds[1]:
-                raise ValueError(f"{path}: expected an ordered positive scale range")
         delay = controls.get("action_delay_steps")
         if (
             not isinstance(delay, tuple)
@@ -495,10 +579,6 @@ def _validate_training(cfg: TrainingConfig) -> None:
     for key in (
         "joint_lower_rad",
         "joint_upper_rad",
-        "joint_armature",
-        "joint_viscous_friction",
-        "joint_coulomb_friction",
-        "joint_dynamic_friction",
         "no_load_speed_rad_s",
         "saturation_torque_nm",
     ):
@@ -508,6 +588,9 @@ def _validate_training(cfg: TrainingConfig) -> None:
         for value in values:
             if value is not None and (type(value) not in (float, int) or not isfinite(value)):
                 raise ValueError(f"robot.training.{key}: expected finite numbers or null")
+    for key in ("no_load_speed_rad_s", "saturation_torque_nm"):
+        if any(x is not None and x <= 0 for x in cfg.shared[key]):
+            raise ValueError(f"{key}: expected positive output-shaft units or null")
     for i in cfg.robot.leg_indices:
         lo, hi = cfg.shared["joint_lower_rad"][i], cfg.shared["joint_upper_rad"][i]
         cap, margin = cfg.shared["leg_target_abs_limit_rad"], cfg.shared["joint_target_margin_rad"]
@@ -554,8 +637,8 @@ def _validate_training(cfg: TrainingConfig) -> None:
             if not isinstance(seq, tuple) or not seq:
                 raise ValueError(f"spin.{key}: expected a nonempty vector")
             known = _values(seq, key, len(seq))
-            if key == "spin_rates_rad_s" and any(abs(x) > 18 for x in known):
-                raise ValueError("spin_rates_rad_s exceeds the simulation limit of 18 rad/s")
+            if key == "spin_rates_rad_s" and any(abs(x) > SPIN_SIM_LIMIT_RAD_S for x in known):
+                raise ValueError(f"spin_rates_rad_s exceeds the simulation cap of {SPIN_SIM_LIMIT_RAD_S:g} rad/s")
             if key == "spin_probabilities" and (
                 any(x < 0 for x in known) or (len(known) == len(seq) and abs(sum(known) - 1) > 1e-6)
             ):
@@ -752,9 +835,6 @@ def _validate_reset_map(cfg):
 def _validate_shu(cfg: TrainingConfig) -> None:
     family = TASKS[cfg.task].policy
     if family == "p1":
-        signs = cfg.shared.get("wheel_rim_sign")
-        if signs is not None and any(x not in (-1, 1) for x in _values(signs, "wheel_rim_sign", 2)):
-            raise ValueError("wheel_rim_sign: expected two calibrated signs (+1/-1)")
         rewards = cfg.settings.get("shu_rewards") or {}
         for key in _SHU_REWARDS:
             x = rewards.get(key)

@@ -92,10 +92,18 @@ def test_startup_mass_and_material_targets(make_env_cfg, task, evaluation):
         settings={"seed": 1, "episode_length_s": 20},
         stage=stage,
         policy=SimpleNamespace(torque_limit_nm=[1] * 6),
-        robot=SimpleNamespace(control_hz=500, decimation=5, leg_indices=data["leg_indices"]),
+        robot=SimpleNamespace(
+            control_hz=500, decimation=5, leg_indices=data["leg_indices"], wheel_indices=data["wheel_indices"]
+        ),
         require_ready=lambda **_: None,
     )
     cfg = make_env_cfg(t, 1, "cpu", evaluation=evaluation)
+    active = cfg.robot.actuators["active"]
+    for side, i in enumerate(data["wheel_indices"]):
+        body = shared["identified_1127"]["wheel_body_axial_inertia_kg_m2"][side]
+        assert active.armature[data["joint_order"][i]] + body == pytest.approx(
+            shared["identified_1127"]["wheel_total_inertia_kg_m2"][side]
+        )
     if evaluation:
         assert "events" not in vars(cfg)
         return
@@ -103,20 +111,20 @@ def test_startup_mass_and_material_targets(make_env_cfg, task, evaluation):
     assert events.base_mass.params["asset_cfg"].body_names == ["chassis"]
     assert events.base_mass.params["mass_distribution_params"] == (0.9, 1.3)
     assert events.limb_mass.params["mass_distribution_params"] == (0.9, 1.1)
-    assert events.inertia.params == {"scale_range": (0.9, 1.1)}
+    assert events.inertia.params == {"scale_range": (0.9, 1.1), "fixed_wheels": ["wheel_l", "wheel_r"]}
     assert events.com.params["com_range"] == {"x": (-0.04, 0.04), "y": (-0.02, 0.02), "z": (-0.02, 0.02)}
     pn = events.limb_mass.params["asset_cfg"].body_names
     bodies = ["chassis", "upper_leg", "lower_leg", "spring_link", "wheel_l", "wheel_r", "guide_l", "guide_r", "misc"]
     matched = {body for body in bodies if any(re.fullmatch(pattern, body) for pattern in pn)}
     expected_materials = {"material": (asset["wheel_body_names"], (0.5, 1.2), (0.4, 1.0), (0.0, 0.0))}
     if task.startswith("p1-"):
-        assert matched == {"upper_leg", "spring_link", "wheel_l", "wheel_r"}
+        assert matched == {"upper_leg", "spring_link"}
         expected_materials.update(
             base_material=(["chassis"], (0.01, 0.1), (0.01, 0.1), (0.02, 0.20)),
             guide_material=(asset["guide_body_names"], (0.10, 0.70), (0.10, 0.70), (0.01, 0.10)),
         )
     else:
-        assert matched == set(bodies) - {"chassis"}
+        assert matched == set(bodies) - {"chassis", "wheel_l", "wheel_r"}
     assert {name for name in vars(events) if name.endswith("material")} == set(expected_materials)
     for name, (names, static, dynamic, restitution) in expected_materials.items():
         term = getattr(events, name)

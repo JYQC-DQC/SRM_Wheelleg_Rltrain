@@ -2,9 +2,7 @@ import torch
 
 from .tasks import TASKS
 from .tensor_ops import rotate_xy, slew
-from .training import TrainingConfig, command_rate
-
-SPIN_SIM_LIMIT_RAD_S = 18.0
+from .training import SPIN_SIM_LIMIT_RAD_S, TrainingConfig, command_rate
 
 
 def uniform(bounds: tuple[float, float], shape: tuple[int, ...], device: str) -> torch.Tensor:
@@ -36,7 +34,10 @@ class Commands:
             self.spin_rates = self.value.new_tensor(stage["spin_rates_rad_s"])
             self.spin_probabilities = self.value.new_tensor(stage["spin_probabilities"])
             if self.spin_rates.ndim != 1 or not (self.spin_rates.abs() <= SPIN_SIM_LIMIT_RAD_S).all():
-                raise ValueError("P2 spin_rates_rad_s must be a vector within the +/-18 rad/s simulation limit")
+                raise ValueError(
+                    f"P2 spin_rates_rad_s must be a vector within the +/-{SPIN_SIM_LIMIT_RAD_S:g} rad/s "
+                    "simulation command limit"
+                )
             if (
                 self.spin_probabilities.shape != self.spin_rates.shape
                 or not (self.spin_probabilities >= 0).all()

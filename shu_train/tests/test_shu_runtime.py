@@ -13,6 +13,7 @@ import torch
 from shu_train.wheelleg.actor import DeployedPolicy, policy_contract
 from shu_train.wheelleg.checkpoints import load_landing_transfer
 from shu_train.wheelleg.config import load_policy, load_robot
+from shu_train.wheelleg.dynamics import IdentifiedDynamics
 from shu_train.wheelleg.history import HistoryBuffer
 from shu_train.wheelleg.shu_rewards import AIR, CATCH, DRIVE, RELEASE, RISE
 from shu_train.wheelleg.shu_spawn import LEG_JOINT_ORDER, SpawnConfig
@@ -158,6 +159,10 @@ class Articulation:
     def write_joint_state_to_sim(self, q, qd, *, env_ids):
         self.data.joint_pos[env_ids], self.data.joint_vel[env_ids] = q, qd
 
+    def write_joint_friction_coefficient_to_sim(self, static, moving, viscous, *, joint_ids, env_ids):
+        assert static.shape == moving.shape == viscous.shape == (len(env_ids), len(joint_ids))
+        self.joint_losses = static, moving, viscous
+
     def set_joint_effort_target(self, effort, *, joint_ids):
         self.effort[:, joint_ids] = effort
 
@@ -302,7 +307,7 @@ def make_runtime(runtime, stage, proof=None):
         spring=dict(
             direction=(1, -1),
             reference_q_m=(0.0, 0.0),
-            f0_n=(1.0, 1.0),
+            f20_n=(1.0, 1.0),
             stiffness_n_m=(2.0, 2.0),
             damping_n_s_m=(0.0, 0.0),
             hysteresis_n=(0.0, 0.0),
@@ -319,6 +324,11 @@ def make_runtime(runtime, stage, proof=None):
         height_wide_weight=1.0,
         height_gate_shape=1.0,
     )
+    loaded = load_training("p1-flat", ROOT / "config/robot.yaml", ROOT / "config/policies/p1/policy_meta.yaml")
+    shared["identified_1127"] = dict(loaded.shared["identified_1127"], hip_asset_to_firmware_sign=(1, -1, 1, -1))
+    e.dynamics = IdentifiedDynamics(shared, robot, N, "cpu")
+    friction = e.dynamics.configure_chassis(randomize=False)
+    e.robot.write_joint_friction_coefficient_to_sim(*friction, joint_ids=e.joints, env_ids=torch.arange(N))
     e.training = SimpleNamespace(
         task=stage,
         policy=policy,
@@ -389,7 +399,11 @@ def make_runtime(runtime, stage, proof=None):
     e.kp.fill_(3.0)
     e.kd.fill_(0.2)
     e.voltage = e.power_scale = torch.ones(N, 1)
-    e.output_scale = torch.ones(N, 6)
+    e.torque_limit = torch.tensor(policy.torque_limit_nm)
+    e.saturation = torch.tensor(shared["saturation_torque_nm"])
+    e.no_load_speed = torch.tensor(shared["no_load_speed_rad_s"])
+    e.spring_bias = e.dynamics.f20_bias
+    e.torque = e.dynamics.motor_nm
     e.default_q = torch.zeros(6)
     e.action_scale = torch.tensor(policy.action_scales)
     e.lower = e.target_lower = torch.full((6,), -6.0)
@@ -404,20 +418,12 @@ def reset(e, seed):
     return e.reset(seed=seed)[0]
 
 
-def test_p1_reset_randomizes_training_latency_and_actuators_but_uses_fixed_eval_delay(runtime):
+def test_p1_reset_randomizes_training_latency_but_uses_fixed_eval_delay(runtime):
     env = make_runtime(runtime, "p1-flat")
     loaded = load_training("p1-flat", ROOT / "config/robot.yaml", ROOT / "config/policies/p1/policy_meta.yaml")
     env.training.shared = loaded.shared
     env.training.settings = dict(loaded.settings, evaluation={"action_delay_steps": 7})
     env.training.policy = SimpleNamespace(kp=[3.0] * 6, kd=[0.2] * 6)
-    env.nominal_friction = env.nominal_dynamic_friction = env.nominal_viscous_friction = torch.zeros(6)
-    friction_writes = []
-    for name in (
-        "write_joint_friction_coefficient_to_sim",
-        "write_joint_dynamic_friction_coefficient_to_sim",
-        "write_joint_viscous_friction_coefficient_to_sim",
-    ):
-        setattr(env.robot, name, lambda values, **kwargs: friction_writes.append(values.clone()))
     for name in ("collision_remaining", "push_remaining", "push_timer", "collision_timer"):
         setattr(env, name, torch.zeros(N))
     for name in ("collision_force", "push_force", "push_torque"):
@@ -426,39 +432,52 @@ def test_p1_reset_randomizes_training_latency_and_actuators_but_uses_fixed_eval_
     # Fixture normally bypasses control randomization. Exercise the real base method.
     randomize = runtime[0]._randomize_controls
     ids = torch.arange(N)
-    env._randomize_joint_friction(ids)  # P1 startup writes three material properties once.
-    assert len(friction_writes) == 3 and friction_writes[0][:, 0].unique().numel() > 1
-    assert (friction_writes[1] <= friction_writes[0]).all()
     for _ in range(4):
         randomize(env, ids)
-        assert len(friction_writes) == 3
         assert not env.obs_delay.time_lags.any()
         assert ((env.act_delay.time_lags >= 0) & (env.act_delay.time_lags <= 5)).all()
     assert env.act_delay.time_lags.unique().numel() > 1
-    for scale in (
-        env.kp / torch.tensor(env.training.policy.kp),
-        env.kd / torch.tensor(env.training.policy.kd),
-        env.output_scale,
-    ):
-        assert ((scale >= 0.9) & (scale <= 1.1)).all()
-        assert not (scale == 1).all()
-    assert (env.power_scale == 1).all() and (env.voltage == 1).all() and not env.voltage_drop.any()
     env.cfg.evaluation = True
     randomize(env, ids)
     assert (env.act_delay.time_lags == 7).all()  # beyond train range is valid for measured fixed delay
     assert not env.obs_delay.time_lags.any()
-    assert (env.output_scale == 1).all() and not env.spring_bias.any()
     torch.testing.assert_close(env.kp, torch.tensor(env.training.policy.kp).expand_as(env.kp))
     torch.testing.assert_close(env.kd, torch.tensor(env.training.policy.kd).expand_as(env.kd))
 
 
-def test_p1_output_randomization_stays_inside_physical_motor_envelope():
+@pytest.mark.parametrize("task", ["p1-flat", "p2-spin", "p3-jump"])
+def test_identified_drive_in_physics_callback(runtime, task):
+    e = make_runtime(runtime, "p1-flat")
+    e.cfg.evaluation = True
+    reset(e, 3)
+    family = task.split("-")[0]
+    cfg = load_training(task, ROOT / "config/robot.yaml", ROOT / f"config/policies/{family}/policy_meta.yaml")
+    e.training.task = task
+    e.training.policy = cfg.policy
+    e.kp, e.kd, e.torque_limit = map(torch.tensor, (cfg.policy.kp, cfg.policy.kd, cfg.policy.torque_limit_nm))
+    if family == "p1":
+        e.shu.event.phase[:] = DRIVE
+    else:
+        e.shu = None
+    e.robot.data.joint_vel[:, ACTIVE] = 0
+    e.raw_action.fill_(20)  # force both wheel current requests into saturation at rest
+    e._apply_action()
+    wheels = e.wheel_channels
+    tau = torch.tensor([0.003493800212154069, 0.0030294620866183504])
+    expected = 20 * 0.24628237259816207 * (1 - torch.exp(-0.002 / tau))
+    torch.testing.assert_close(e.torque[:, wheels], expected.expand(N, -1))
+    torch.testing.assert_close(
+        e.robot.effort[:, [ACTIVE[i] for i in wheels]], e.torque[:, wheels] + e.dynamics.static_bias
+    )
+
+
+def test_motor_command_stays_inside_calibrated_speed_envelope():
     q = torch.zeros(1, 3)
     qd = torch.tensor([[0.0, 8.0, -8.0]])
     limit, saturation, speed = torch.tensor([5.0]), torch.tensor([10.0]), torch.tensor([10.0])
     one = torch.ones_like(q)
-    args = (q, qd, 100 * one, 100 * one, one, one, limit, saturation, speed, 1.1 * one, [1])
-    safe = motor_torque(*args, scale_before_limit=True)
+    args = (q, qd, 100 * one, 100 * one, one, one, limit, saturation, speed, [1])
+    safe = motor_torque(*args)
     torch.testing.assert_close(safe, torch.tensor([[5.0, 2.0, 5.0]]))
 
 
@@ -469,7 +488,7 @@ def interval(e, support):
     for _ in range(SUBSTEPS):
         e._sim_step_counter += 1
         e._apply_action()
-        efforts.append(e.robot.effort[:, ACTIVE].clone())
+        efforts.append(e.torque.clone())  # RELEASE disables the drive; passive effort remains on the joints.
         # This is the post-physics contact read for the incremented tick.
         e.contact.data.net_forces_w[:, CONTACT_WHEELS, 2] = 30.0 * support[:, None]
     e.episode_length_buf += 1

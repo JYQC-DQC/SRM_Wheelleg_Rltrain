@@ -26,27 +26,9 @@ action_scales:
 - 0.5
 - 10.0
 action_clip: null
-kp:
-- null
-- null
-- null
-- null
-- null
-- null
-kd:
-- null
-- null
-- null
-- null
-- null
-- null
-torque_limit_nm:
-- null
-- null
-- null
-- null
-- null
-- null
+kp: [52, 52, 0, 48, 48, 0]
+kd: [2.5, 2.5, 0.19702589807852966, 3, 3, 0.19702589807852966]
+torque_limit_nm: [40, 40, 5, 40, 40, 5]
 policy_family: p3
 training:
   seed: 42
@@ -86,7 +68,7 @@ training:
     height_gate_shape: 2.0
     height_sigma: 0.001
     fork_square_scale: 5.0
-    contact_force_n: null
+    contact_force_n: 3.0
   rewards:
     track_lin_vel: 1.0
     lin_vel_error: -1.0

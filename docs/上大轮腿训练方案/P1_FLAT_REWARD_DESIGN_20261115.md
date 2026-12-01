@@ -96,7 +96,7 @@
 
 2026-11-18 更新：冲刺满档前后方向各 50%，幅值均匀抽 2–3 m/s，课程按冲刺桶开放比例缩放；普通直行没有最低非零速度。组合桶满档偏航上限 4 rad/s，不覆盖纯转或 heading。重采样站高时当拍直接下发，不做慢爬升；预设起身持高规则不变。新高度的单拍差分仍用于原先确认的竖直速度罚，并沿用逐项裁剪。跨策略执行边界以[三策略继承说明](TRAINING.md)为准。
 
-**2026-11-18 已定：** P1-flat 普通前进／倒车满档为 ±2.7 m/s，普通主动转向满档为 ±2π rad/s（±360°/s）。普通直行 heading 的比例增益为 3.0 s⁻¹，自动纠偏满档限幅为 ±2π rad/s；未满档时仍受本桶已开放转速范围约束。例：航向偏差 10°，未饱和时指令向反方向纠偏 30°/s。指定路线的纠偏、冲刺档和空生限令不在本次更改范围内。华南虎本节引用的 7 月 29 日轻量 flat 随模型发布的 `params/env.yaml` 中 `heading_command=true`、`heading_control_stiffness=5.0`，是训练指令参数。
+**2026-11-18 已定，2026-12-01 更新 heading 限幅：** P1-flat 普通前进／倒车满档为 ±2.7 m/s，普通主动转向满档为 ±2π rad/s（±360°/s）。普通直行 heading 的比例增益为 3.0 s⁻¹，自动纠偏满档限幅为 ±π rad/s；未满档时仍受本桶已开放转速范围约束。例：航向偏差 10°，未饱和时指令向反方向纠偏 30°/s。指定路线的纠偏、冲刺档和空生限令不在本次更改范围内。华南虎本节引用的 7 月 29 日轻量 flat 随模型发布的 `params/env.yaml` 中 `heading_command=true`、`heading_control_stiffness=5.0`，是训练指令参数。
 
 **已定方向：** 在原有片段上加入 heading；各指令组合独立升级，成功率门槛 60%，一次升 10%（按难度比例加 0.10 理解）。站立可不等直行通过就升级。加入预设地面恢复姿态；不等于从任意翻倒姿态恢复。华南虎普通腿姿参考摆角 `−π/2..3π/4`、腿长 `0.13..0.32 m`；预设地面恢复是另一套采样，腿长 `0.14..0.36 m`、正负摆向有不同的髋轮竖直相对位置范围，不能把两套当同一个角矩形。对上大车须由 CAD、闭链运动学、限位、干涉、弹簧行程和可起身实测求交集；腿长命令工作区保守缩在真实机械极限内。分清**根高度指令（机身离地）**、**虚拟腿长（髋到轮心）**和**出生摆角**，不可把同一米数填到三个字段里。
 
@@ -105,6 +105,7 @@
 **上大模型到位时的人工复核节点（必须主动提出，不自动采用华南虎数值）：** 用本车 CAD／USD 列出出生腿长、摆角对应的主动关节角，以及站高与腿长映射；检查闭链分支、干涉／奇异、弹簧行程、关节软硬限位、可起身范围和安全余量。向负责人确认后再写入出生／指令范围。
 
 源码入口：[上大计分](https://github.com/JYQC-DQC/SRM_Wheelleg_Rltrain/blob/1a56b67067accd185bc5e7c41175dc0795e3d8fb/wheelleg/rewards.py)、[上大观测与评分坐标](https://github.com/JYQC-DQC/SRM_Wheelleg_Rltrain/blob/1a56b67067accd185bc5e7c41175dc0795e3d8fb/isaac/wheelleg_tasks/env.py)、[上大参考机体](https://github.com/JYQC-DQC/SRM_Wheelleg_Rltrain/blob/1a56b67067accd185bc5e7c41175dc0795e3d8fb/config/reference/scut_robot.template.yaml)、[华南虎平地配置](../../../wheeled-legged_RL/pretrained/26_infantry/flat_and_rotation/2026-07-29_23-20-03/params/env.yaml)、[华南虎计分](../../../wheeled-legged_RL/source/agent_tasks/agent_tasks/direct/wheelbipe/wheelbipe25_v3/env.py)、[华南虎接触名单](../../../wheeled-legged_RL/source/agent_tasks/agent_tasks/direct/wheelbipe/wheelbipe_V14/env.py)、[复旦计分](../../../fudan_rl_wheel_leg/plane/wheel_legged_gym/envs/base/legged_robot.py)、[复旦启用项](../../../fudan_rl_wheel_leg/plane/wheel_legged_gym/envs/base/legged_robot_config.py)。
+
 
 ### 1127 直接驱动模型：flat 自由站高（2026-12-01）
 

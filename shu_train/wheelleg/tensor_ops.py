@@ -80,10 +80,7 @@ def motor_torque(
     limit: torch.Tensor,
     saturation: torch.Tensor,
     no_load_speed: torch.Tensor,
-    output_scale: torch.Tensor,
     wheels: list[int],
-    *,
-    scale_before_limit: bool = False,
 ) -> torch.Tensor:
     """Signed DC envelope; opposing/braking torque remains available at high speed."""
     position_error = q_target - q
@@ -91,19 +88,7 @@ def motor_torque(
     effort = kp * position_error + kd * (qd_target - qd)
     top = torch.minimum(saturation * (1 - qd / no_load_speed), limit).clamp_min(0)
     bottom = torch.maximum(saturation * (-1 - qd / no_load_speed), -limit).clamp_max(0)
-    if scale_before_limit:
-        return torch.maximum(torch.minimum(effort * output_scale, top), bottom)
-    return torch.maximum(torch.minimum(effort, top), bottom) * output_scale
-
-
-def spring_force(q: torch.Tensor, qd: torch.Tensor, params: dict, bias: torch.Tensor, stroke: float) -> torch.Tensor:
-    direction = q.new_tensor(params["direction"])
-    compression = (direction * (q - q.new_tensor(params["reference_q_m"]))).clamp(0, stroke)
-    elastic = q.new_tensor(params["f0_n"]) + q.new_tensor(params["stiffness_n_m"]) * compression + bias
-    force = -direction * elastic - q.new_tensor(params["damping_n_s_m"]) * qd
-    force -= q.new_tensor(params["hysteresis_n"]) * torch.sign(qd)
-    limit = q.new_tensor(params["force_limit_n"])
-    return force.clamp(-limit, limit)
+    return torch.maximum(torch.minimum(effort, top), bottom)
 
 
 def slew(current: torch.Tensor, target: torch.Tensor, rate: torch.Tensor | float, dt: float) -> torch.Tensor:

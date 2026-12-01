@@ -13,6 +13,7 @@ from isaaclab.utils.buffers import DelayBuffer
 from isaaclab.utils.math import euler_xyz_from_quat, quat_apply_inverse, quat_from_euler_xyz, wrap_to_pi
 
 from shu_train.wheelleg.commands import Commands, uniform
+from shu_train.wheelleg.dynamics import IdentifiedDynamics
 from shu_train.wheelleg.history import HistoryBuffer
 from shu_train.wheelleg.jump import JumpEvent, TrainingJumpButton, collision_bounds_w, tunnel_geometry
 from shu_train.wheelleg.randomization import disturbance_progress, perturb_sensors
@@ -30,7 +31,6 @@ from shu_train.wheelleg.tensor_ops import (
     observation_noise,
     observation_tensor,
     rotate_xy,
-    spring_force,
 )
 
 from .shu import ShuP1
@@ -42,6 +42,10 @@ _FLAT_REPLAY_PRIM = "/World/shu_flat_replay"
 
 class WheelLegEnv(DirectRLEnv):
     def __init__(self, cfg, render_mode: str | None = None, **kwargs):
+        from isaaclab.utils.version import get_isaac_sim_version
+
+        if get_isaac_sim_version().major < 5:
+            raise ValueError("1127 joint friction requires Isaac Sim 5+ effort-based friction properties")
         self.training = cfg.training
         super().__init__(cfg, render_mode, **kwargs)
         t, n, d = self.training, self.num_envs, self.device
@@ -70,22 +74,20 @@ class WheelLegEnv(DirectRLEnv):
             torch.stack((self.lower[self.legs], self.upper[self.legs]), -1).expand(n, -1, -1),
             joint_ids=[self.joints[i] for i in self.legs],
         )
-        self.nominal_friction = torch.tensor(t.shared["joint_coulomb_friction"], device=d)
-        self.nominal_dynamic_friction = torch.tensor(t.shared["joint_dynamic_friction"], device=d)
-        self.nominal_viscous_friction = torch.tensor(t.shared["joint_viscous_friction"], device=d)
-        if self.family == "p1" and not cfg.evaluation:
-            # One set of internal joint losses per simulated chassis, including across episode resets.
-            self._randomize_joint_friction(torch.arange(n, device=d))
+        self.dynamics = IdentifiedDynamics(t.shared, t.robot, n, d)
+        friction = self.dynamics.configure_chassis(randomize=not cfg.evaluation)
+        self.robot.write_joint_friction_coefficient_to_sim(*friction, joint_ids=self.joints)
         self.kp = torch.tensor(t.policy.kp, device=d).expand(n, -1).clone()
         self.kd = torch.tensor(t.policy.kd, device=d).expand(n, -1).clone()
-        self.output_scale = torch.ones(n, 6, device=d)
+        self.torque_limit = torch.tensor(t.policy.torque_limit_nm, dtype=torch.float32, device=d)
+        self.saturation = torch.tensor(t.shared["saturation_torque_nm"], device=d)
+        self.no_load_speed = torch.tensor(t.shared["no_load_speed_rad_s"], device=d)
         self.power_scale = torch.ones(n, 1, device=d)
         self.voltage = torch.ones(n, 1, device=d)
-        self.voltage_drop = torch.zeros(n, 1, device=d)
-        self.spring_bias = torch.zeros(n, 2, device=d)
+        self.spring_bias = self.dynamics.f20_bias
         self.zero_bias = torch.zeros(n, 4, device=d)
         self.imu_bias = torch.zeros(n, 2, device=d)
-        self.torque = torch.zeros(n, 6, device=d)
+        self.torque = self.dynamics.motor_nm
         self.raw_action = torch.zeros_like(self.torque)
         self.previous_action = torch.zeros_like(self.torque)
         self.bad_action = torch.zeros(n, dtype=torch.bool, device=d)
@@ -430,40 +432,25 @@ class WheelLegEnv(DirectRLEnv):
         )
         q = self.robot.data.joint_pos[:, self.joints]
         qd = self.robot.data.joint_vel[:, self.joints]
-        limit = q.new_tensor(t.policy.torque_limit_nm)
-        speed = q.new_tensor(t.shared["no_load_speed_rad_s"])
-        if self.shu is None:
-            fraction = (self.episode_length_buf / self.max_episode_length)[:, None]
-            hip_limit_scale = 1 - self.voltage_drop * fraction
-            limit = limit.expand_as(q).clone()
-            limit[:, self.wheel_channels] *= self.power_scale
-            limit[:, self.legs] *= hip_limit_scale
-            speed = speed * self.voltage
-        commanded_torque = motor_torque(
+        command = motor_torque(
             q,
             qd,
             q_ref,
             qd_ref,
             self.kp,
             self.kd,
-            limit,
-            q.new_tensor(t.shared["saturation_torque_nm"]),
-            speed,
-            self.output_scale,
+            self.torque_limit,
+            self.saturation,
+            self.no_load_speed,
             self.wheel_channels,
-            scale_before_limit=self.shu is not None,
         )
-        self.torque = commanded_torque
+        disabled = self.bad_action
         if self.shu is not None:
-            self.torque[self.shu.event.phase == RELEASE] = 0
-        self.torque[self.bad_action] = 0
-        self.robot.set_joint_effort_target(self.torque, joint_ids=self.joints)
-        force = spring_force(
-            self.robot.data.joint_pos[:, self.springs],
-            self.robot.data.joint_vel[:, self.springs],
-            t.shared["spring"],
-            self.spring_bias,
-            t.robot.spring_stroke_m,
+            disabled = disabled | (self.shu.event.phase == RELEASE)
+        effort = self.dynamics.effort(command, q, qd, disabled)
+        self.robot.set_joint_effort_target(effort, joint_ids=self.joints)
+        force = self.dynamics.spring_force(
+            self.robot.data.joint_pos[:, self.springs], self.robot.data.joint_vel[:, self.springs]
         )
         self.robot.set_joint_effort_target(force, joint_ids=self.springs)
 
@@ -957,11 +944,11 @@ class WheelLegEnv(DirectRLEnv):
             self.raw_action,
             self.previous_action,
             self.bad_action,
-            self.torque,
             self.contact_peaks,
             self.action_ticks,
         ):
             value[env_ids] = 0
+        self.dynamics.reset(env_ids, q[:, self.joints], randomize=not self.cfg.evaluation)
         self._randomize_controls(env_ids)
         self.obs_delay.reset(env_ids)
         self.act_delay.reset(env_ids)
@@ -986,32 +973,10 @@ class WheelLegEnv(DirectRLEnv):
         beam_start[:, 0] += p["beam_offset_from_entrance_m"]
         return tunnel_geometry(bounds, beam_start, beam_start[:, 2] + self.beam_top_z, p)
 
-    def _randomize_joint_friction(self, ids: torch.Tensor) -> None:
-        n, d = len(ids), self.device
-        r = self.training.shared["randomization"]
-        static_friction = self.nominal_friction.expand(n, -1).clone()
-        dynamic_friction = self.nominal_dynamic_friction.expand(n, -1).clone()
-        viscous_friction = self.nominal_viscous_friction.expand(n, -1).clone()
-        static_friction[:, self.legs] += uniform(r["hip_static_friction_add"], (n, 4), d)
-        dynamic_friction[:, self.legs] += uniform(r["hip_dynamic_friction_add"], (n, 4), d)
-        viscous_friction[:, self.legs] += uniform(r["hip_viscous_friction_add"], (n, 4), d)
-        static_friction[:, self.wheel_channels] += uniform(r["wheel_static_friction_add"], (n, 2), d)
-        dynamic_friction = torch.minimum(dynamic_friction, static_friction)
-        self.robot.write_joint_friction_coefficient_to_sim(static_friction, joint_ids=self.joints, env_ids=ids)
-        self.robot.write_joint_dynamic_friction_coefficient_to_sim(dynamic_friction, joint_ids=self.joints, env_ids=ids)
-        self.robot.write_joint_viscous_friction_coefficient_to_sim(viscous_friction, joint_ids=self.joints, env_ids=ids)
-
     def _randomize_controls(self, ids: torch.Tensor) -> None:
         t, n, d = self.training, len(ids), self.device
         r = t.shared["randomization"]
         p1_controls = t.settings["control_randomization"] if self.shu is not None else None
-        self.kp[ids] = torch.tensor(t.policy.kp, device=d)
-        self.kd[ids] = torch.tensor(t.policy.kd, device=d)
-        self.output_scale[ids] = 1
-        self.power_scale[ids] = 1
-        self.voltage[ids] = 1
-        self.voltage_drop[ids] = 0
-        self.spring_bias[ids] = 0
         self.zero_bias[ids] = 0
         self.imu_bias[ids] = 0
         self.collision_remaining[ids] = 0
@@ -1024,29 +989,15 @@ class WheelLegEnv(DirectRLEnv):
                 self.obs_delay.set_time_lag(t.settings["evaluation"]["observation_delay_steps"], ids)
             self.act_delay.set_time_lag(t.settings["evaluation"]["action_delay_steps"], ids)
             return
-        if p1_controls is None:
-            self._randomize_joint_friction(ids)
-        gain_range = (p1_controls if p1_controls is not None else r)["gain_scale"]
-        self.kp[ids] *= uniform(gain_range, (n, 6), d)
-        self.kd[ids] *= uniform(gain_range, (n, 6), d)
         if p1_controls is not None:
-            self.output_scale[ids] = uniform(p1_controls["output_scale"], (n, 6), d)
             lo, hi = p1_controls["action_delay_steps"]
             self.act_delay.set_time_lag(torch.randint(lo, hi + 1, (n,), device=d), ids)
         else:
-            scale = torch.ones(n, 6, device=d)
-            scale[:, self.legs] = uniform(r["hip_torque_scale"], (n, 4), d)
-            scale[:, self.wheel_channels] = uniform(r["wheel_torque_scale"], (n, 2), d)
-            self.output_scale[ids] = scale
-            self.power_scale[ids] = uniform(r["wheel_power_scale"], (n, 1), d)
-            self.voltage[ids] = uniform(r["voltage_scale"], (n, 1), d)
-            self.voltage_drop[ids] = uniform(r["episode_voltage_drop"], (n, 1), d)
             for buffer, bounds in (
                 (self.obs_delay, r["observation_delay_steps"]),
                 (self.act_delay, r["action_delay_steps"]),
             ):
                 buffer.set_time_lag(torch.randint(bounds[0], bounds[1] + 1, (n,), device=d), ids)
-        self.spring_bias[ids] = uniform((p1_controls if p1_controls is not None else r)["spring_bias_n"], (n, 2), d)
         self.zero_bias[ids] = uniform(r["joint_zero_bias_rad"], (n, 4), d)
         self.imu_bias[ids] = uniform(r["imu_roll_pitch_bias_rad"], (n, 2), d)
         if self.shu is not None:

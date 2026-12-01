@@ -179,7 +179,7 @@ P1 当前 Kp/Kd 与输出的训练倍率均为 ×0.9–1.1，这是训练不确�
 | 起动静摩擦 | `training.joint_coulomb_friction`：本项目接到 PhysX static friction；旋转关节单位 N·m |
 | 运动库仑摩擦 | `training.joint_dynamic_friction`：运动中的常值阻力矩幅值，N·m |
 | 黏性阻尼 | `training.joint_viscous_friction`：速度比例系数，N·m·s/rad |
-| 转速–扭矩包络 | `training.saturation_torque_nm`、`no_load_speed_rad_s`、`wheel_speed_limit_rad_s` |
+| 转速–扭矩包络 | `training.saturation_torque_nm`、`no_load_speed_rad_s`；轮速目标限幅不属于辨识包络，见[训练限幅](上大轮腿训练方案/TRAINING.md#训练指令与轮速目标限幅) |
 | 弹簧（左右各一个值） | `training.spring.reference_q_m`、`direction`、`f0_n`、`stiffness_n_m`、`damping_n_s_m`、`hysteresis_n`、`force_limit_n` |
 | P1 延迟 | 仍实测传感采样→策略取数、策略发令→执行两段。训练额外观测延迟为 0；`training.control_randomization.action_delay_steps=[0,5]`（每步 2 ms，即 0–10 ms）；评测 `training.evaluation.action_delay_steps` 固定取实测值。均指 P1 策略配置，不套用 P2/P3。 |
 | Kp、Kd、力矩限幅 | `policy_meta.yaml: kp`、`kd`、`torque_limit_nm`（轮通道的 `kd` 就是 `Kd_w`，`kp` 不参与计算） |

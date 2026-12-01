@@ -21,27 +21,9 @@ action_scales:
 - 0.5
 - 10.0
 action_clip: null
-kp:
-- null
-- null
-- null
-- null
-- null
-- null
-kd:
-- null
-- null
-- null
-- null
-- null
-- null
-torque_limit_nm:
-- null
-- null
-- null
-- null
-- null
-- null
+kp: [52, 52, 0, 48, 48, 0]
+kd: [2.5, 2.5, 0.19702589807852966, 3, 3, 0.19702589807852966]
+torque_limit_nm: [40, 40, 5, 40, 40, 5]
 policy_family: p1
 training:
   seed: 42
@@ -84,7 +66,7 @@ training:
     dash_speed_abs_m_s: [2.0, 3.0]  # uniform magnitude; equally likely forward or reverse
     combined_wz_limit_rad_s: 4.0
     heading_kp: 3.0
-    heading_max_wz: 6.283185307179586  # +/-2*pi rad/s at full curriculum
+    heading_max_wz: 3.141592653589793  # +/-pi rad/s; heading correction only
   shu_rewards:
     # Shapes are implemented; unapproved tolerances require explicit tuning before training.
     vx_tol_max: 0.50
@@ -96,9 +78,6 @@ training:
     height_wide_weight: 1.0
     height_gate_shape: 2.0
   control_randomization:
-    spring_bias_n: [-30.0, 30.0]  # independent L/R baseline offsets, held for the episode
-    gain_scale: [0.9, 1.1]
-    output_scale: [0.9, 1.1]
     action_delay_steps: [0, 5]  # 500 Hz physics, independently per training episode
   evaluation:
     action_delay_steps: null  # fixed latency in 500 Hz steps, fill from hardware measurement

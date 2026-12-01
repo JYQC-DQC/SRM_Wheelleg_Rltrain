@@ -1,10 +1,12 @@
 from pathlib import Path
 
 import pytest
+import torch
 import yaml
 
 from shu_train.wheelleg.config import load_policy
 from shu_train.wheelleg.tasks import TASKS
+from shu_train.wheelleg.tensor_ops import action_targets
 from shu_train.wheelleg.training import load_training, runner_config
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -99,6 +101,23 @@ def test_real_p2_p3_templates_block_unmeasured(task, required):
         cfg.require_ready()
 
 
+@pytest.mark.parametrize("family", ["p1", "p2", "p3"])
+def test_shared_wheel_target_cap(family):
+    robot, p = read(ROBOT), load_policy(policy(family))
+    _, qd_target = action_targets(
+        torch.tensor([[0.0, 0.0, 10.0, 0.0, 0.0, -10.0]]),
+        torch.zeros(6),
+        torch.tensor(p.action_scales),
+        p.action_clip,
+        robot["leg_indices"],
+        robot["wheel_indices"],
+        torch.full((6,), -1.0),
+        torch.ones(6),
+        robot["training"]["wheel_speed_limit_rad_s"],
+    )
+    assert qd_target.tolist() == [[0.0, 0.0, 68.0, 0.0, 0.0, -68.0]]
+
+
 @pytest.mark.parametrize(
     "task,key,bad",
     [
@@ -107,7 +126,8 @@ def test_real_p2_p3_templates_block_unmeasured(task, required):
         ("p1-landing", "height_edges_m", [0, None, 0.4, 0.3, 0.45]),
         ("p1-landing", "air_wheel_height_bias_m", -0.1),
         ("p1-landing", "air_wheel_height_max_m", 0),
-        ("p2-spin", "spin_rates_rad_s", [-19, 19]),
+        ("p2-spin", "spin_rates_rad_s", [-14.01]),
+        ("p2-spin", "spin_rates_rad_s", [14.01]),
     ],
 )
 def test_reject_invalid_stage_calibration(tmp_path, task, key, bad):
@@ -164,13 +184,14 @@ def test_mixed_inherits_only_flat_recovery_probability(tmp_path):
 def test_p2_partial_calibration_is_not_hardware_signoff(tmp_path):
     p = read(policy("p2"))
     p["stages"]["spin"].update(
-        spin_rates_rad_s=[-18, None], spin_probabilities=[0.5, 0.5], hardware_spin_limit_rad_s=None
+        spin_rates_rad_s=[-14, None, 14], spin_probabilities=[0.25, 0.5, 0.25], hardware_spin_limit_rad_s=None
     )
     cfg = load_training("p2-spin", ROBOT, write(tmp_path / "p.yaml", p))
     for evaluation in (False, True):
         missing = cfg.missing(evaluation=evaluation)
         assert "policy.stages.spin.spin_rates_rad_s[1]" in missing
         assert "policy.stages.spin.spin_rates_rad_s[0]" not in missing
+        assert "policy.stages.spin.spin_rates_rad_s[2]" not in missing
         assert "policy.stages.spin.hardware_spin_limit_rad_s" not in missing
         assert "robot.asset.termination_contact_body_names" in missing
         with pytest.raises(ValueError, match=r"spin_rates_rad_s\[1\]"):
@@ -216,7 +237,6 @@ def test_p1_motion_and_delay_contract(task):
     assert commands["height_duration_s"] == (2.0, 6.0)
     assert commands["segment_probabilities"][-1] == 0.15
     assert cfg.settings["control_randomization"]["action_delay_steps"] == (0, 5)
-    assert cfg.settings["control_randomization"]["spring_bias_n"] == (-30.0, 30.0)
     if task == "p1-flat":
         assert cfg.stage["initial_fraction"] == 0.25
     missing_eval = cfg.missing(evaluation=True)

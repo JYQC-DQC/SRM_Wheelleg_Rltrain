@@ -340,7 +340,9 @@ class ShuP1:
         spring = e.training.shared["spring"]
         coords = d.joint_pos[:, e.springs]
         compression = (
-            (coords - coords.new_tensor(spring["reference_q_m"])) * coords.new_tensor(spring["direction"])
+            e.training.robot.spring_stroke_m
+            - 0.020
+            + (coords - coords.new_tensor(spring["reference_q_m"])) * coords.new_tensor(spring["direction"])
         ).clamp_min(0)
         ev.sample(
             tick,

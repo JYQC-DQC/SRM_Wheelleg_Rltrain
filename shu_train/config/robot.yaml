@@ -10,33 +10,45 @@ joint_order: [left_front, left_rear, left_wheel, right_front, right_rear, right_
 leg_indices: [0, 1, 3, 4]
 wheel_indices: [2, 5]
 q_default_rad: [-0.12268558214, -0.12268558214, 0.0, -0.12268558214, -0.12268558214, 0.0]  # short leg, axle vertically beneath hip in sagittal plane
-q_zero_offset_rad: [null, null, null, null, null, null]
-motor_direction: [null, null, null, null, null, null]
+q_zero_offset_rad: [-1.818558794, 0.859433112, null, 0.9571868, 2.202671114, null]
+motor_direction: [-1, -1, null, 1, 1, null]
 # 按腿分 CAN，索引为逻辑通道，具体句柄和 ID 在固件仓库标定。
 can_bus: [1, 1, 1, 2, 2, 2]
 pending_measurements:
   cad_closed_chain_geometry: null
-  chassis_mass_com_inertia: null
-  wheel_radius_m: null
+  chassis_mass_com_inertia:
+    cad_mass_kg: 14.255344208
+    base_cad_mass_kg: 10.348541071
+    wheel_module_each_kg: 0.3715997205
+    assembled_mass_com_inertia_verified: null
+  wheel_radius_m: 1127 CAD 主轮碰撞圆柱半径 0.060 m
   leg_joint_limits_rad: null
   motor_ids_and_protocol_readback: null
   imu_mounting_rotation: null
   hip_torque_calibration_and_envelope: null
   wheel_torque_calibration_and_envelope: null
-  motor_sweep_and_held_out_validation: null
-  spring_left_f0_k_hysteresis_damping: null
-  spring_right_f0_k_hysteresis_damping: null
+  motor_sweep_and_held_out_validation: 1127 档案 05_综合辨识报告（架空）
+  spring_left_f0_k_hysteresis_damping: 1127 档案 05_综合辨识报告（架空）
+  spring_right_f0_k_hysteresis_damping: 1127 档案 05_综合辨识报告（架空）
   measured_sensor_and_action_delay: null
   power_controller_limits: null
+
+# Archive evidence; training envelope and deployment readiness are checked separately.
+calibration_1127:
+  unloaded_high_demand_steady_abs_rad_s: [63.17, 64.29]
+  gas_spring_covered_extension_m: [[0.00547, 0.04317], [0.00622, 0.04236]]
+  wheel_ground_coeff_measured: null
+  lateral_slip_params_measured: null
+  loaded_wheel_torque_speed_curve: null
 
 # Asset names must be copied from the actual closed-chain USD, in logical order.
 asset:
   usd_path: null
-  active_joint_names: [null, null, null, null, null, null]
-  spring_joint_names: [null, null]
+  active_joint_names: [left_front_sprocket_joint, left_rear_sprocket_joint, left_drive_wheel_joint, right_front_sprocket_joint, right_rear_sprocket_joint, right_drive_wheel_joint]
+  spring_joint_names: [left_spring_barrel_joint, right_spring_barrel_joint]
   passive_joint_names: null
-  wheel_body_names: [null, null]
-  base_body_name: null
+  wheel_body_names: [left_drive_wheel, right_drive_wheel]
+  base_body_name: base_link
   undesired_contact_body_names: null
   # Exact names in this chassis' USD. Closed-chain joint order is defined in shu_spawn.LEG_JOINT_ORDER.
   shu_leg_reset_joint_names: null
@@ -93,12 +105,12 @@ training:
     friction_combine_mode: multiply
     restitution: 0.0
     restitution_combine_mode: multiply
-  solver_position_iterations: 12
-  solver_velocity_iterations: 6
-  wheel_radius_m: null
-  wheel_rim_sign: [null, null]  # signed joint angular speed -> positive forward rim speed
+  solver_position_iterations: 32
+  solver_velocity_iterations: 8
+  wheel_radius_m: 0.060  # 1127 CAD collision cylinder
+  wheel_rim_sign: [1, 1]  # signed joint angular speed -> positive forward rim speed
   shu_contact:
-    contact_force_n: null          # any-body first touch / ordinary undesired contact
+    contact_force_n: 3.0           # any-body first touch / ordinary undesired contact
     wheel_contact_force_n: null    # raw wheel Fz; separate from sustained load
     support_force_n: null
     release_s: null                # passive preset release (SCUT reference: 0.2 s)
@@ -142,24 +154,53 @@ training:
   leg_target_abs_limit_rad: 3.14  # absolute q_ref after adding q_default, not a mechanical stop
   joint_target_margin_rad: 0.05
   hip_pivot_positions_b_m: [null, null]
-  joint_armature: [null, null, null, null, null, null]
-  joint_viscous_friction: [null, null, null, null, null, null]
-  joint_dynamic_friction: [null, null, null, null, null, null]
-  joint_coulomb_friction: [null, null, null, null, null, null]
+  identified_1127:
+    wheel_torque_nm_per_a: 0.24628237259816207
+    wheel_speed_kp_a_per_rad_s: 0.8
+    wheel_current_limit_a: 20
+    speed_loop_period_s: 0.002
+    wheel_total_inertia_kg_m2: [0.0046816301059737706, 0.004714936328302192]
+    wheel_body_axial_inertia_kg_m2: [0.0006580751148, 0.0006580751148]
+    nominal_scenario: 3
+    wheel_breakaway_nm: [[0.1647, 0.1602], [0.181, 0.1266]]
+    hip_coulomb_nm: [1.22634, 0.97424, 0.84693, 0.72212]
+    hip_viscous_nm_s_rad: [0.67911, 0.46236, 0.41716, 0.66863]
+    hip_solver_armature_kg_m2: 0.001  # numerical J001 replay candidate, NOT identified rotor inertia
+    hip_tau_s: [0.013, 0.015, 0.013, 0.015]
+    hip_friction_scale: [0.85, 1.15]
+    hip_tau_range_s: [[0.011, 0.015], [0.013, 0.017], [0.011, 0.015], [0.013, 0.017]]
+    hip_asset_to_firmware_sign: [-1, -1, -1, -1]
+    direction_bias_nm: [-0.90157, -0.80435]
+    direction_amplitude_nm: [1.35554, 1.51614]
+    right_direction_scenarios: [[-0.80435, 1.51614], [-1.19689, 1.56230]]  # installed vs prior assembly (paired B/H)
+    direction_width_rad: 0.005
+    f20_scale: [0.95, 1.05]
+    stiffness_scale: [0.9, 1.1]
+    # Left/right in each row: [Fc+, Fc-] (Nm), b (Nm s/rad), current tau (s).
+    wheel_scenarios:
+      - [[0.045132476056562315, 0.09850305207127567, 0.006638059773791323, 0.0033906293755258583], [0.08245868382173703, 0.10928465339123902, 0.011267400106808162, 0.003309609963857223]]
+      - [[0.05201679634410744, 0.06566092032096295, 0.005797506238513, 0.002862639409200378], [0.07442953371959142, 0.09278068773691453, 0.008615260772558917, 0.002726922192131175]]
+      - [[0.05092350907690428, 0.06450694735128783, 0.0051499904072004575, 0.004477922923031032], [0.07180832081840863, 0.0764416335305394, 0.0074045815329139555, 0.0034574524271548277]]
+      - [[0.05234126706942935, 0.06669328112842492, 0.0055527870010195655, 0.003493800212154069], [0.07869174369408075, 0.08808130697800995, 0.008090250425198899, 0.0030294620866183506]]
+    # Oiled onset currents in A from the companion wheel report: L+, L-, R+, R-.
+    wheel_breakaway_events_a:
+      - [0.8752, 0.2637, 0.8789, 0.6604, 0.6458, 0.6689, 0.7703]
+      - [0.7654, 0.6506, 0.6506, 0.6519, 0.2954, 0.647]
+      - [0.6018, 0.8276, 0.7349, 0.8167, 0.3357, 0.6262, 0.8105]
+      - [0.4858, 0.8801, 0.3687, 0.5322, 0.4956, 0.8459]
   no_load_speed_rad_s: [null, null, null, null, null, null]
   saturation_torque_nm: [null, null, null, null, null, null]
-  wheel_speed_limit_rad_s: null
+  wheel_speed_limit_rad_s: 68.0  # absolute wheel velocity target cap, not a measured or physical limit
   passive_damping: null
   passive_effort_limit: null
   spring:
-    # q is the prismatic coordinate; direction maps q into compression.
-    reference_q_m: [null, null]
-    direction: [null, null]
-    f0_n: [null, null]
-    stiffness_n_m: [null, null]
-    damping_n_s_m: [null, null]
-    hysteresis_n: [null, null]
-    force_limit_n: [null, null]
+    # reference_q_m is the USD slider reading at CAD x=20 mm. direction maps q into compression.
+    reference_q_m: [0.020, 0.020]
+    direction: [-1, -1]
+    f20_n: [430.46, 445.34]
+    stiffness_n_m: [2620.75, 3172]
+    damping_n_s_m: [0, 0]
+    force_limit_n: [600.0, 600.0]  # numerical protection, not measured peak spring force
   observation_noise:
     angular_velocity: 0.25
     gravity: 0.05
@@ -185,17 +226,6 @@ training:
         static_friction: [0.10, 0.70]
         dynamic_friction: [0.10, 0.70]
         restitution: [0.01, 0.10]
-    hip_static_friction_add: [0.25, 1.0]
-    hip_dynamic_friction_add: [0.25, 1.0]
-    hip_viscous_friction_add: [0.05, 0.2]
-    wheel_static_friction_add: [0.05, 0.25]
-    gain_scale: [0.75, 1.25]
-    hip_torque_scale: [0.8, 1.1]
-    wheel_torque_scale: [0.9, 1.1]
-    spring_bias_n: [-50.0, 50.0]
-    wheel_power_scale: [0.7, 1.0]
-    voltage_scale: [0.85, 1.0]
-    episode_voltage_drop: [0.0, 0.1]
     observation_delay_steps: [3, 8]
     action_delay_steps: [3, 5]
     push_interval_s: [5.0, 10.0]
@@ -210,7 +240,7 @@ training:
     airborne_tilt_rad: null
     duration_s: 0.4
     decay_s: 2.0  # elapsed clean time needed to drain a full physical termination counter
-    contact_force_n: null  # calibrate this chassis; not reference-robot newtons
+    contact_force_n: 3.0  # terminal-list contact; duration/decay gate still applies
   airborne:
     contact_force_n: 20.0
     enter_duration_s: 0.02
