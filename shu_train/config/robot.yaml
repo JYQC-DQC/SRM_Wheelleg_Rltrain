@@ -9,7 +9,7 @@ spring_stroke_m: 0.075
 joint_order: [left_front, left_rear, left_wheel, right_front, right_rear, right_wheel]
 leg_indices: [0, 1, 3, 4]
 wheel_indices: [2, 5]
-q_default_rad: [null, null, null, null, null, null]
+q_default_rad: [-0.12268558214, -0.12268558214, 0.0, -0.12268558214, -0.12268558214, 0.0]  # short leg, axle vertically beneath hip in sagittal plane
 q_zero_offset_rad: [null, null, null, null, null, null]
 motor_direction: [null, null, null, null, null, null]
 # 按腿分 CAN，索引为逻辑通道，具体句柄和 ID 在固件仓库标定。
@@ -139,6 +139,7 @@ training:
     hinge_asset_sign: null  # [] or L/R bearing -> asset swivel direction
   joint_lower_rad: [null, null, null, null, null, null]
   joint_upper_rad: [null, null, null, null, null, null]
+  leg_target_abs_limit_rad: 3.14  # absolute q_ref after adding q_default, not a mechanical stop
   joint_target_margin_rad: 0.05
   hip_pivot_positions_b_m: [null, null]
   joint_armature: [null, null, null, null, null, null]

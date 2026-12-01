@@ -87,6 +87,7 @@ def export_policy(checkpoint: Path, policy_path: Path, robot_path: Path, rollout
         "q_zero_offset_rad": list(robot.q_zero_offset_rad),
         "joint_lower_rad": robot_values["training"]["joint_lower_rad"],
         "joint_upper_rad": robot_values["training"]["joint_upper_rad"],
+        "leg_target_abs_limit_rad": robot_values["training"]["leg_target_abs_limit_rad"],
         "joint_target_margin_rad": robot_values["training"]["joint_target_margin_rad"],
         "wheel_speed_limit_rad_s": robot_values["training"]["wheel_speed_limit_rad_s"],
         "spring": robot_values["training"]["spring"],

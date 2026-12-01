@@ -63,6 +63,9 @@ class WheelLegEnv(DirectRLEnv):
         self.target_lower, self.target_upper = self.lower.clone(), self.upper.clone()
         self.target_lower[self.legs] += t.shared["joint_target_margin_rad"]
         self.target_upper[self.legs] -= t.shared["joint_target_margin_rad"]
+        cap = t.shared["leg_target_abs_limit_rad"]
+        self.target_lower[self.legs] = self.target_lower[self.legs].clamp(min=-cap)
+        self.target_upper[self.legs] = self.target_upper[self.legs].clamp(max=cap)
         self.robot.write_joint_position_limit_to_sim(
             torch.stack((self.lower[self.legs], self.upper[self.legs]), -1).expand(n, -1, -1),
             joint_ids=[self.joints[i] for i in self.legs],

@@ -73,7 +73,9 @@ def generate_header(robot_path: Path, policy_path: Path, *, interface_only: bool
                     values = list(values)
                     sign = 1 if name == "kWheelLegTargetMin" else -1
                     for i in robot.leg_indices:
-                        values[i] += sign * training["joint_target_margin_rad"]
+                        bound = values[i] + sign * training["joint_target_margin_rad"]
+                        cap = training["leg_target_abs_limit_rad"]
+                        values[i] = max(-cap, bound) if sign == 1 else min(cap, bound)
                     text = ", ".join(f"{float(value)!r}f" for value in values)
                     lines.append(f"static const float {name}[6] = {{{text}}};")
                 lines.append(f"#define WL_WHEEL_SPEED_LIMIT {float(training['wheel_speed_limit_rad_s'])!r}f")

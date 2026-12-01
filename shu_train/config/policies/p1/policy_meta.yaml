@@ -71,7 +71,7 @@ training:
     - 6.0
     vx_range_m_s: [-2.7, 2.7]
     wz_range_rad_s: [-6.283185307179586, 6.283185307179586]  # +/-2*pi rad/s
-    height_range_m: null
+    height_range_m: [0.1302, 0.3148]  # flat root above ground; upright vertical legs, 10 mm inside SW/CAD stops
     linear_slew_m_s2: step
     angular_slew_rad_s2: step
     segment_probabilities:

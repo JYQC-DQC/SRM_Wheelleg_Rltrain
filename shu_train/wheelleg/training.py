@@ -510,7 +510,10 @@ def _validate_training(cfg: TrainingConfig) -> None:
                 raise ValueError(f"robot.training.{key}: expected finite numbers or null")
     for i in cfg.robot.leg_indices:
         lo, hi = cfg.shared["joint_lower_rad"][i], cfg.shared["joint_upper_rad"][i]
-        if lo is not None and hi is not None and lo + 2 * cfg.shared["joint_target_margin_rad"] >= hi:
+        cap, margin = cfg.shared["leg_target_abs_limit_rad"], cfg.shared["joint_target_margin_rad"]
+        if not isfinite(cap) or cap <= 0:
+            raise ValueError("leg_target_abs_limit_rad must be finite and positive")
+        if lo is not None and hi is not None and max(-cap, lo + margin) >= min(cap, hi - margin):
             raise ValueError(f"robot.training joint limits[{i}]: empty target range after safety margin")
     family = TASKS[cfg.task].policy
     commands = cfg.settings.get("commands") or {}
