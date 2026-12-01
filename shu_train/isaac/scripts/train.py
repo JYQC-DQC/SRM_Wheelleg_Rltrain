@@ -173,7 +173,13 @@ def main() -> None:
             runner.learn(num_learning_iterations=iterations, init_at_random_ep_len=False)
         finally:
             env.close()
-    finally:
+    except BaseException:
+        # Kit fast-shutdown may terminate the interpreter before it emits a traceback.
+        import traceback
+
+        traceback.print_exc()
+        raise
+    else:
         app.close()
 
 

@@ -341,26 +341,27 @@ training:
   wheel_rim_sign: [1, 1]  # signed joint angular speed -> positive forward rim speed
   shu_contact:
     contact_force_n: 3.0           # any-body first touch / ordinary undesired contact
-    wheel_contact_force_n: null    # raw wheel Fz for touch; not the airborne/critic threshold
-    support_force_n: null         # raw per-wheel sustained Fz; 20 N from the reference is not calibrated here
-    release_s: null                # passive preset release; 0.2 s is only the SCUT reference
+    wheel_contact_force_n: 2.0     # J001 per-wheel world Fz; P1 touch, not the airborne/critic threshold
+    support_force_n: 25.0          # J001 per-wheel world Fz; require both wheels and no nonwheel support
+    release_s: 0.16                # J001 ground-preset MuJoCo probe: 80 physics ticks / 16 policy steps
   shu_spawn:
     ik_branch: direct_1127_v1
     wheel_center_y_b_m: [0.226000000096, -0.226000000096]
     ordinary_length_m: [0.1702, 0.3548]
-    ordinary_angle_rad: null
-    ordinary_tilt_rad: null
+    ordinary_angle_rad: [-0.35, 0.35]  # sagittal angle from -Z toward -X
+    ordinary_tilt_rad: 0.10  # independent roll/pitch half-width, rad
     air_length_m: [0.1702, 0.3548]
     recovery_length_m: [0.1702, 0.3548]
-    recovery_forward_leg_height_m: null
-    recovery_rear_leg_height_m: null
+    recovery_forward_leg_height_m: [-0.06, 0.12]  # hip Z minus wheel Z, forward branch
+    recovery_rear_leg_height_m: [-0.06, 0.0]
     wheel_angle_rad: [-6.283185307179586, 6.283185307179586]  # continuous axle; orientation modulo 2pi
-    wheel_speed_rad_s: null
-    leg_speed_rad_s: null
+    wheel_speed_rad_s: [-8.0, 8.0]  # residual rim speed up to 0.48 m/s
+    leg_speed_rad_s: [-0.5, 0.5]  # active hip/crank; passive rates follow the closed chain
   shu_reset_map: {mode: direct_1127_v1}
   shu_air_collision: direct_collision_1127.json
-  joint_lower_rad: [null, null, null, null, null, null]
-  joint_upper_rad: [null, null, null, null, null, null]
+  # J001 simulation envelope in absolute asset coordinates. Physical stops require assembly calibration.
+  joint_lower_rad: [-2.81, -2.08, null, -2.81, -2.08, null]
+  joint_upper_rad: [1.83, 2.56, null, 1.83, 2.56, null]
   leg_target_abs_limit_rad: 3.14  # absolute q_ref after adding q_default, not a mechanical stop
   joint_target_margin_rad: 0.05
   hip_pivot_positions_b_m: [[0, 0.1780000023, 0.1], [0, -0.1780000023, 0.1]]
@@ -398,8 +399,8 @@ training:
       - [0.7654, 0.6506, 0.6506, 0.6519, 0.2954, 0.647]
       - [0.6018, 0.8276, 0.7349, 0.8167, 0.3357, 0.6262, 0.8105]
       - [0.4858, 0.8801, 0.3687, 0.5322, 0.4956, 0.8459]
-  no_load_speed_rad_s: [null, null, null, null, null, null]  # DC envelope intercepts, not the measured wheel plateau
-  saturation_torque_nm: [null, null, null, null, null, null]  # DC envelope intercepts, not command caps
+  no_load_speed_rad_s: [16.0, 16.0, 70.0, 16.0, 16.0, 72.0]  # training proxy, not measured no-load speeds
+  saturation_torque_nm: [40.0, 40.0, 5.0, 40.0, 40.0, 5.0]  # training intercepts, not measured stall torques
   wheel_speed_limit_rad_s: 68.0  # absolute wheel velocity target cap, not a measured or physical limit
   passive_damping: 0.0       # J001 zero drive damping for unpowered axes; not a bearing-loss measurement
   passive_effort_limit: 0.0  # no passive PD effort, not a limit on constraint/contact forces

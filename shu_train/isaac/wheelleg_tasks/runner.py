@@ -196,8 +196,6 @@ class WheelLegRunner(OnPolicyRunner):
             extra["command_fraction"] = env.commands.command_fraction
             if env.command_curriculum is not None:
                 extra["command_curriculum"] = env.command_curriculum.state_dict()
-        if env.jump_curriculum is not None:
-            extra["jump_curriculum"] = env.jump_curriculum.state_dict()
         if env.mixed_curriculum is not None:
             extra["mixed_curriculum"] = env.mixed_curriculum.state_dict()
         super().save(path, extra)
@@ -224,8 +222,6 @@ class WheelLegRunner(OnPolicyRunner):
             env.commands.command_fraction = infos["command_fraction"]
             if env.command_curriculum is not None:
                 env.command_curriculum.load_state_dict(infos["command_curriculum"])
-        if env.jump_curriculum is not None:
-            env.jump_curriculum.load_state_dict(infos["jump_curriculum"])
         if env.mixed_curriculum is not None:
             env.mixed_curriculum.load_state_dict(infos["mixed_curriculum"])
         return infos

@@ -108,6 +108,8 @@ def test_real_p2_p3_templates_block_unmeasured(task, required):
 @pytest.mark.parametrize("task", list(TASKS))
 def test_j001_simulation_keeps_runtime_calibration_separate_from_deployment(tmp_path, task):
     r = read(ROBOT)
+    for key in ("joint_lower_rad", "joint_upper_rad"):
+        r["training"][key] = [None] * 6
     for key in ("q_default_rad", "q_zero_offset_rad", "motor_direction"):
         r[key][0] = None
     p = read(policy(TASKS[task].policy))
@@ -120,7 +122,9 @@ def test_j001_simulation_keeps_runtime_calibration_separate_from_deployment(tmp_
     for key in ("joint_lower_rad", "joint_upper_rad"):
         for i in range(6):
             assert (f"robot.training.{key}[{i}]" in sim) == (i in cfg.robot.leg_indices)
-    assert "robot.training.no_load_speed_rad_s[2]" in sim  # wheels still need the actuator envelope
+    for key in ("no_load_speed_rad_s", "saturation_torque_nm"):
+        assert not any(field.startswith(f"robot.training.{key}") for field in sim)
+    assert {"hip_torque_calibration_and_envelope", "wheel_torque_calibration_and_envelope"} <= deployment - sim
 
 
 @pytest.mark.parametrize("task", ["p1-flat", "p1-landing", "p1-stairs"])
@@ -185,6 +189,7 @@ def test_reject_invalid_stage_calibration(tmp_path, task, key, bad):
 
 def test_mixed_requires_flat_spawn_calibration(tmp_path):
     r = read(ROBOT)
+    r["training"]["shu_contact"]["support_force_n"] = None
     r["asset"].pop("model_id", None)
     r["asset"].pop("shu_leg_reset_joint_names", None)
     for key in ("shu_spawn", "shu_reset_map"):

@@ -42,7 +42,6 @@ class Env:
             },
             load_curriculum_state_dict=lambda state: setattr(self, "restored", state),
         )
-        self.jump_curriculum = None
         self.mixed_curriculum = None
         from tensordict import TensorDict
 

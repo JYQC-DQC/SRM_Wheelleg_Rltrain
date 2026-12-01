@@ -84,10 +84,13 @@ class WheelLegEnv(DirectRLEnv):
         cap = t.shared["leg_target_abs_limit_rad"]
         self.target_lower[self.legs] = self.target_lower[self.legs].clamp(min=-cap)
         self.target_upper[self.legs] = self.target_upper[self.legs].clamp(max=cap)
-        self.robot.write_joint_position_limit_to_sim(
-            torch.stack((self.lower[self.legs], self.upper[self.legs]), -1).expand(n, -1, -1),
-            joint_ids=[self.joints[i] for i in self.legs],
-        )
+        # J001 drive shafts are continuous. Only the CAD knee/slider have physical stops:
+        # the sampled four-drive operating envelope limits targets/rewards, not PhysX joints.
+        if t.asset.get("model_id") != "shu_1127_direct_j001":
+            self.robot.write_joint_position_limit_to_sim(
+                torch.stack((self.lower[self.legs], self.upper[self.legs]), -1).expand(n, -1, -1),
+                joint_ids=[self.joints[i] for i in self.legs],
+            )
         self.dynamics = IdentifiedDynamics(t.shared, t.robot, n, d)
         friction = self.dynamics.configure_chassis(randomize=not cfg.evaluation)
         self.robot.write_joint_friction_coefficient_to_sim(*friction, joint_ids=self.joints)
@@ -1021,13 +1024,13 @@ class WheelLegEnv(DirectRLEnv):
             return
         if p1_controls is not None:
             lo, hi = p1_controls["action_delay_steps"]
-            self.act_delay.set_time_lag(torch.randint(lo, hi + 1, (n,), device=d), ids)
+            self.act_delay.set_time_lag(torch.randint(lo, hi + 1, (n,), device=d, dtype=torch.int32), ids)
         else:
             for buffer, bounds in (
                 (self.obs_delay, r["observation_delay_steps"]),
                 (self.act_delay, r["action_delay_steps"]),
             ):
-                buffer.set_time_lag(torch.randint(bounds[0], bounds[1] + 1, (n,), device=d), ids)
+                buffer.set_time_lag(torch.randint(bounds[0], bounds[1] + 1, (n,), device=d, dtype=torch.int32), ids)
         self.zero_bias[ids] = uniform(r["joint_zero_bias_rad"], (n, 4), d)
         self.imu_bias[ids] = uniform(r["imu_roll_pitch_bias_rad"], (n, 2), d)
         if self.shu is not None:

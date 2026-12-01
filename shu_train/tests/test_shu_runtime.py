@@ -172,7 +172,7 @@ class Articulation:
 
 class TransportDelay:
     def __init__(self):
-        self.time_lags = torch.zeros(N, dtype=torch.long)
+        self.time_lags = torch.zeros(N, dtype=torch.int32)  # Isaac Lab 2.3.2 DelayBuffer
 
     def reset(self, ids):
         self.time_lags[ids] = 0
@@ -449,7 +449,8 @@ def test_p1_reset_randomizes_training_latency_but_uses_fixed_eval_delay(runtime)
 
 
 @pytest.mark.parametrize("task", ["p1-flat", "p2-spin", "p3-jump"])
-def test_identified_drive_in_physics_callback(runtime, task):
+@pytest.mark.parametrize("high_demand", [False, True])
+def test_identified_drive_in_physics_callback(runtime, task, high_demand):
     e = make_runtime(runtime, "p1-flat")
     e.cfg.evaluation = True
     reset(e, 3)
@@ -457,31 +458,41 @@ def test_identified_drive_in_physics_callback(runtime, task):
     cfg = load_training(task, ROOT / "config/robot.yaml", ROOT / f"config/policies/{family}/policy_meta.yaml")
     e.training.task = task
     e.training.policy = cfg.policy
+    e.training.shared["wheel_speed_limit_rad_s"] = cfg.shared["wheel_speed_limit_rad_s"]
     e.kp, e.kd, e.torque_limit = map(torch.tensor, (cfg.policy.kp, cfg.policy.kd, cfg.policy.torque_limit_nm))
+    e.saturation = torch.tensor(cfg.shared["saturation_torque_nm"])
+    e.no_load_speed = torch.tensor(cfg.shared["no_load_speed_rad_s"])
     if family == "p1":
         e.shu.event.phase[:] = DRIVE
     else:
         e.shu = None
-    e.robot.data.joint_vel[:, ACTIVE] = 0
-    e.raw_action.fill_(20)  # force both wheel current requests into saturation at rest
+    sign = torch.where(torch.arange(N) % 2 == 0, 1.0, -1.0)[:, None]
+    qd = torch.tensor([8, 8, 60, 8, 8, 60]) if high_demand else torch.zeros(6)
+    e.robot.data.joint_vel[:, ACTIVE] = qd * sign
+    e.raw_action[:] = 20 * sign  # target limits still apply; requests exceed available drive
     e._apply_action()
     wheels = e.wheel_channels
     tau = torch.tensor([0.003493800212154069, 0.0030294620866183504])
-    expected = 20 * 0.24628237259816207 * (1 - torch.exp(-0.002 / tau))
-    torch.testing.assert_close(e.torque[:, wheels], expected.expand(N, -1))
+    available = torch.tensor([5 / 7, 5 / 6]) if high_demand else torch.full((2,), 20 * 0.24628237259816207)
+    expected = available * (1 - torch.exp(-0.002 / tau))
+    torch.testing.assert_close(e.torque[:, wheels], expected * sign)
+    hip_tau = torch.tensor([0.013, 0.015, 0.013, 0.015])
+    hip_available = 20 if high_demand else 40
+    torch.testing.assert_close(e.torque[:, e.legs], hip_available * (1 - torch.exp(-0.002 / hip_tau)) * sign)
     torch.testing.assert_close(
-        e.robot.effort[:, [ACTIVE[i] for i in wheels]], e.torque[:, wheels] + e.dynamics.static_bias
+        e.robot.effort[:, [ACTIVE[i] for i in wheels]],
+        e.torque[:, wheels] + (e.dynamics.moving_bias if high_demand else e.dynamics.static_bias),
     )
 
 
-def test_motor_command_stays_inside_calibrated_speed_envelope():
-    q = torch.zeros(1, 3)
-    qd = torch.tensor([[0.0, 8.0, -8.0]])
+def test_signed_motor_envelope_derates_drive_but_does_not_force_braking():
+    q = torch.zeros(1, 5)
+    qd = torch.tensor([[0.0, 8.0, -8.0, 12.0, -12.0]])
     limit, saturation, speed = torch.tensor([5.0]), torch.tensor([10.0]), torch.tensor([10.0])
     one = torch.ones_like(q)
     args = (q, qd, 100 * one, 100 * one, one, one, limit, saturation, speed, [1])
     safe = motor_torque(*args)
-    torch.testing.assert_close(safe, torch.tensor([[5.0, 2.0, 5.0]]))
+    torch.testing.assert_close(safe, torch.tensor([[5.0, 2.0, 5.0, 0.0, 5.0]]))
 
 
 def interval(e, support):
