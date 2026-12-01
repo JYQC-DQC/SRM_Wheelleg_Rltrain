@@ -1,0 +1,2722 @@
+{
+  "mujoco": "3.11.0",
+  "dt_s": 0.002,
+  "mass_kg": 14.255344208051943,
+  "geom_count": 50,
+  "gravity": [
+    0.0,
+    0.0,
+    -9.81
+  ],
+  "sha256": {
+    "simple.xml": "9308c0f2afb26ad6bf387fe5f0798fef05567524164f40049239e27924d7e659",
+    "direct_spawn_1127.yaml": "41de4c72c84c024b8133c3845d9baff90054d1a0b9ab0fcd6edd494fc636e036",
+    "robot.yaml": "b271d9172cd4a2ca650e3010efafb58b4994fff2d3ca5010e44861c1e7318af7",
+    "policy_meta.yaml": "2f64eed26f3c82fc2b5b93b43eb2a679715ae2190a34eb93ba1dff2207bcc5fa",
+    "probe.py": "9a53097dbbf5c0f9de2acc567cafa2a167cd30a2135efc6822a307753bc9c233"
+  },
+  "cases": [
+    {
+      "case": "nom_short",
+      "group": "ordinary",
+      "length_m": [
+        0.1702,
+        0.1702
+      ],
+      "angle_rad": [
+        0.0,
+        0.0
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.035
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.14015700689759858,
+      "initial_gap_min_m": 0.010000000000000037,
+      "initial_pin_gap_m": 9.502937613572975e-11,
+      "nominal_wheel_speed_m_s": 0.0,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 3.0
+    },
+    {
+      "case": "nom_mid",
+      "group": "ordinary",
+      "length_m": [
+        0.25,
+        0.25
+      ],
+      "angle_rad": [
+        0.0,
+        0.0
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.035
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.21990813437322548,
+      "initial_gap_min_m": 0.010000000000000023,
+      "initial_pin_gap_m": 9.809311574324863e-12,
+      "nominal_wheel_speed_m_s": 0.2,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 3.0
+    },
+    {
+      "case": "nom_long",
+      "group": "ordinary",
+      "length_m": [
+        0.345,
+        0.345
+      ],
+      "angle_rad": [
+        0.0,
+        0.0
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.035
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.3148499526804167,
+      "initial_gap_min_m": 0.009999999999999981,
+      "initial_pin_gap_m": 4.799439982245765e-11,
+      "nominal_wheel_speed_m_s": -0.2,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 3.0
+    },
+    {
+      "case": "nom_tilt_0",
+      "group": "ordinary",
+      "length_m": [
+        0.216,
+        0.232
+      ],
+      "angle_rad": [
+        -0.045,
+        0.02
+      ],
+      "roll_pitch_rad": [
+        0.035,
+        0.035
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.20993365164444439,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 1.3480122154131417e-10,
+      "nominal_wheel_speed_m_s": 0.35,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 3.0
+    },
+    {
+      "case": "nom_tilt_1",
+      "group": "ordinary",
+      "length_m": [
+        0.282,
+        0.265
+      ],
+      "angle_rad": [
+        0.025,
+        -0.04
+      ],
+      "roll_pitch_rad": [
+        -0.035,
+        0.035
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.25974643788999374,
+      "initial_gap_min_m": 0.010000000000000037,
+      "initial_pin_gap_m": 2.961882535132935e-11,
+      "nominal_wheel_speed_m_s": -0.3,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 3.0
+    },
+    {
+      "case": "nom_FF_short",
+      "group": "FF",
+      "length_m": [
+        0.1702,
+        0.1702
+      ],
+      "angle_rad": [
+        -0.7882986175262582,
+        -0.7882986175262582
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.11191270812442677,
+      "initial_gap_min_m": 0.010000000000000092,
+      "initial_pin_gap_m": 9.502941687107572e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BB_short",
+      "group": "BB",
+      "length_m": [
+        0.1702,
+        0.1702
+      ],
+      "angle_rad": [
+        1.5707963267948966,
+        1.5707963267948966
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 9.50293225383165e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_FB_short",
+      "group": "FB",
+      "length_m": [
+        0.1702,
+        0.1702
+      ],
+      "angle_rad": [
+        -0.7882986175262582,
+        1.5707963267948966
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.11191270812442677,
+      "initial_gap_min_m": 0.010000000000000092,
+      "initial_pin_gap_m": 9.502941687107572e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BF_short",
+      "group": "BF",
+      "length_m": [
+        0.1702,
+        0.1702
+      ],
+      "angle_rad": [
+        1.5707963267948966,
+        -0.7882986175262582
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.11191217675540588,
+      "initial_gap_min_m": 0.010000000000000009,
+      "initial_pin_gap_m": 9.502941687107572e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_FF_mid",
+      "group": "FF",
+      "length_m": [
+        0.255,
+        0.255
+      ],
+      "angle_rad": [
+        -1.4132830605880664,
+        -1.4132830605880664
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.15124973410067788,
+      "initial_gap_min_m": 0.010000000000000064,
+      "initial_pin_gap_m": 5.964693128193744e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BB_mid",
+      "group": "BB",
+      "length_m": [
+        0.255,
+        0.255
+      ],
+      "angle_rad": [
+        1.6887164788201459,
+        1.6887164788201459
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 5.964692719161387e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_FB_mid",
+      "group": "FB",
+      "length_m": [
+        0.255,
+        0.255
+      ],
+      "angle_rad": [
+        -1.4132830605880664,
+        1.6887164788201459
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.15124973410067788,
+      "initial_gap_min_m": 0.010000000000000064,
+      "initial_pin_gap_m": 5.964692551878205e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BF_mid",
+      "group": "BF",
+      "length_m": [
+        0.255,
+        0.255
+      ],
+      "angle_rad": [
+        1.6887164788201459,
+        -1.4132830605880664
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.15124972929870695,
+      "initial_gap_min_m": 0.009999999999999926,
+      "initial_pin_gap_m": 5.964693128193744e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_FF_long",
+      "group": "FF",
+      "length_m": [
+        0.3548,
+        0.3548
+      ],
+      "angle_rad": [
+        -1.7407222680014638,
+        -1.7407222680014638
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 3.567808403144408e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BB_long",
+      "group": "BB",
+      "length_m": [
+        0.3548,
+        0.3548
+      ],
+      "angle_rad": [
+        1.7407222680014638,
+        1.7407222680014638
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 3.5678075997660017e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_FB_long",
+      "group": "FB",
+      "length_m": [
+        0.3548,
+        0.3548
+      ],
+      "angle_rad": [
+        -1.7407222680014638,
+        1.7407222680014638
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 3.567806877858446e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BF_long",
+      "group": "BF",
+      "length_m": [
+        0.3548,
+        0.3548
+      ],
+      "angle_rad": [
+        1.7407222680014638,
+        -1.7407222680014638
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 3.567808403144408e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_FF_asym",
+      "group": "FF",
+      "length_m": [
+        0.245,
+        0.275
+      ],
+      "angle_rad": [
+        -1.2381656750286305,
+        -1.275619440344399
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.48,
+        -0.45
+      ],
+      "initial_wheel_rate_rad_s": [
+        1.5,
+        -1.0
+      ],
+      "initial_root_z_m": 0.15015856378346443,
+      "initial_gap_min_m": 0.010000000000000023,
+      "initial_pin_gap_m": 8.409131574887174e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BB_asym",
+      "group": "BB",
+      "length_m": [
+        0.245,
+        0.275
+      ],
+      "angle_rad": [
+        1.6238824818064033,
+        1.6180866786088919
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.48,
+        -0.45
+      ],
+      "initial_wheel_rate_rad_s": [
+        1.5,
+        -1.0
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 8.409126995999696e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_FB_asym",
+      "group": "FB",
+      "length_m": [
+        0.245,
+        0.275
+      ],
+      "angle_rad": [
+        -1.2381656750286305,
+        1.6180866786088919
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.48,
+        -0.45
+      ],
+      "initial_wheel_rate_rad_s": [
+        1.5,
+        -1.0
+      ],
+      "initial_root_z_m": 0.15015856378346443,
+      "initial_gap_min_m": 0.010000000000000023,
+      "initial_pin_gap_m": 8.409131574887174e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BF_asym",
+      "group": "BF",
+      "length_m": [
+        0.245,
+        0.275
+      ],
+      "angle_rad": [
+        1.6238824818064033,
+        -1.275619440344399
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.48,
+        -0.45
+      ],
+      "initial_wheel_rate_rad_s": [
+        1.5,
+        -1.0
+      ],
+      "initial_root_z_m": 0.1452513906185779,
+      "initial_gap_min_m": 0.010000000000000009,
+      "initial_pin_gap_m": 8.409125609285805e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_FF_seed0",
+      "group": "FF",
+      "length_m": [
+        0.32271686557100265,
+        0.2746698844228728
+      ],
+      "angle_rad": [
+        -1.714815583015024,
+        -1.4235093759475412
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.4548606460601008,
+        0.13943183117015667
+      ],
+      "initial_wheel_rate_rad_s": [
+        1.3338424895080152,
+        -5.787400569956079
+      ],
+      "initial_root_z_m": 0.14406556356146477,
+      "initial_gap_min_m": 0.010000000000000071,
+      "initial_pin_gap_m": 2.244815581457874e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BB_seed0",
+      "group": "BB",
+      "length_m": [
+        0.32271686557100265,
+        0.2746698844228728
+      ],
+      "angle_rad": [
+        1.6537182905459689,
+        1.7374181106850863
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.4548606460601008,
+        0.13943183117015667
+      ],
+      "initial_wheel_rate_rad_s": [
+        1.3338424895080152,
+        -5.787400569956079
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 2.2448229880315215e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_FB_seed0",
+      "group": "FB",
+      "length_m": [
+        0.32271686557100265,
+        0.2746698844228728
+      ],
+      "angle_rad": [
+        -1.714815583015024,
+        1.7374181106850863
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.4548606460601008,
+        0.13943183117015667
+      ],
+      "initial_wheel_rate_rad_s": [
+        1.3338424895080152,
+        -5.787400569956079
+      ],
+      "initial_root_z_m": 0.09989832435019941,
+      "initial_gap_min_m": 0.010000000000000023,
+      "initial_pin_gap_m": 2.2448229880315215e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BF_seed0",
+      "group": "BF",
+      "length_m": [
+        0.32271686557100265,
+        0.2746698844228728
+      ],
+      "angle_rad": [
+        1.6537182905459689,
+        -1.4235093759475412
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.4548606460601008,
+        0.13943183117015667
+      ],
+      "initial_wheel_rate_rad_s": [
+        1.3338424895080152,
+        -5.787400569956079
+      ],
+      "initial_root_z_m": 0.14406556356146477,
+      "initial_gap_min_m": 0.010000000000000071,
+      "initial_pin_gap_m": 2.244815581457874e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_FF_seed1",
+      "group": "FF",
+      "length_m": [
+        0.24270347551793325,
+        0.23691368945282332
+      ],
+      "angle_rad": [
+        -1.1981059905770581,
+        -1.1941572387631814
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.42289908412778443,
+        -0.47134366889969814
+      ],
+      "initial_wheel_rate_rad_s": [
+        3.0671779100814973,
+        -6.583288570640107
+      ],
+      "initial_root_z_m": 0.15081641814754765,
+      "initial_gap_min_m": 0.010000000000000037,
+      "initial_pin_gap_m": 3.16837860513534e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BB_seed1",
+      "group": "BB",
+      "length_m": [
+        0.24270347551793325,
+        0.23691368945282332
+      ],
+      "angle_rad": [
+        1.6121826311164267,
+        1.724017127378469
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.42289908412778443,
+        -0.47134366889969814
+      ],
+      "initial_wheel_rate_rad_s": [
+        3.0671779100814973,
+        -6.583288570640107
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 3.168381849586812e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_FB_seed1",
+      "group": "FB",
+      "length_m": [
+        0.24270347551793325,
+        0.23691368945282332
+      ],
+      "angle_rad": [
+        -1.1981059905770581,
+        1.724017127378469
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.42289908412778443,
+        -0.47134366889969814
+      ],
+      "initial_wheel_rate_rad_s": [
+        3.0671779100814973,
+        -6.583288570640107
+      ],
+      "initial_root_z_m": 0.15077057349103917,
+      "initial_gap_min_m": 0.010000000000000009,
+      "initial_pin_gap_m": 3.16837860513534e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BF_seed1",
+      "group": "BF",
+      "length_m": [
+        0.24270347551793325,
+        0.23691368945282332
+      ],
+      "angle_rad": [
+        1.6121826311164267,
+        -1.1941572387631814
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.42289908412778443,
+        -0.47134366889969814
+      ],
+      "initial_wheel_rate_rad_s": [
+        3.0671779100814973,
+        -6.583288570640107
+      ],
+      "initial_root_z_m": 0.15081641814754765,
+      "initial_gap_min_m": 0.010000000000000037,
+      "initial_pin_gap_m": 3.168386011229544e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_FF_seed2",
+      "group": "FF",
+      "length_m": [
+        0.23684309304479936,
+        0.1770823373530537
+      ],
+      "angle_rad": [
+        -1.497198968186807,
+        -1.8431899806134315
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.4842426916164023,
+        0.07782706748847501
+      ],
+      "initial_wheel_rate_rad_s": [
+        2.358537514064647,
+        -7.394772418031167
+      ],
+      "initial_root_z_m": 0.16631223453075927,
+      "initial_gap_min_m": 0.009999999999999981,
+      "initial_pin_gap_m": 2.1422615718711099e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BB_seed2",
+      "group": "BB",
+      "length_m": [
+        0.23684309304479936,
+        0.1770823373530537
+      ],
+      "angle_rad": [
+        1.722387616325713,
+        1.7321174203967211
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.4842426916164023,
+        0.07782706748847501
+      ],
+      "initial_wheel_rate_rad_s": [
+        2.358537514064647,
+        -7.394772418031167
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 2.1422619528162845e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_FB_seed2",
+      "group": "FB",
+      "length_m": [
+        0.23684309304479936,
+        0.1770823373530537
+      ],
+      "angle_rad": [
+        -1.497198968186807,
+        1.7321174203967211
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.4842426916164023,
+        0.07782706748847501
+      ],
+      "initial_wheel_rate_rad_s": [
+        2.358537514064647,
+        -7.394772418031167
+      ],
+      "initial_root_z_m": 0.15668264036445229,
+      "initial_gap_min_m": 0.010000000000000064,
+      "initial_pin_gap_m": 2.1422620898147635e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BF_seed2",
+      "group": "BF",
+      "length_m": [
+        0.23684309304479936,
+        0.1770823373530537
+      ],
+      "angle_rad": [
+        1.722387616325713,
+        -1.8431899806134315
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.4842426916164023,
+        0.07782706748847501
+      ],
+      "initial_wheel_rate_rad_s": [
+        2.358537514064647,
+        -7.394772418031167
+      ],
+      "initial_root_z_m": 0.16631223453075927,
+      "initial_gap_min_m": 0.009999999999999981,
+      "initial_pin_gap_m": 2.1422615718711099e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_FF_seed3",
+      "group": "FF",
+      "length_m": [
+        0.24435423207466278,
+        0.21640334821181284
+      ],
+      "angle_rad": [
+        -1.599312803348735,
+        -1.3934825437959741
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.2605414582471486,
+        -0.24899353483651088
+      ],
+      "initial_wheel_rate_rad_s": [
+        7.366413991728177,
+        -7.936666318292497
+      ],
+      "initial_root_z_m": 0.16131505433944537,
+      "initial_gap_min_m": 0.010000000000000078,
+      "initial_pin_gap_m": 1.256335746954568e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BB_seed3",
+      "group": "BB",
+      "length_m": [
+        0.24435423207466278,
+        0.21640334821181284
+      ],
+      "angle_rad": [
+        1.6902066074252,
+        1.816192470808082
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.2605414582471486,
+        -0.24899353483651088
+      ],
+      "initial_wheel_rate_rad_s": [
+        7.366413991728177,
+        -7.936666318292497
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 1.2563364041601115e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_FB_seed3",
+      "group": "FB",
+      "length_m": [
+        0.24435423207466278,
+        0.21640334821181284
+      ],
+      "angle_rad": [
+        -1.599312803348735,
+        1.816192470808082
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.2605414582471486,
+        -0.24899353483651088
+      ],
+      "initial_wheel_rate_rad_s": [
+        7.366413991728177,
+        -7.936666318292497
+      ],
+      "initial_root_z_m": 0.15138394912703756,
+      "initial_gap_min_m": 0.010000000000000009,
+      "initial_pin_gap_m": 1.2563365389342803e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BF_seed3",
+      "group": "BF",
+      "length_m": [
+        0.24435423207466278,
+        0.21640334821181284
+      ],
+      "angle_rad": [
+        1.6902066074252,
+        -1.3934825437959741
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.2605414582471486,
+        -0.24899353483651088
+      ],
+      "initial_wheel_rate_rad_s": [
+        7.366413991728177,
+        -7.936666318292497
+      ],
+      "initial_root_z_m": 0.16131505433944537,
+      "initial_gap_min_m": 0.010000000000000078,
+      "initial_pin_gap_m": 1.256335746954568e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_FF_seed4",
+      "group": "FF",
+      "length_m": [
+        0.2390008633855069,
+        0.21984532362795406
+      ],
+      "angle_rad": [
+        -1.3809722913938978,
+        -1.6458820438133683
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.05652747331154617,
+        -0.22735245944243587
+      ],
+      "initial_wheel_rate_rad_s": [
+        -6.513684655974004,
+        -3.6872291315396613
+      ],
+      "initial_root_z_m": 0.1592404033470517,
+      "initial_gap_min_m": 0.010000000000000037,
+      "initial_pin_gap_m": 9.935428569854889e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BB_seed4",
+      "group": "BB",
+      "length_m": [
+        0.2390008633855069,
+        0.21984532362795406
+      ],
+      "angle_rad": [
+        1.6403398955919812,
+        1.6777611949982607
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.05652747331154617,
+        -0.22735245944243587
+      ],
+      "initial_wheel_rate_rad_s": [
+        -6.513684655974004,
+        -3.6872291315396613
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 9.935430307357266e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_FB_seed4",
+      "group": "FB",
+      "length_m": [
+        0.2390008633855069,
+        0.21984532362795406
+      ],
+      "angle_rad": [
+        -1.3809722913938978,
+        1.6777611949982607
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.05652747331154617,
+        -0.22735245944243587
+      ],
+      "initial_wheel_rate_rad_s": [
+        -6.513684655974004,
+        -3.6872291315396613
+      ],
+      "initial_root_z_m": 0.15578595876184587,
+      "initial_gap_min_m": 0.009999999999999981,
+      "initial_pin_gap_m": 9.935435830623879e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BF_seed4",
+      "group": "BF",
+      "length_m": [
+        0.2390008633855069,
+        0.21984532362795406
+      ],
+      "angle_rad": [
+        1.6403398955919812,
+        -1.6458820438133683
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.05652747331154617,
+        -0.22735245944243587
+      ],
+      "initial_wheel_rate_rad_s": [
+        -6.513684655974004,
+        -3.6872291315396613
+      ],
+      "initial_root_z_m": 0.1592404033470517,
+      "initial_gap_min_m": 0.010000000000000037,
+      "initial_pin_gap_m": 9.935428569854889e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_FF_seed5",
+      "group": "FF",
+      "length_m": [
+        0.19327290986591986,
+        0.18522973510052101
+      ],
+      "angle_rad": [
+        -0.954040455963317,
+        -1.1149219338333793
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.24927513846783922,
+        0.29434903680943914
+      ],
+      "initial_wheel_rate_rad_s": [
+        -7.415350459322214,
+        5.523587502344283
+      ],
+      "initial_root_z_m": 0.14513283643360542,
+      "initial_gap_min_m": 0.010000000000000037,
+      "initial_pin_gap_m": 1.8061587964621125e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BB_seed5",
+      "group": "BB",
+      "length_m": [
+        0.19327290986591986,
+        0.18522973510052101
+      ],
+      "angle_rad": [
+        1.7990917670899016,
+        1.7492682002119158
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.24927513846783922,
+        0.29434903680943914
+      ],
+      "initial_wheel_rate_rad_s": [
+        -7.415350459322214,
+        5.523587502344283
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 1.8061588557274545e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_FB_seed5",
+      "group": "FB",
+      "length_m": [
+        0.19327290986591986,
+        0.18522973510052101
+      ],
+      "angle_rad": [
+        -0.954040455963317,
+        1.7492682002119158
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.24927513846783922,
+        0.29434903680943914
+      ],
+      "initial_wheel_rate_rad_s": [
+        -7.415350459322214,
+        5.523587502344283
+      ],
+      "initial_root_z_m": 0.13689323304397183,
+      "initial_gap_min_m": 0.010000000000000064,
+      "initial_pin_gap_m": 1.8061587964621125e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "nom_BF_seed5",
+      "group": "BF",
+      "length_m": [
+        0.19327290986591986,
+        0.18522973510052101
+      ],
+      "angle_rad": [
+        1.7990917670899016,
+        -1.1149219338333793
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.24927513846783922,
+        0.29434903680943914
+      ],
+      "initial_wheel_rate_rad_s": [
+        -7.415350459322214,
+        5.523587502344283
+      ],
+      "initial_root_z_m": 0.14513283643360542,
+      "initial_gap_min_m": 0.010000000000000037,
+      "initial_pin_gap_m": 1.8061588557274545e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.02,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_short",
+      "group": "ordinary",
+      "length_m": [
+        0.1702,
+        0.1702
+      ],
+      "angle_rad": [
+        0.0,
+        0.0
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.035
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.14015700689759858,
+      "initial_gap_min_m": 0.010000000000000037,
+      "initial_pin_gap_m": 9.502937613572975e-11,
+      "nominal_wheel_speed_m_s": 0.0,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 3.0
+    },
+    {
+      "case": "stiff_mid",
+      "group": "ordinary",
+      "length_m": [
+        0.25,
+        0.25
+      ],
+      "angle_rad": [
+        0.0,
+        0.0
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.035
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.21990813437322548,
+      "initial_gap_min_m": 0.010000000000000023,
+      "initial_pin_gap_m": 9.809311574324863e-12,
+      "nominal_wheel_speed_m_s": 0.2,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 3.0
+    },
+    {
+      "case": "stiff_long",
+      "group": "ordinary",
+      "length_m": [
+        0.345,
+        0.345
+      ],
+      "angle_rad": [
+        0.0,
+        0.0
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.035
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.3148499526804167,
+      "initial_gap_min_m": 0.009999999999999981,
+      "initial_pin_gap_m": 4.799439982245765e-11,
+      "nominal_wheel_speed_m_s": -0.2,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 3.0
+    },
+    {
+      "case": "stiff_tilt_0",
+      "group": "ordinary",
+      "length_m": [
+        0.216,
+        0.232
+      ],
+      "angle_rad": [
+        -0.045,
+        0.02
+      ],
+      "roll_pitch_rad": [
+        0.035,
+        0.035
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.20993365164444439,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 1.3480122154131417e-10,
+      "nominal_wheel_speed_m_s": 0.35,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 3.0
+    },
+    {
+      "case": "stiff_tilt_1",
+      "group": "ordinary",
+      "length_m": [
+        0.282,
+        0.265
+      ],
+      "angle_rad": [
+        0.025,
+        -0.04
+      ],
+      "roll_pitch_rad": [
+        -0.035,
+        0.035
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.25974643788999374,
+      "initial_gap_min_m": 0.010000000000000037,
+      "initial_pin_gap_m": 2.961882535132935e-11,
+      "nominal_wheel_speed_m_s": -0.3,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 3.0
+    },
+    {
+      "case": "stiff_FF_short",
+      "group": "FF",
+      "length_m": [
+        0.1702,
+        0.1702
+      ],
+      "angle_rad": [
+        -0.7882986175262582,
+        -0.7882986175262582
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.11191270812442677,
+      "initial_gap_min_m": 0.010000000000000092,
+      "initial_pin_gap_m": 9.502941687107572e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BB_short",
+      "group": "BB",
+      "length_m": [
+        0.1702,
+        0.1702
+      ],
+      "angle_rad": [
+        1.5707963267948966,
+        1.5707963267948966
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 9.50293225383165e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_FB_short",
+      "group": "FB",
+      "length_m": [
+        0.1702,
+        0.1702
+      ],
+      "angle_rad": [
+        -0.7882986175262582,
+        1.5707963267948966
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.11191270812442677,
+      "initial_gap_min_m": 0.010000000000000092,
+      "initial_pin_gap_m": 9.502941687107572e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BF_short",
+      "group": "BF",
+      "length_m": [
+        0.1702,
+        0.1702
+      ],
+      "angle_rad": [
+        1.5707963267948966,
+        -0.7882986175262582
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.11191217675540588,
+      "initial_gap_min_m": 0.010000000000000009,
+      "initial_pin_gap_m": 9.502941687107572e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_FF_mid",
+      "group": "FF",
+      "length_m": [
+        0.255,
+        0.255
+      ],
+      "angle_rad": [
+        -1.4132830605880664,
+        -1.4132830605880664
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.15124973410067788,
+      "initial_gap_min_m": 0.010000000000000064,
+      "initial_pin_gap_m": 5.964693128193744e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BB_mid",
+      "group": "BB",
+      "length_m": [
+        0.255,
+        0.255
+      ],
+      "angle_rad": [
+        1.6887164788201459,
+        1.6887164788201459
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 5.964692719161387e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_FB_mid",
+      "group": "FB",
+      "length_m": [
+        0.255,
+        0.255
+      ],
+      "angle_rad": [
+        -1.4132830605880664,
+        1.6887164788201459
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.15124973410067788,
+      "initial_gap_min_m": 0.010000000000000064,
+      "initial_pin_gap_m": 5.964692551878205e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BF_mid",
+      "group": "BF",
+      "length_m": [
+        0.255,
+        0.255
+      ],
+      "angle_rad": [
+        1.6887164788201459,
+        -1.4132830605880664
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.15124972929870695,
+      "initial_gap_min_m": 0.009999999999999926,
+      "initial_pin_gap_m": 5.964693128193744e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_FF_long",
+      "group": "FF",
+      "length_m": [
+        0.3548,
+        0.3548
+      ],
+      "angle_rad": [
+        -1.7407222680014638,
+        -1.7407222680014638
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 3.567808403144408e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BB_long",
+      "group": "BB",
+      "length_m": [
+        0.3548,
+        0.3548
+      ],
+      "angle_rad": [
+        1.7407222680014638,
+        1.7407222680014638
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 3.5678075997660017e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_FB_long",
+      "group": "FB",
+      "length_m": [
+        0.3548,
+        0.3548
+      ],
+      "angle_rad": [
+        -1.7407222680014638,
+        1.7407222680014638
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 3.567806877858446e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BF_long",
+      "group": "BF",
+      "length_m": [
+        0.3548,
+        0.3548
+      ],
+      "angle_rad": [
+        1.7407222680014638,
+        -1.7407222680014638
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_wheel_rate_rad_s": [
+        0.0,
+        0.0
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 3.567808403144408e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_FF_asym",
+      "group": "FF",
+      "length_m": [
+        0.245,
+        0.275
+      ],
+      "angle_rad": [
+        -1.2381656750286305,
+        -1.275619440344399
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.48,
+        -0.45
+      ],
+      "initial_wheel_rate_rad_s": [
+        1.5,
+        -1.0
+      ],
+      "initial_root_z_m": 0.15015856378346443,
+      "initial_gap_min_m": 0.010000000000000023,
+      "initial_pin_gap_m": 8.409131574887174e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BB_asym",
+      "group": "BB",
+      "length_m": [
+        0.245,
+        0.275
+      ],
+      "angle_rad": [
+        1.6238824818064033,
+        1.6180866786088919
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.48,
+        -0.45
+      ],
+      "initial_wheel_rate_rad_s": [
+        1.5,
+        -1.0
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 8.409126995999696e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_FB_asym",
+      "group": "FB",
+      "length_m": [
+        0.245,
+        0.275
+      ],
+      "angle_rad": [
+        -1.2381656750286305,
+        1.6180866786088919
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.48,
+        -0.45
+      ],
+      "initial_wheel_rate_rad_s": [
+        1.5,
+        -1.0
+      ],
+      "initial_root_z_m": 0.15015856378346443,
+      "initial_gap_min_m": 0.010000000000000023,
+      "initial_pin_gap_m": 8.409131574887174e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BF_asym",
+      "group": "BF",
+      "length_m": [
+        0.245,
+        0.275
+      ],
+      "angle_rad": [
+        1.6238824818064033,
+        -1.275619440344399
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.48,
+        -0.45
+      ],
+      "initial_wheel_rate_rad_s": [
+        1.5,
+        -1.0
+      ],
+      "initial_root_z_m": 0.1452513906185779,
+      "initial_gap_min_m": 0.010000000000000009,
+      "initial_pin_gap_m": 8.409125609285805e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_FF_seed0",
+      "group": "FF",
+      "length_m": [
+        0.32271686557100265,
+        0.2746698844228728
+      ],
+      "angle_rad": [
+        -1.714815583015024,
+        -1.4235093759475412
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.4548606460601008,
+        0.13943183117015667
+      ],
+      "initial_wheel_rate_rad_s": [
+        1.3338424895080152,
+        -5.787400569956079
+      ],
+      "initial_root_z_m": 0.14406556356146477,
+      "initial_gap_min_m": 0.010000000000000071,
+      "initial_pin_gap_m": 2.244815581457874e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BB_seed0",
+      "group": "BB",
+      "length_m": [
+        0.32271686557100265,
+        0.2746698844228728
+      ],
+      "angle_rad": [
+        1.6537182905459689,
+        1.7374181106850863
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.4548606460601008,
+        0.13943183117015667
+      ],
+      "initial_wheel_rate_rad_s": [
+        1.3338424895080152,
+        -5.787400569956079
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 2.2448229880315215e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_FB_seed0",
+      "group": "FB",
+      "length_m": [
+        0.32271686557100265,
+        0.2746698844228728
+      ],
+      "angle_rad": [
+        -1.714815583015024,
+        1.7374181106850863
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.4548606460601008,
+        0.13943183117015667
+      ],
+      "initial_wheel_rate_rad_s": [
+        1.3338424895080152,
+        -5.787400569956079
+      ],
+      "initial_root_z_m": 0.09989832435019941,
+      "initial_gap_min_m": 0.010000000000000023,
+      "initial_pin_gap_m": 2.2448229880315215e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BF_seed0",
+      "group": "BF",
+      "length_m": [
+        0.32271686557100265,
+        0.2746698844228728
+      ],
+      "angle_rad": [
+        1.6537182905459689,
+        -1.4235093759475412
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.4548606460601008,
+        0.13943183117015667
+      ],
+      "initial_wheel_rate_rad_s": [
+        1.3338424895080152,
+        -5.787400569956079
+      ],
+      "initial_root_z_m": 0.14406556356146477,
+      "initial_gap_min_m": 0.010000000000000071,
+      "initial_pin_gap_m": 2.244815581457874e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_FF_seed1",
+      "group": "FF",
+      "length_m": [
+        0.24270347551793325,
+        0.23691368945282332
+      ],
+      "angle_rad": [
+        -1.1981059905770581,
+        -1.1941572387631814
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.42289908412778443,
+        -0.47134366889969814
+      ],
+      "initial_wheel_rate_rad_s": [
+        3.0671779100814973,
+        -6.583288570640107
+      ],
+      "initial_root_z_m": 0.15081641814754765,
+      "initial_gap_min_m": 0.010000000000000037,
+      "initial_pin_gap_m": 3.16837860513534e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BB_seed1",
+      "group": "BB",
+      "length_m": [
+        0.24270347551793325,
+        0.23691368945282332
+      ],
+      "angle_rad": [
+        1.6121826311164267,
+        1.724017127378469
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.42289908412778443,
+        -0.47134366889969814
+      ],
+      "initial_wheel_rate_rad_s": [
+        3.0671779100814973,
+        -6.583288570640107
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 3.168381849586812e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_FB_seed1",
+      "group": "FB",
+      "length_m": [
+        0.24270347551793325,
+        0.23691368945282332
+      ],
+      "angle_rad": [
+        -1.1981059905770581,
+        1.724017127378469
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.42289908412778443,
+        -0.47134366889969814
+      ],
+      "initial_wheel_rate_rad_s": [
+        3.0671779100814973,
+        -6.583288570640107
+      ],
+      "initial_root_z_m": 0.15077057349103917,
+      "initial_gap_min_m": 0.010000000000000009,
+      "initial_pin_gap_m": 3.16837860513534e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BF_seed1",
+      "group": "BF",
+      "length_m": [
+        0.24270347551793325,
+        0.23691368945282332
+      ],
+      "angle_rad": [
+        1.6121826311164267,
+        -1.1941572387631814
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.42289908412778443,
+        -0.47134366889969814
+      ],
+      "initial_wheel_rate_rad_s": [
+        3.0671779100814973,
+        -6.583288570640107
+      ],
+      "initial_root_z_m": 0.15081641814754765,
+      "initial_gap_min_m": 0.010000000000000037,
+      "initial_pin_gap_m": 3.168386011229544e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_FF_seed2",
+      "group": "FF",
+      "length_m": [
+        0.23684309304479936,
+        0.1770823373530537
+      ],
+      "angle_rad": [
+        -1.497198968186807,
+        -1.8431899806134315
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.4842426916164023,
+        0.07782706748847501
+      ],
+      "initial_wheel_rate_rad_s": [
+        2.358537514064647,
+        -7.394772418031167
+      ],
+      "initial_root_z_m": 0.16631223453075927,
+      "initial_gap_min_m": 0.009999999999999981,
+      "initial_pin_gap_m": 2.1422615718711099e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BB_seed2",
+      "group": "BB",
+      "length_m": [
+        0.23684309304479936,
+        0.1770823373530537
+      ],
+      "angle_rad": [
+        1.722387616325713,
+        1.7321174203967211
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.4842426916164023,
+        0.07782706748847501
+      ],
+      "initial_wheel_rate_rad_s": [
+        2.358537514064647,
+        -7.394772418031167
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 2.1422619528162845e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_FB_seed2",
+      "group": "FB",
+      "length_m": [
+        0.23684309304479936,
+        0.1770823373530537
+      ],
+      "angle_rad": [
+        -1.497198968186807,
+        1.7321174203967211
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.4842426916164023,
+        0.07782706748847501
+      ],
+      "initial_wheel_rate_rad_s": [
+        2.358537514064647,
+        -7.394772418031167
+      ],
+      "initial_root_z_m": 0.15668264036445229,
+      "initial_gap_min_m": 0.010000000000000064,
+      "initial_pin_gap_m": 2.1422620898147635e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BF_seed2",
+      "group": "BF",
+      "length_m": [
+        0.23684309304479936,
+        0.1770823373530537
+      ],
+      "angle_rad": [
+        1.722387616325713,
+        -1.8431899806134315
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.4842426916164023,
+        0.07782706748847501
+      ],
+      "initial_wheel_rate_rad_s": [
+        2.358537514064647,
+        -7.394772418031167
+      ],
+      "initial_root_z_m": 0.16631223453075927,
+      "initial_gap_min_m": 0.009999999999999981,
+      "initial_pin_gap_m": 2.1422615718711099e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_FF_seed3",
+      "group": "FF",
+      "length_m": [
+        0.24435423207466278,
+        0.21640334821181284
+      ],
+      "angle_rad": [
+        -1.599312803348735,
+        -1.3934825437959741
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.2605414582471486,
+        -0.24899353483651088
+      ],
+      "initial_wheel_rate_rad_s": [
+        7.366413991728177,
+        -7.936666318292497
+      ],
+      "initial_root_z_m": 0.16131505433944537,
+      "initial_gap_min_m": 0.010000000000000078,
+      "initial_pin_gap_m": 1.256335746954568e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BB_seed3",
+      "group": "BB",
+      "length_m": [
+        0.24435423207466278,
+        0.21640334821181284
+      ],
+      "angle_rad": [
+        1.6902066074252,
+        1.816192470808082
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.2605414582471486,
+        -0.24899353483651088
+      ],
+      "initial_wheel_rate_rad_s": [
+        7.366413991728177,
+        -7.936666318292497
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 1.2563364041601115e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_FB_seed3",
+      "group": "FB",
+      "length_m": [
+        0.24435423207466278,
+        0.21640334821181284
+      ],
+      "angle_rad": [
+        -1.599312803348735,
+        1.816192470808082
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.2605414582471486,
+        -0.24899353483651088
+      ],
+      "initial_wheel_rate_rad_s": [
+        7.366413991728177,
+        -7.936666318292497
+      ],
+      "initial_root_z_m": 0.15138394912703756,
+      "initial_gap_min_m": 0.010000000000000009,
+      "initial_pin_gap_m": 1.2563365389342803e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BF_seed3",
+      "group": "BF",
+      "length_m": [
+        0.24435423207466278,
+        0.21640334821181284
+      ],
+      "angle_rad": [
+        1.6902066074252,
+        -1.3934825437959741
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.2605414582471486,
+        -0.24899353483651088
+      ],
+      "initial_wheel_rate_rad_s": [
+        7.366413991728177,
+        -7.936666318292497
+      ],
+      "initial_root_z_m": 0.16131505433944537,
+      "initial_gap_min_m": 0.010000000000000078,
+      "initial_pin_gap_m": 1.256335746954568e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_FF_seed4",
+      "group": "FF",
+      "length_m": [
+        0.2390008633855069,
+        0.21984532362795406
+      ],
+      "angle_rad": [
+        -1.3809722913938978,
+        -1.6458820438133683
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.05652747331154617,
+        -0.22735245944243587
+      ],
+      "initial_wheel_rate_rad_s": [
+        -6.513684655974004,
+        -3.6872291315396613
+      ],
+      "initial_root_z_m": 0.1592404033470517,
+      "initial_gap_min_m": 0.010000000000000037,
+      "initial_pin_gap_m": 9.935428569854889e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BB_seed4",
+      "group": "BB",
+      "length_m": [
+        0.2390008633855069,
+        0.21984532362795406
+      ],
+      "angle_rad": [
+        1.6403398955919812,
+        1.6777611949982607
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.05652747331154617,
+        -0.22735245944243587
+      ],
+      "initial_wheel_rate_rad_s": [
+        -6.513684655974004,
+        -3.6872291315396613
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 9.935430307357266e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_FB_seed4",
+      "group": "FB",
+      "length_m": [
+        0.2390008633855069,
+        0.21984532362795406
+      ],
+      "angle_rad": [
+        -1.3809722913938978,
+        1.6777611949982607
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.05652747331154617,
+        -0.22735245944243587
+      ],
+      "initial_wheel_rate_rad_s": [
+        -6.513684655974004,
+        -3.6872291315396613
+      ],
+      "initial_root_z_m": 0.15578595876184587,
+      "initial_gap_min_m": 0.009999999999999981,
+      "initial_pin_gap_m": 9.935435830623879e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BF_seed4",
+      "group": "BF",
+      "length_m": [
+        0.2390008633855069,
+        0.21984532362795406
+      ],
+      "angle_rad": [
+        1.6403398955919812,
+        -1.6458820438133683
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        -0.05652747331154617,
+        -0.22735245944243587
+      ],
+      "initial_wheel_rate_rad_s": [
+        -6.513684655974004,
+        -3.6872291315396613
+      ],
+      "initial_root_z_m": 0.1592404033470517,
+      "initial_gap_min_m": 0.010000000000000037,
+      "initial_pin_gap_m": 9.935428569854889e-11,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_FF_seed5",
+      "group": "FF",
+      "length_m": [
+        0.19327290986591986,
+        0.18522973510052101
+      ],
+      "angle_rad": [
+        -0.954040455963317,
+        -1.1149219338333793
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.24927513846783922,
+        0.29434903680943914
+      ],
+      "initial_wheel_rate_rad_s": [
+        -7.415350459322214,
+        5.523587502344283
+      ],
+      "initial_root_z_m": 0.14513283643360542,
+      "initial_gap_min_m": 0.010000000000000037,
+      "initial_pin_gap_m": 1.8061587964621125e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BB_seed5",
+      "group": "BB",
+      "length_m": [
+        0.19327290986591986,
+        0.18522973510052101
+      ],
+      "angle_rad": [
+        1.7990917670899016,
+        1.7492682002119158
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.24927513846783922,
+        0.29434903680943914
+      ],
+      "initial_wheel_rate_rad_s": [
+        -7.415350459322214,
+        5.523587502344283
+      ],
+      "initial_root_z_m": 0.07300000000000001,
+      "initial_gap_min_m": 0.010000000000000002,
+      "initial_pin_gap_m": 1.8061588557274545e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_FB_seed5",
+      "group": "FB",
+      "length_m": [
+        0.19327290986591986,
+        0.18522973510052101
+      ],
+      "angle_rad": [
+        -0.954040455963317,
+        1.7492682002119158
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.24927513846783922,
+        0.29434903680943914
+      ],
+      "initial_wheel_rate_rad_s": [
+        -7.415350459322214,
+        5.523587502344283
+      ],
+      "initial_root_z_m": 0.13689323304397183,
+      "initial_gap_min_m": 0.010000000000000064,
+      "initial_pin_gap_m": 1.8061587964621125e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    },
+    {
+      "case": "stiff_BF_seed5",
+      "group": "BF",
+      "length_m": [
+        0.19327290986591986,
+        0.18522973510052101
+      ],
+      "angle_rad": [
+        1.7990917670899016,
+        -1.1149219338333793
+      ],
+      "roll_pitch_rad": [
+        0.0,
+        0.0
+      ],
+      "initial_swing_rate_rad_s": [
+        0.24927513846783922,
+        0.29434903680943914
+      ],
+      "initial_wheel_rate_rad_s": [
+        -7.415350459322214,
+        5.523587502344283
+      ],
+      "initial_root_z_m": 0.14513283643360542,
+      "initial_gap_min_m": 0.010000000000000037,
+      "initial_pin_gap_m": 1.8061588557274545e-10,
+      "nominal_wheel_speed_m_s": null,
+      "contact_timeconst_s": 0.012,
+      "duration_s": 0.5
+    }
+  ],
+  "evidence_sample_count": 35000,
+  "evidence_trace_sha256": "f2fbd1dbc19b38215e42559465139e7b8275ebe4b418f80ac886f122ab65afc6"
+}

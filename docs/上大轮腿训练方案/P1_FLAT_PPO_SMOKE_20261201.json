@@ -1,0 +1,49 @@
+{
+  "task": "p1-flat",
+  "asset": "1127 J001 chassis only",
+  "sim": "Isaac Sim 5.1; Isaac Lab 2.3.2; rsl-rl 3.1.2; RTX 4090",
+  "envs": 64,
+  "rollout_steps": 48,
+  "iterations": 2,
+  "environment_steps": 6144,
+  "checkpoints": [
+    "model_0.pt",
+    "model_1.pt"
+  ],
+  "last_checkpoint_sha256": "89b134437d76f3c8cdada2e66c03946ba63dc66a06d21cbadf06fde96f96bc38",
+  "eventfile_sha256": "8752cfc8a9e14d439527604ef5c348c1c29052e7a0d2101aacd36f9d18e2ad91",
+  "last_checkpoint_all_model_tensors_finite": true,
+  "metrics": {
+    "Loss/value_function": [
+      0.05028628557920456,
+      0.9968656301498413
+    ],
+    "Loss/surrogate": [
+      -0.008901331573724747,
+      -0.004602702800184488
+    ],
+    "Loss/entropy": [
+      8.506518363952637,
+      8.487313270568848
+    ],
+    "Loss/encoder_velocity_mse": [
+      0.05346212163567543,
+      0.03203427046537399
+    ],
+    "Loss/learning_rate": [
+      0.0005159780266694725,
+      0.0010000000474974513
+    ],
+    "Safety/numerical_terminations": [
+      0.0,
+      0.0
+    ]
+  },
+  "run_source_sha256": {
+    "shu_train/config/robot.yaml": "4b3bf5da654d5448b08e867be198389d266e73896c539390012dfb389d21b52f",
+    "shu_train/config/policies/p1/policy_meta.yaml": "2f64eed26f3c82fc2b5b93b43eb2a679715ae2190a34eb93ba1dff2207bcc5fa",
+    "shu_train/isaac/scripts/train.py": "2a3e3a92e8f8554d3277bf56edae69188c971850f07c5c63a03264f99ca09e0b",
+    "shu_train/isaac/wheelleg_tasks/env.py": "d80b00520c746cdb89057e3a807436e4e85ae64426edeef73086e68bbf4d8256",
+    "shu_train/isaac/wheelleg_tasks/runner.py": "1de364c93fe85f433d2d6c0b464ae4b6a31755d8915d447d808329cae43754d7"
+  }
+}
