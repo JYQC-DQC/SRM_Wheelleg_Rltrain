@@ -4,7 +4,7 @@ import pytest
 import torch
 import yaml
 
-from shu_train.wheelleg.config import load_policy
+from shu_train.wheelleg.config import load_policy, missing_parameters
 from shu_train.wheelleg.tasks import TASKS
 from shu_train.wheelleg.tensor_ops import action_targets
 from shu_train.wheelleg.training import load_training, runner_config
@@ -41,13 +41,17 @@ def test_network_contract(tmp_path, family, key, bad):
 
 def test_shu_stage_scope(tmp_path):
     r = read(ROBOT)
+    r["asset"].pop("model_id", None)
     r["asset"].update(
+        usd_path=None,
+        collision_body_names=None,
         shu_leg_reset_joint_names=[None] * 12,
         guide_body_names=None,
         leg_body_names=None,
         termination_contact_body_names=None,
     )
-    r["training"].update(shu_spawn={"min_root_height_m": None}, wheel_rim_sign=[None, None])
+    r["training"].update(shu_spawn={"min_root_height_m": None}, wheel_rim_sign=[None, None], shu_air_collision=None)
+    r["training"].pop("shu_reset_map", None)
     robot = write(tmp_path / "robot.yaml", r)
     p = read(policy("p1"))
     p.update(obs_version=4, hidden_dims=[128, 64, 32])
@@ -92,13 +96,54 @@ def test_real_p2_p3_templates_block_unmeasured(task, required):
     spec = TASKS[task]
     cfg = load_training(task, ROBOT, policy(spec.policy))
     missing = cfg.missing()
-    assert "robot.asset.usd_path" in missing
+    assert cfg.asset["usd_path"] and "robot.asset.usd_path" not in missing
     assert f"policy.stages.{spec.stage}.{required}" in missing
     assert not any("shu_spawn" in field for field in missing)
     assert "policy.training.commands.vx_range_m_s" not in missing
-    assert ("robot.asset.collision_body_names" in missing) == (task == "p3-tunnel")
+    assert "robot.asset.collision_body_names" not in missing
     with pytest.raises(ValueError, match="Training is not ready"):
         cfg.require_ready()
+
+
+@pytest.mark.parametrize("task", list(TASKS))
+def test_j001_simulation_keeps_runtime_calibration_separate_from_deployment(tmp_path, task):
+    r = read(ROBOT)
+    for key in ("q_default_rad", "q_zero_offset_rad", "motor_direction"):
+        r[key][0] = None
+    p = read(policy(TASKS[task].policy))
+    p["torque_limit_nm"][0] = None
+    cfg = load_training(task, write(tmp_path / "r.yaml", r), write(tmp_path / "p.yaml", p))
+    sim = set(cfg.missing())
+    deployment = set(missing_parameters(cfg.robot, cfg.policy))
+    assert {"robot.q_default_rad[0]", "policy.torque_limit_nm[0]"} <= sim & deployment
+    assert {"robot.q_zero_offset_rad[0]", "robot.motor_direction[0]", "imu_mounting_rotation"} <= deployment - sim
+    for key in ("joint_lower_rad", "joint_upper_rad"):
+        for i in range(6):
+            assert (f"robot.training.{key}[{i}]" in sim) == (i in cfg.robot.leg_indices)
+    assert "robot.training.no_load_speed_rad_s[2]" in sim  # wheels still need the actuator envelope
+
+
+@pytest.mark.parametrize("task", ["p1-flat", "p1-landing", "p1-stairs"])
+@pytest.mark.parametrize("probability", [0, 0.20, None])
+@pytest.mark.parametrize("evaluation", [False, True])
+def test_direct_reset_requires_only_selected_cohort_calibration(tmp_path, task, probability, evaluation):
+    r = read(ROBOT)
+    r["training"]["shu_spawn"].pop("air_length_m", None)
+    r["training"]["shu_spawn"].pop("recovery_length_m", None)
+    r["training"]["shu_air_collision"] = None
+    p = read(policy("p1"))
+    p["stages"]["flat"]["recovery_probability"] = probability
+    cfg = load_training(task, write(tmp_path / "r.yaml", r), write(tmp_path / "p.yaml", p))
+    missing = set(cfg.missing(evaluation=evaluation))
+    assert ("robot.training.shu_spawn.air_length_m" in missing) == (task == "p1-landing")
+    assert ("robot.training.shu_spawn.recovery_length_m" in missing) == (
+        task == "p1-landing" or (not evaluation and probability != 0)
+    )
+    assert ("policy.stages.flat.recovery_probability" in missing) == (
+        task != "p1-landing" and not evaluation and probability is None
+    )
+    assert "robot.training.shu_air_collision" in missing
+    assert not any("shu_reset_map" in k or "shu_leg_reset_joint_names" in k for k in missing)
 
 
 @pytest.mark.parametrize("family", ["p1", "p2", "p3"])
@@ -140,9 +185,10 @@ def test_reject_invalid_stage_calibration(tmp_path, task, key, bad):
 
 def test_mixed_requires_flat_spawn_calibration(tmp_path):
     r = read(ROBOT)
-    r["asset"].pop("shu_leg_reset_joint_names")
+    r["asset"].pop("model_id", None)
+    r["asset"].pop("shu_leg_reset_joint_names", None)
     for key in ("shu_spawn", "shu_reset_map"):
-        r["training"].pop(key)
+        r["training"].pop(key, None)
     robot = write(tmp_path / "r.yaml", r)
     cfg = load_training("p1-stairs", robot, policy("p1"))
     missing = set(cfg.missing())
@@ -193,7 +239,7 @@ def test_p2_partial_calibration_is_not_hardware_signoff(tmp_path):
         assert "policy.stages.spin.spin_rates_rad_s[0]" not in missing
         assert "policy.stages.spin.spin_rates_rad_s[2]" not in missing
         assert "policy.stages.spin.hardware_spin_limit_rad_s" not in missing
-        assert "robot.asset.termination_contact_body_names" in missing
+        assert "robot.asset.termination_contact_body_names" not in missing
         with pytest.raises(ValueError, match=r"spin_rates_rad_s\[1\]"):
             cfg.require_ready(evaluation=evaluation)
 
@@ -215,9 +261,11 @@ def test_literal_asset_names(tmp_path, key, bad):
 
 
 @pytest.mark.parametrize("task", list(TASKS))
-def test_pending_p1_randomization_only_blocks_p1_training(task):
+def test_pending_p1_randomization_only_blocks_p1_training(task, tmp_path):
     family = TASKS[task].policy
-    cfg = load_training(task, ROBOT, policy(family))
+    r = read(ROBOT)
+    r["asset"]["mass_randomized_leg_body_names"] = None
+    cfg = load_training(task, write(tmp_path / "r.yaml", r), policy(family))
     expected = {"robot.asset.mass_randomized_leg_body_names"}
     assert expected.intersection(cfg.missing()) == (expected if family == "p1" else set())
     assert not expected.intersection(cfg.missing(evaluation=True))
@@ -301,7 +349,9 @@ def test_partial_evidence_and_body_bounds(tmp_path):
     p["stages"]["tunnel"]["tunnel"]["collision_bounds_m"] = {"base": [[0, None, 0], [1, 1, 1]]}
     cfg = load_training("p3-tunnel", write(tmp_path / "r.yaml", r), write(tmp_path / "p.yaml", p))
     missing = cfg.missing()
-    assert "imu_mounting_rotation" in missing and "motor_ids_and_protocol_readback.left[1]" in missing
+    deployment = missing_parameters(cfg.robot, cfg.policy)
+    for key in ("imu_mounting_rotation", "motor_ids_and_protocol_readback.left[1]"):
+        assert key in deployment and key not in missing
     assert "policy.stages.tunnel.tunnel.collision_bounds_m.wheel_left" in missing
     assert "policy.stages.tunnel.tunnel.collision_bounds_m.base[0][1]" in missing
     with pytest.raises(ValueError, match="collision_bounds_m.wheel_left"):
@@ -352,6 +402,8 @@ def test_reset_map_only_in_spawn_stages(tmp_path, task):
 )
 def test_reject_invalid_partial_reset_map(tmp_path, section, key, value):
     r = read(ROBOT)
+    r["asset"].pop("model_id", None)
+    r["training"]["shu_spawn"]["ik_branch"] = "symmetric_five_bar_v1"
     r["training"]["shu_reset_map"] = {"auxiliary_joint_names": []}
     r["training"][section][key] = value
     with pytest.raises(ValueError, match=key):

@@ -6,6 +6,8 @@ from math import isfinite, pi
 
 import torch
 
+from .direct_spawn import direct_coordinates, direct_length_range
+
 ORDINARY, RECOVERY, AIR = range(3)  # birth type, not reward phase
 LEG_JOINT_ORDER = tuple(
     f"{side}_{name}"
@@ -89,6 +91,69 @@ class SpawnConfig:
             raise ValueError("SpawnConfig: recovery release below whole-body safe floor")
 
 
+@dataclass(frozen=True)
+class DirectSpawnConfig:
+    """Sampling envelope for the J001 sagittal lookup, not its kinematic calibration."""
+
+    hip_pivot_positions_b_m: Sequence[Sequence[float]]
+    wheel_center_y_b_m: Sequence[float]
+    wheel_radius_m: float
+    spawn_clearance_m: float
+    ordinary_length_m: Sequence[float]
+    ordinary_angle_rad: Sequence[float]
+    ordinary_tilt_rad: float
+    wheel_angle_rad: Sequence[float]
+    wheel_speed_rad_s: Sequence[float]
+    leg_speed_rad_s: Sequence[float]
+    air_length_m: Sequence[float] | None = None
+    recovery_length_m: Sequence[float] | None = None
+    recovery_forward_leg_height_m: Sequence[float] | None = None
+    recovery_rear_leg_height_m: Sequence[float] | None = None
+
+    def __post_init__(self) -> None:
+        if len(self.hip_pivot_positions_b_m) != 2 or any(
+            len(p) != 3 or not all(map(isfinite, p)) for p in self.hip_pivot_positions_b_m
+        ):
+            raise ValueError("direct shu_spawn: expected finite left/right hip xyz in body frame")
+        if len(self.wheel_center_y_b_m) != 2 or not all(map(isfinite, self.wheel_center_y_b_m)):
+            raise ValueError("direct shu_spawn.wheel_center_y_b_m: expected finite left/right wheel center Y")
+        for key in ("wheel_radius_m", "spawn_clearance_m", "ordinary_tilt_rad"):
+            value = getattr(self, key)
+            if not isfinite(value) or value < 0 or (value == 0 and key == "wheel_radius_m"):
+                raise ValueError(f"direct shu_spawn.{key}: invalid dimension or tilt")
+        low, high = direct_length_range()
+        recovery_keys = (
+            "recovery_length_m",
+            "recovery_forward_leg_height_m",
+            "recovery_rear_leg_height_m",
+        )
+        for key in (
+            "ordinary_length_m",
+            "air_length_m",
+            "recovery_length_m",
+            "ordinary_angle_rad",
+            "wheel_angle_rad",
+            "wheel_speed_rad_s",
+            "leg_speed_rad_s",
+            "recovery_forward_leg_height_m",
+            "recovery_rear_leg_height_m",
+        ):
+            bounds = getattr(self, key)
+            if bounds is None and (key == "air_length_m" or key in recovery_keys):
+                continue
+            if len(bounds) != 2 or not all(map(isfinite, bounds)) or bounds[0] > bounds[1]:
+                raise ValueError(f"direct shu_spawn.{key}: expected an ordered finite pair")
+            if key.endswith("length_m") and not low <= bounds[0] <= bounds[1] <= high:
+                raise ValueError(f"direct shu_spawn.{key}: outside calibrated lookup [{low}, {high}] m")
+        recovery = [getattr(self, key) for key in recovery_keys]
+        if any(value is not None for value in recovery):
+            if any(value is None for value in recovery):
+                raise ValueError("direct shu_spawn: recovery calibration must be supplied together")
+            for bounds in (self.recovery_forward_leg_height_m, self.recovery_rear_leg_height_m):
+                if max(map(abs, bounds)) > self.recovery_length_m[0]:
+                    raise ValueError("direct shu_spawn: recovery hip-wheel height exceeds shortest recovery leg")
+
+
 @dataclass
 class SpawnState:
     root_state: torch.Tensor  # (N,13) relative xyz, quat wxyz, world linear m/s and angular rad/s
@@ -98,6 +163,16 @@ class SpawnState:
     drive_qd: torch.Tensor
     length_m: torch.Tensor  # (N,2) left/right hip-to-wheel length; not root height
     angle_rad: torch.Tensor  # (N,2) relative to body -Z, positive swings wheel backward (-X)
+
+
+@dataclass
+class AssetSpawnState:
+    """Whole-articulation candidate shared by the runtime reset and landing clearance retry."""
+
+    root_state: torch.Tensor  # (N,13) relative to the spawn plane
+    q: torch.Tensor  # (N,J) absolute joint positions in USD order and units
+    qd: torch.Tensor  # (N,J) corresponding tangent velocities
+    angle_rad: torch.Tensor  # (N,2) sampled L/R virtual leg angles, including after a retry
 
 
 def sample_spawn_kinds(
@@ -149,6 +224,15 @@ def _rotate(q: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
     return v + 2 * (q[..., :1] * uv + torch.linalg.cross(q[..., 1:], uv))
 
 
+def _spawn_masks(kinds: torch.Tensor, offsets_m: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    recovery, air = kinds == RECOVERY, kinds == AIR
+    if not (
+        ((kinds == ORDINARY) | air | recovery) & torch.isfinite(offsets_m) & (offsets_m >= 0) & (air | (offsets_m == 0))
+    ).all():
+        raise ValueError("invalid spawn kind/drop offset (non-air must be zero)")
+    return recovery, air
+
+
 def sample_spawn(kinds: torch.Tensor, offsets_m: torch.Tensor, cfg: SpawnConfig) -> SpawnState:
     """Generate pose and tangent velocity. Add the plane origin ONLY to root_state[:, :3] on integration.
 
@@ -156,11 +240,7 @@ def sample_spawn(kinds: torch.Tensor, offsets_m: torch.Tensor, cfg: SpawnConfig)
     enters this function: the initial air speed is neither copied from, nor aligned to, a request.
     """
     n, device = len(kinds), kinds.device
-    recovery, air = kinds == RECOVERY, kinds == AIR
-    if not (
-        ((kinds == ORDINARY) | air | recovery) & torch.isfinite(offsets_m) & (offsets_m >= 0) & (air | (offsets_m == 0))
-    ).all():
-        raise ValueError("invalid spawn kind/drop offset (non-air must be zero)")
+    recovery, air = _spawn_masks(kinds, offsets_m)
 
     def draw(bounds: Sequence[float], width: int) -> torch.Tensor:
         lo, hi = bounds
@@ -203,6 +283,12 @@ def sample_spawn(kinds: torch.Tensor, offsets_m: torch.Tensor, cfg: SpawnConfig)
     drive_q = torch.stack((angles[:, 0], angles[:, 1], wheel_q), dim=-1).flatten(1)
     drive_qd = torch.stack((front_rate, rear_rate, wheel_qd), dim=-1).flatten(1)
 
+    root = _sample_root(draw, length, angle, recovery, air, offsets_m, cfg)
+    return SpawnState(root, q, qd, drive_q, drive_qd, length, angle)
+
+
+def _sample_root(draw, length, angle, recovery, air, offsets_m, cfg, *, wheel_center_y_b_m=None):
+    n = len(length)
     tilt = draw((-1, 1), 2) * torch.where(air[:, None], length.new_tensor([0.1, 0.2]), cfg.ordinary_tilt_rad)
     tilt[recovery] = 0
     yaw = torch.where(recovery, 0.0, draw((-pi, pi), 1)[:, 0])
@@ -218,16 +304,24 @@ def sample_spawn(kinds: torch.Tensor, offsets_m: torch.Tensor, cfg: SpawnConfig)
         dim=-1,
     )
     wheel_b = length.new_tensor(cfg.hip_pivot_positions_b_m).expand(n, 2, 3).clone()
+    if wheel_center_y_b_m is not None:
+        wheel_b[:, :, 1] = length.new_tensor(wheel_center_y_b_m)
     wheel_b[:, :, 0] -= length * angle.sin()
     wheel_b[:, :, 2] -= length * angle.cos()
     wheel_z = _rotate(quat[:, None, :], wheel_b)[:, :, 2]
-    safe = (cfg.wheel_radius_m - wheel_z.amin(dim=1) + cfg.spawn_clearance_m).clamp_min(cfg.min_root_height_m)
-    if (recovery & (cfg.recovery_root_height_m < safe)).any():
-        raise ValueError("recovery_root_height_m would violate safe release geometry; review calibration")
-    height = torch.where(recovery, cfg.recovery_root_height_m, safe + offsets_m)
-    if (air & (height <= cfg.min_root_height_m) & (offsets_m == 0)).any() or (
-        air & (height + wheel_z.amin(dim=1) <= cfg.wheel_radius_m)
-    ).any():
+    safe = cfg.wheel_radius_m - wheel_z.amin(dim=1) + cfg.spawn_clearance_m
+    if wheel_center_y_b_m is not None:
+        # The Direct ground pose is placed by full collider FK after resolving the asset axes.
+        # Air births retain their wheel-relative height and go through the full-body rejection check.
+        height = torch.where(air, safe + offsets_m, 0.0)
+    else:
+        safe = safe.clamp_min(cfg.min_root_height_m)
+        if (recovery & (cfg.recovery_root_height_m < safe)).any():
+            raise ValueError("recovery_root_height_m would violate safe release geometry; review calibration")
+        height = torch.where(recovery, cfg.recovery_root_height_m, safe + offsets_m)
+        if (air & (height <= cfg.min_root_height_m) & (offsets_m == 0)).any():
+            raise ValueError("air birth has no certified clearance; correct the drop limits or spawn geometry")
+    if (air & (height + wheel_z.amin(dim=1) <= cfg.wheel_radius_m)).any():
         raise ValueError("air birth has no certified clearance; correct the drop limits or spawn geometry")
     root = length.new_zeros(n, 13)
     root[:, 2], root[:, 3:7] = height, quat
@@ -236,7 +330,55 @@ def sample_spawn(kinds: torch.Tensor, offsets_m: torch.Tensor, cfg: SpawnConfig)
     root[:, 8] = torch.where(air, yaw.sin() * vx + yaw.cos() * vy, 0.0)
     omega_b = draw((-1, 1), 3) * length.new_tensor([0.05, 0.10, 0.50])
     root[:, 10:13] = torch.where(air[:, None], _rotate(quat, omega_b), 0.0)
-    return SpawnState(root, q, qd, drive_q, drive_qd, length, angle)
+    return root
+
+
+def sample_direct_spawn(
+    kinds: torch.Tensor,
+    offsets_m: torch.Tensor,
+    cfg: DirectSpawnConfig,
+    columns: Sequence[int],
+    limits: torch.Tensor,
+) -> AssetSpawnState:
+    """Draw a direct-drive candidate and reorder all 38 axes to the launched USD order."""
+    recovery, air = _spawn_masks(kinds, offsets_m)
+    n = len(kinds)
+
+    def draw(bounds, width, count=n):
+        lo, hi = bounds
+        return lo + (hi - lo) * torch.rand((count, width), device=offsets_m.device, dtype=offsets_m.dtype)
+
+    length, angle = draw(cfg.ordinary_length_m, 2), draw(cfg.ordinary_angle_rad, 2)
+    if cfg.air_length_m is not None:
+        count = int(air.sum())
+        length[air], angle[air] = draw(cfg.air_length_m, 2, count), draw((-pi / 4, pi / 4), 2, count)
+    elif air.any():
+        raise ValueError("direct shu_spawn.air_length_m: required for air births")
+    if cfg.recovery_length_m is not None:
+        count = int(recovery.sum())
+        length[recovery] = draw(cfg.recovery_length_m, 2, count)
+        forward = torch.rand_like(length[recovery]) < 1 / 3
+        drop = torch.where(
+            forward,
+            draw(cfg.recovery_forward_leg_height_m, 2, count),
+            draw(cfg.recovery_rear_leg_height_m, 2, count),
+        )
+        angle[recovery] = torch.where(forward, -1.0, 1.0) * (drop / length[recovery]).acos()
+    elif recovery.any():
+        raise ValueError("direct shu_spawn: recovery calibration is required for preset births")
+    q, qd = direct_coordinates(
+        length,
+        angle,
+        active_qd=draw(cfg.leg_speed_rad_s, 4).reshape(n, 2, 2),
+        wheel_q=draw(cfg.wheel_angle_rad, 2),
+        wheel_qd=draw(cfg.wheel_speed_rad_s, 2),
+    )
+    q, qd = q[:, columns], qd[:, columns]
+    low, high = limits.unbind(-1)
+    if not ((q >= low) & (q <= high)).all():
+        raise ValueError("direct 38-DOF reset out-of-range (USD joint / spring stroke); review calibration")
+    root = _sample_root(draw, length, angle, recovery, air, offsets_m, cfg, wheel_center_y_b_m=cfg.wheel_center_y_b_m)
+    return AssetSpawnState(root, q, qd, angle)
 
 
 def spring_slider_state(

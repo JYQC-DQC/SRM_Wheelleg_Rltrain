@@ -8,8 +8,10 @@ import pytest
 import test_shu_runtime as transport
 import torch
 
+from shu_train.wheelleg.direct_spawn import DIRECT_JOINT_NAMES, direct_coordinates
 from shu_train.wheelleg.shu_rewards import DRIVE, RELEASE, RISE
 from shu_train.wheelleg.shu_terrain import MIXED_PROFILES, STAIR_PROFILES, mixed_columns
+from shu_train.wheelleg.training import DIRECT_RESET_BRANCH
 
 runtime = transport.runtime
 
@@ -67,6 +69,90 @@ def stairs_runtime(runtime, *, up=(0.27, 0.32), down=(0.19, 0.24), clearance_m=0
     e.shu = runtime[1](e, None)
     e.commands = e.shu.commands
     return e
+
+
+@pytest.mark.parametrize("stage", ["p1-flat", "p1-landing", "p1-stairs"])
+def test_direct_reset_routes_full_j001_state_without_replacing_atlas_starts(runtime, stage):
+    if stage == "p1-stairs":
+        env = stairs_runtime(runtime)
+    else:
+        flat = transport.make_runtime(runtime, "p1-flat")
+        flat.shu.flat.fraction.fill_(1)
+        proof = flat.shu.commands.transfer_metadata() if stage == "p1-landing" else None
+        env = transport.make_runtime(runtime, stage, proof)
+
+    # Numerical transport fixture only. Use the real IK with a noncanonical launched joint order.
+    names = list(reversed(DIRECT_JOINT_NAMES))
+    env.robot.joint_names = names
+    env.joints = [
+        names.index(f"{side}_{joint}_joint") for side in ("left", "right") for joint in ("hip", "crank", "drive_wheel")
+    ]
+    env.springs = [names.index(f"{side}_spring_barrel_joint") for side in ("left", "right")]
+    d = env.robot.data
+    n, j = env.num_envs, len(names)
+    d.joint_pos, d.joint_vel = torch.zeros(n, j), torch.zeros(n, j)
+    d.joint_pos_limits = torch.tensor([-10.0, 10.0]).expand(n, j, 2).clone()
+    d.default_joint_pos, d.default_joint_vel = torch.full((n, j), 9.0), torch.full((n, j), 8.0)
+    spawn = dict(
+        ik_branch=DIRECT_RESET_BRANCH,
+        wheel_center_y_b_m=(0.14, -0.14),
+        ordinary_length_m=(0.24, 0.24),
+        ordinary_angle_rad=(0.0, 0.0),
+        ordinary_tilt_rad=0.0,
+        wheel_angle_rad=(0.3, 0.3),
+        wheel_speed_rad_s=(0.4, 0.4),
+        leg_speed_rad_s=(0.25, 0.25),
+    )
+    if stage == "p1-landing":
+        spawn.update(
+            air_length_m=(0.24, 0.24),
+            recovery_length_m=(0.24, 0.24),
+            recovery_forward_leg_height_m=(0.1, 0.1),
+            recovery_rear_leg_height_m=(0.1, 0.1),
+        )
+    else:
+        env.cfg.evaluation = True
+        env.training.stage.pop("recovery_probability", None)
+        env.training.flat_recovery_probability = None
+    env.training.shared.update(shu_spawn=spawn, shu_reset_map={"mode": DIRECT_RESET_BRANCH})
+    env.training.asset.pop("shu_leg_reset_joint_names", None)
+    env.shu = runtime[1](env, env.cfg.flat_transfer)
+    env.commands = env.shu.commands
+
+    torch.manual_seed(17)
+    ids = torch.arange(n).flip(0)
+    env._reset_idx(ids)
+    sampled = env.shu.flat_replay if stage == "p1-stairs" else torch.ones(n, dtype=torch.bool)
+    air, preset = env.shu.event.air_birth, env.shu.event.preset_birth
+    if stage == "p1-landing":
+        assert air.any() and preset.any()
+        assert (env.shu.band[air] == 0).all()
+    else:
+        assert not (air | preset).any()
+    ordinary = sampled & ~(air | preset)
+    assert ordinary.any()
+    q, qd = direct_coordinates(
+        torch.full((2,), 0.24),
+        torch.zeros(2),
+        active_qd=torch.full((2, 2), 0.25),
+        wheel_q=torch.full((2,), 0.3),
+        wheel_qd=torch.full((2,), 0.4),
+    )
+    cols = [DIRECT_JOINT_NAMES.index(name) for name in names]
+    torch.testing.assert_close(d.joint_pos[ordinary], q[cols].expand(int(ordinary.sum()), -1))
+    torch.testing.assert_close(d.joint_vel[ordinary], qd[cols].expand(int(ordinary.sum()), -1))
+    if stage == "p1-stairs":
+        assert (~sampled).any()
+        torch.testing.assert_close(d.joint_pos[~sampled], d.default_joint_pos[~sampled])
+        assert not d.joint_vel[~sampled].any()
+
+    # A single impossible spring limit must abort before any selected articulation state is written.
+    row = ordinary.nonzero().flatten()[0]
+    previous = d.joint_pos.clone()
+    d.joint_pos_limits[row, env.springs[0]] = torch.tensor([5.0, 10.0])
+    with pytest.raises(ValueError, match="out-of-range"):
+        env._reset_idx(row[None])
+    torch.testing.assert_close(d.joint_pos, previous)
 
 
 def test_real_root_spawn_center_xy_jitter_yaw_mixture_and_zero_velocity(runtime):

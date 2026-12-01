@@ -7,6 +7,7 @@ from types import MappingProxyType
 import yaml
 
 from .config import PolicyConfig, RobotConfig, load_policy, load_robot, missing_parameters
+from .direct_asset import bind_direct_files, verify_direct_usd
 from .tasks import TASKS
 
 SPIN_SIM_LIMIT_RAD_S = 14.0
@@ -82,6 +83,8 @@ _P1_MASS_FIELDS = ("base_mass_scale", "limb_mass_scale", "inertia_scale", "com_o
 _P1_MATERIAL_GROUPS = ("base", "guide")
 _P1_MATERIAL_FIELDS = ("static_friction", "dynamic_friction", "restitution")
 _RESET_MODE = "planar_rear_knee_coaxial_v1"
+DIRECT_RESET_BRANCH = "direct_1127_v1"
+SPAWN_GEOMETRY = ("hip_pivot_positions_b_m", "wheel_radius_m", "spawn_clearance_m")
 _RESET_SIGNS = {"canonical_to_asset_sign": 14, "knee_rotation_sign": 2, "extension_sign": 2}
 _RESET_PAIRS = ("fixed_pin_xz_m", "knee_pivot_xz_m", "moving_pin_knee0_xz_m", "slider_safe_range_m")
 _RESET_KEYS = (
@@ -107,6 +110,20 @@ _SHU_SPAWN = (
     "recovery_forward_leg_height_m",
     "recovery_rear_leg_height_m",
     "recovery_root_height_m",
+    "wheel_angle_rad",
+    "wheel_speed_rad_s",
+    "leg_speed_rad_s",
+)
+_DIRECT_RECOVERY = (
+    "recovery_length_m",
+    "recovery_forward_leg_height_m",
+    "recovery_rear_leg_height_m",
+)
+_DIRECT_COMMON = (
+    "wheel_center_y_b_m",
+    "ordinary_length_m",
+    "ordinary_angle_rad",
+    "ordinary_tilt_rad",
     "wheel_angle_rad",
     "wheel_speed_rad_s",
     "leg_speed_rad_s",
@@ -139,7 +156,15 @@ def _required(section, keys):
     return {key: section.get(key) for key in keys}
 
 
-def _asset_name_fields(task):
+def direct_spawn_fields(task: str, evaluation: bool, recovery_probability: float | None) -> tuple[str, ...]:
+    if task == "p1-landing":
+        return (*_DIRECT_COMMON, *_DIRECT_RECOVERY, "air_length_m")
+    if not evaluation and recovery_probability != 0:
+        return (*_DIRECT_COMMON, *_DIRECT_RECOVERY)
+    return _DIRECT_COMMON
+
+
+def _asset_name_fields(task, direct=False):
     # The contact sensor has its own ordering; these are literal USD names, never regex selectors.
     fields = {
         "wheel_body_names": 2,
@@ -151,15 +176,16 @@ def _asset_name_fields(task):
     }
     if TASKS[task].policy == "p1":
         fields.update(dict.fromkeys(_SHU_CONTACT_BODIES))
-        fields["shu_leg_reset_joint_names"] = 12
+        if not direct:
+            fields["shu_leg_reset_joint_names"] = 12
         fields[_P1_MASS_LEGS] = None
-    if task in ("p1-landing", "p3-tunnel"):
+    if task in ("p1-landing", "p3-tunnel") or (direct and TASKS[task].policy == "p1"):
         fields["collision_body_names"] = None
     return fields
 
 
 def _validate_asset_names(cfg):
-    for key, size in _asset_name_fields(cfg.task).items():
+    for key, size in _asset_name_fields(cfg.task, cfg.direct_reset).items():
         names = cfg.asset.get(key)
         if names is None:
             continue
@@ -208,13 +234,20 @@ class TrainingConfig:
         # Isaac configclass deep-copies attributes; this complete tree is immutable.
         return self
 
+    @property
+    def direct_reset(self) -> bool:
+        return (self.shared.get("shu_spawn") or {}).get("ik_branch") == DIRECT_RESET_BRANCH
+
     def missing(self, *, evaluation: bool = False, simulate_jump_button: bool = False) -> list[str]:
         asset = dict(self.asset)
         settings = dict(self.settings)
         shared = dict(self.shared)
         stage = dict(self.stage)
         family = TASKS[self.task].policy
-        if self.task == "p1-landing":
+        direct = self.direct_reset
+        needs_shu_collision = family == "p1" and (direct or self.task == "p1-landing")
+        recovery = self.stage.get("recovery_probability") if self.task == "p1-flat" else self.flat_recovery_probability
+        if needs_shu_collision:
             shared.setdefault("shu_air_collision", None)
         else:
             shared.pop("shu_air_collision", None)
@@ -234,9 +267,15 @@ class TrainingConfig:
                 self.shared.get("shu_contact") or {},
                 _SHU_CONTACT,
             )
-            shared.update(_required(self.shared, ("hip_pivot_positions_b_m", "wheel_radius_m", "spawn_clearance_m")))
-            shared["shu_reset_map"] = _required(self.shared.get("shu_reset_map") or {}, _RESET_KEYS)
-            shared["shu_spawn"] = _required(self.shared.get("shu_spawn") or {}, _SHU_SPAWN)
+            shared.update(_required(self.shared, SPAWN_GEOMETRY))
+            if direct:
+                shared["shu_reset_map"] = _required(self.shared.get("shu_reset_map") or {}, ("mode",))
+                asset.pop("shu_leg_reset_joint_names", None)
+                fields = direct_spawn_fields(self.task, evaluation, recovery)
+            else:
+                shared["shu_reset_map"] = _required(self.shared.get("shu_reset_map") or {}, _RESET_KEYS)
+                fields = _SHU_SPAWN
+            shared["shu_spawn"] = _required(self.shared.get("shu_spawn") or {}, fields)
         else:
             shared.pop("shu_spawn", None)
             shared.pop("shu_reset_map", None)
@@ -245,7 +284,7 @@ class TrainingConfig:
             for key in ("guide_body_names", "leg_body_names"):
                 asset.pop(key, None)
             asset.setdefault("termination_contact_body_names", None)
-        asset.update(_required(self.asset, _asset_name_fields(self.task)))
+        asset.update(_required(self.asset, _asset_name_fields(self.task, direct)))
         randomization = dict(shared["randomization"])
         if family == "p1" and not evaluation:
             randomization.update(_required(randomization, (*_P1_MASS_FIELDS, *_P1_MATERIAL_FIELDS[:2])))
@@ -260,6 +299,8 @@ class TrainingConfig:
         if self.task == "p2-spin":
             stage.pop("hardware_spin_limit_rad_s", None)  # Deployment sign-off, not a simulation limit.
         stage.update(_required(self.stage, _SHU_STAGE.get(self.task, ())))
+        if direct and evaluation and self.task == "p1-flat":
+            stage.pop("recovery_probability", None)
         if family == "p1" or self.task == "p2-spin":
             shared["airborne"] = _required(self.shared.get("airborne") or {}, ("contact_force_n",))
             shared["termination"] = dict(shared["termination"])
@@ -345,18 +386,26 @@ class TrainingConfig:
                 boxes = {**boxes, **_required(boxes, (name for name in names if name is not None))}
             tunnel["collision_bounds_m"] = boxes
             stage["tunnel"] = tunnel
-        elif self.task != "p1-landing":
+        elif not needs_shu_collision:
             asset.pop("collision_body_names", None)
         asset.setdefault("usd_path", None)
+        j001 = self.asset.get("model_id") == "shu_1127_direct_j001"
+        leg_limits = []
+        if j001:
+            for key in ("joint_lower_rad", "joint_upper_rad"):
+                bounds = shared.pop(key)
+                for i in self.robot.leg_indices:
+                    leg_limits.extend(null_fields(bounds[i], f"robot.training.{key}[{i}]"))
         return (
-            missing_parameters(self.robot, self.policy)
+            missing_parameters(self.robot, self.policy, deployment=not j001)
             + null_fields(asset, "robot.asset")
+            + leg_limits
             + null_fields(shared, "robot.training")
             + null_fields(settings, "policy.training")
             + null_fields(stage, f"policy.stages.{TASKS[self.task].stage}")
             + (
                 null_fields(self.flat_recovery_probability, "policy.stages.flat.recovery_probability")
-                if self.task == "p1-stairs"
+                if self.task == "p1-stairs" and not (direct and evaluation)
                 else []
             )
         )
@@ -373,13 +422,24 @@ class TrainingConfig:
         usd = Path(self.asset["usd_path"])
         if not usd.is_file():
             raise ValueError(f"robot.asset.usd_path: file does not exist: {usd}")
+        if self.asset.get("model_id") == "shu_1127_direct_j001":
+            verify_direct_usd(usd)
         if TASKS[self.task].policy == "p1":
             # Reuse the reset implementation's geometric/closure checks before launching Isaac.
-            from .shu_spawn import SpawnConfig
+            from .shu_spawn import DirectSpawnConfig, SpawnConfig
 
-            common = ("hip_pivot_positions_b_m", "wheel_radius_m", "spawn_clearance_m")
-            SpawnConfig(**self.shared["shu_spawn"], **{key: self.shared[key] for key in common})
-        if self.task == "p1-landing":
+            geometry = {key: self.shared[key] for key in SPAWN_GEOMETRY}
+            if self.direct_reset:
+                probability = (
+                    self.stage["recovery_probability"]
+                    if self.task == "p1-flat" and not evaluation
+                    else self.flat_recovery_probability
+                )
+                fields = direct_spawn_fields(self.task, evaluation, probability)
+                DirectSpawnConfig(**{key: self.shared["shu_spawn"][key] for key in fields}, **geometry)
+            else:
+                SpawnConfig(**self.shared["shu_spawn"], **geometry)
+        if TASKS[self.task].policy == "p1" and (self.direct_reset or self.task == "p1-landing"):
             from .shu_air_clearance import validate_air_collision
 
             colliders = self.asset["collision_body_names"]
@@ -412,6 +472,7 @@ def load_training(task: str, robot_path: str | Path, policy_path: str | Path) ->
     robot_path, policy_path = Path(robot_path).resolve(), Path(policy_path).resolve()
     robot, policy = load_robot(robot_path), load_policy(policy_path)
     r = yaml.safe_load(robot_path.read_text(encoding="utf-8"))
+    bind_direct_files(r, robot_path)
     p = yaml.safe_load(policy_path.read_text(encoding="utf-8"))
     try:
         if p["policy_family"] != TASKS[task].policy:
@@ -783,9 +844,15 @@ def _validate_p1_randomization(cfg: TrainingConfig) -> None:
 
 def _validate_reset_map(cfg):
     branch = (cfg.shared.get("shu_spawn") or {}).get("ik_branch")
-    if branch is not None and branch != "symmetric_five_bar_v1":
-        raise ValueError("shu_spawn.ik_branch: expected symmetric_five_bar_v1")
     raw = cfg.shared.get("shu_reset_map")
+    if branch == DIRECT_RESET_BRANCH:
+        if raw is not None and not isinstance(raw, MappingProxyType):
+            raise ValueError("shu_reset_map: expected a mapping")
+        if raw and raw.get("mode") not in (None, DIRECT_RESET_BRANCH):
+            raise ValueError(f"shu_reset_map.mode: expected {DIRECT_RESET_BRANCH}")
+        return
+    if branch is not None and branch != "symmetric_five_bar_v1":
+        raise ValueError(f"shu_spawn.ik_branch: expected symmetric_five_bar_v1 or {DIRECT_RESET_BRANCH}")
     if raw is None:
         return
     if not isinstance(raw, MappingProxyType):

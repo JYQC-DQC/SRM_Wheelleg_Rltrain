@@ -125,6 +125,14 @@ def main() -> None:
         guide_sources=[p.as_posix() for p in guide_paths],
         guide_sha256=hashlib.sha256(guide_payload).hexdigest(),
     )
+    if cfg.asset.get("model_id") == "shu_1127_direct_j001":
+        from shu_train.wheelleg.direct_asset import COLLISION_NAME, DATA, USD_SHA256
+
+        manifest["usd_sha256"] = USD_SHA256
+        manifest["geometry_sha256"] = {}
+        for name in ("direct_spawn_1127.yaml", COLLISION_NAME):
+            shutil.copy2(DATA / name, params / name)
+            manifest["geometry_sha256"][name] = hashlib.sha256((params / name).read_bytes()).hexdigest()
     (params / "run.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     print(json.dumps(manifest, indent=2))
     app = AppLauncher(args).app

@@ -40,6 +40,21 @@ _FLAT_REPLAY_Z = -32.0
 _FLAT_REPLAY_PRIM = "/World/shu_flat_replay"
 
 
+def _simulation_joint_limits(training, device: str) -> tuple[torch.Tensor, torch.Tensor]:
+    # Only continuous wheel channels can be unbounded. Keep null leg stops as errors.
+    limits = []
+    for key, unbounded in (("joint_lower_rad", -torch.inf), ("joint_upper_rad", torch.inf)):
+        values = []
+        for i, value in enumerate(training.shared[key]):
+            if value is None:
+                if i not in training.robot.wheel_indices:
+                    raise ValueError(f"robot.training.{key}[{i}]: missing physical leg limit")
+                value = unbounded
+            values.append(value)
+        limits.append(torch.tensor(values, device=device))
+    return limits[0], limits[1]
+
+
 class WheelLegEnv(DirectRLEnv):
     def __init__(self, cfg, render_mode: str | None = None, **kwargs):
         from isaaclab.utils.version import get_isaac_sim_version
@@ -62,8 +77,7 @@ class WheelLegEnv(DirectRLEnv):
         self.legs, self.wheel_channels = list(t.robot.leg_indices), list(t.robot.wheel_indices)
         self.default_q = torch.tensor(t.robot.q_default_rad, device=d)
         self.action_scale = torch.tensor(t.policy.action_scales, device=d)
-        self.lower = torch.tensor(t.shared["joint_lower_rad"], device=d)
-        self.upper = torch.tensor(t.shared["joint_upper_rad"], device=d)
+        self.lower, self.upper = _simulation_joint_limits(t, d)
         self.target_lower, self.target_upper = self.lower.clone(), self.upper.clone()
         self.target_lower[self.legs] += t.shared["joint_target_margin_rad"]
         self.target_upper[self.legs] -= t.shared["joint_target_margin_rad"]
@@ -827,13 +841,29 @@ class WheelLegEnv(DirectRLEnv):
         # DirectRLEnv.reset (api_reference/direct_env.py:313-331) calls sim.forward before returning.
         result = super().reset(seed=seed, options=options)
         if not self.spawn_checked:
+            maximum = self.training.shared["spawn_clearance_max_m"]
+            if self.shu is not None and self.shu.direct_reset:
+                # A high wheel is expected for unequal legs; the lower collider sets the spawn gap.
+                # Direct air births have their own pre-write clearance check and are not ground starts.
+                rows = ~self.spawn_check_mask & ~self.shu.event.air_birth
+                if rows.any():
+                    data = self.robot.data
+                    root = torch.cat(
+                        (data.root_pos_w[rows] - self.terrain.env_origins[rows], data.root_quat_w[rows]), dim=-1
+                    )
+                    minimum = self.shu.collider_minimum_z(root, data.joint_pos[rows])
+                    bad = ~torch.isfinite(minimum) | (minimum < 0) | (minimum > maximum)
+                    if bad.any():
+                        measured = minimum[bad].detach().cpu().tolist()
+                        raise ValueError(
+                            f"Initial whole-body clearance outside [0, {maximum}] m or non-finite: {measured[:16]} m"
+                        )
             clearance = (
                 self.robot.data.body_pos_w[:, self.wheels, 2]
                 - self.terrain.env_origins[:, 2:3]
                 - self.training.shared["wheel_radius_m"]
             )
             values = clearance[self.spawn_check_mask]
-            maximum = self.training.shared["spawn_clearance_max_m"]
             bad = ~torch.isfinite(values) | (values > maximum)
             if bad.any():
                 measured = values[bad].detach().cpu().tolist()

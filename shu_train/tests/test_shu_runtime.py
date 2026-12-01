@@ -13,10 +13,13 @@ import torch
 from shu_train.wheelleg.actor import DeployedPolicy, policy_contract
 from shu_train.wheelleg.checkpoints import load_landing_transfer
 from shu_train.wheelleg.config import load_policy, load_robot
+from shu_train.wheelleg.direct_spawn import DIRECT_JOINT_NAMES
 from shu_train.wheelleg.dynamics import IdentifiedDynamics
 from shu_train.wheelleg.history import HistoryBuffer
+from shu_train.wheelleg.shu_air_clearance import AirBirthClearance
 from shu_train.wheelleg.shu_rewards import AIR, CATCH, DRIVE, RELEASE, RISE
-from shu_train.wheelleg.shu_spawn import LEG_JOINT_ORDER, SpawnConfig
+from shu_train.wheelleg.shu_spawn import AIR as AIR_BIRTH
+from shu_train.wheelleg.shu_spawn import LEG_JOINT_ORDER, ORDINARY, RECOVERY, DirectSpawnConfig, SpawnConfig
 from shu_train.wheelleg.tensor_ops import motor_torque
 from shu_train.wheelleg.training import load_training
 
@@ -647,6 +650,100 @@ def test_landing_fixed_command_evaluation_exercises_specialist_births(runtime):
     assert (e.commands.value[preset] == 0).all()
 
 
+def test_direct_ground_reset_aligns_all_collider_minimum_without_shifting_air(runtime):
+    _, shu_p1 = runtime
+    cfg = DirectSpawnConfig(
+        hip_pivot_positions_b_m=((0, 0.178, 0.1), (0, -0.178, 0.1)),
+        wheel_center_y_b_m=(0.226, -0.226),
+        wheel_radius_m=0.06,
+        spawn_clearance_m=0.01,
+        ordinary_length_m=(0.24, 0.24),
+        ordinary_angle_rad=(0, 0),
+        ordinary_tilt_rad=0,
+        air_length_m=(0.24, 0.24),
+        recovery_length_m=(0.24, 0.24),
+        recovery_forward_leg_height_m=(0, 0),
+        recovery_rear_leg_height_m=(0, 0),
+        wheel_angle_rad=(0, 0),
+        wheel_speed_rad_s=(0, 0),
+        leg_speed_rad_s=(0, 0),
+    )
+    # A fixed non-wheel collider below both wheels has to set the root Z.
+    clearance = AirBirthClearance(
+        dict(
+            base=dict(vertices_m=[(0, 0, -0.1)]),
+            guide=dict(
+                parent="base",
+                motion="fixed",
+                zero_xyz_m=(0, 0, -0.3),
+                zero_quat_wxyz=(1, 0, 0, 0),
+                vertices_m=[(0, 0, -0.1)],
+            ),
+        ),
+        base="base",
+        colliders=("base", "guide"),
+        body_names=("base", "guide"),
+        joint_names=DIRECT_JOINT_NAMES,
+        like=torch.empty(0),
+    )
+    shu = object.__new__(shu_p1)
+    shu.direct_reset = True
+    shu.direct_columns = list(range(len(DIRECT_JOINT_NAMES)))
+    shu.spawn_cfg = cfg
+    shu._air_clearance = clearance
+    kinds = torch.tensor([ORDINARY, RECOVERY, AIR_BIRTH])
+    offsets = torch.tensor([0.0, 0.0, 0.5])
+    limits = torch.tensor([-torch.inf, torch.inf]).expand(len(kinds), len(DIRECT_JOINT_NAMES), 2)
+    state = shu._sample_reset(kinds, offsets, limits)
+    torch.testing.assert_close(state.root_state[:2, 2], torch.tensor([0.41, 0.41]))
+    torch.testing.assert_close(
+        clearance.minimum_z(state.root_state[:2], state.q[:2]), torch.full((2,), cfg.spawn_clearance_m)
+    )
+    assert state.root_state[2, 2] > 0.5
+
+
+@pytest.mark.parametrize(
+    ("ground_z", "legacy_gap", "error"),
+    [(0.01, 0.02, None), (-0.01, 0.02, "whole-body"), (0.04, 0.02, "whole-body"), (0.01, 0.04, "wheel-bottom")],
+)
+def test_first_reset_checks_direct_lowest_collider_and_keeps_legacy_wheel_guard(
+    runtime, monkeypatch, ground_z, legacy_gap, error
+):
+    e = make_runtime(runtime, "p1-flat")
+    e.training.shared["spawn_clearance_max_m"] = 0.03
+    e.shu.direct_reset = True
+    e.shu._air_clearance = AirBirthClearance(
+        {"base": {"vertices_m": [[0, 0, -0.4]]}},
+        base="base",
+        colliders=["base"],
+        body_names=["base"],
+        joint_names=[],
+        like=e.raw_action,
+    )
+
+    def write_initial(ids):
+        origin = e.terrain.env_origins
+        origin[:, 2] = 0.5  # The check must use the local spawn plane, not world z=0.
+        e.robot.root[:, 2] = origin[:, 2] + 0.41
+        e.robot.root[0, 2] = origin[0, 2] + 0.4 + ground_z
+        e.robot.root[1, 2] += 0.5  # air row must bypass this ground guard
+        e.spawn_check_mask[:2] = False
+        e.shu.event.air_birth[1] = True
+        radius = e.training.shared["wheel_radius_m"]
+        e.robot.data.body_pos_w[:, WHEELS, 2] = origin[:, 2:3] + radius + torch.tensor([0.01, legacy_gap])
+        e.robot.data.body_pos_w[0, WHEELS[1], 2] += 0.2  # high wheel in an otherwise valid Direct birth
+
+    monkeypatch.setattr(e, "_reset_idx", write_initial)
+    monkeypatch.setattr(e, "_get_observations", lambda: {})
+    if error is None:
+        e.reset()
+        assert e.spawn_checked
+    else:
+        with pytest.raises(ValueError, match=error):
+            e.reset()
+        assert not e.spawn_checked
+
+
 def test_landing_retries_penetrating_air_before_reset_writes(runtime, monkeypatch):
     from shu_train.wheelleg import shu_air_clearance
 
@@ -655,24 +752,21 @@ def test_landing_retries_penetrating_air_before_reset_writes(runtime, monkeypatc
     e = make_runtime(runtime, "p1-landing", flat.shu.commands.transfer_metadata())
     e.shu.drop.level = 2
     e.robot.refresh()
-    reset_module = sys.modules[type(e.shu).__module__]
-    sample = shu_air_clearance.sample_spawn
+    sample = e.shu._sample_reset
     initial = {}
     draws = []
     retried_angles = []
 
-    def initial_sample(kinds, offsets, cfg):
-        state = sample(kinds, offsets, cfg)
-        # The guide penetrates on two air candidates. Force one in each of two different bands.
-        rows = (kinds == shu_air_clearance.AIR).nonzero().flatten()[:2]
-        state.root_state[rows, 2] = 0.08
-        initial.update(rows=rows, angles=state.angle_rad.clone(), root=state.root_state.clone())
-        return state
-
-    def retry_sample(kinds, offsets, cfg):
-        draws.append(offsets.clone())
-        state = sample(kinds, offsets, cfg)
-        retried_angles.append(state.angle_rad.clone())
+    def sample_candidate(kinds, offsets, limits):
+        state = sample(kinds, offsets, limits)
+        if not initial:
+            # Force guide penetration on one air candidate in each of two different bands.
+            rows = (kinds == shu_air_clearance.AIR).nonzero().flatten()[:2]
+            state.root_state[rows, 2] = 0.08
+            initial.update(rows=rows, angles=state.angle_rad.clone(), root=state.root_state.clone())
+        else:
+            draws.append(offsets.clone())
+            retried_angles.append(state.angle_rad.clone())
         return state
 
     def drop_sample(count):
@@ -680,8 +774,7 @@ def test_landing_retries_penetrating_air_before_reset_writes(runtime, monkeypatc
         offsets[1] = 0.25
         return offsets, torch.bucketize(offsets, e.shu.drop.edges[1:-1])
 
-    monkeypatch.setattr(reset_module, "sample_spawn", initial_sample)
-    monkeypatch.setattr(shu_air_clearance, "sample_spawn", retry_sample)
+    monkeypatch.setattr(e.shu, "_sample_reset", sample_candidate)
     monkeypatch.setattr(e.shu.drop, "sample", drop_sample)
     written = []
     write_pose = e.robot.write_root_pose_to_sim
@@ -725,6 +818,23 @@ def test_invalid_velocity_label_can_be_filtered_by_encoder_update(runtime):
     # VelocityPPO filters a whole row only if at least one component is nonfinite.
     keep = torch.isfinite(target).all(-1)
     assert not keep[0] and keep[1:].all(), target[0]
+
+
+def test_simulation_limits_only_allow_null_when_wheel_is_continuous(runtime):
+    env_module = sys.modules[runtime[0].__module__]
+    cfg = SimpleNamespace(
+        shared={
+            "joint_lower_rad": [-1, -2, None, -3, -4, None],
+            "joint_upper_rad": [1, 2, None, 3, 4, None],
+        },
+        robot=SimpleNamespace(wheel_indices=(2, 5)),
+    )
+    lower, upper = env_module._simulation_joint_limits(cfg, "cpu")
+    torch.testing.assert_close(lower, torch.tensor([-1, -2, -torch.inf, -3, -4, -torch.inf]))
+    torch.testing.assert_close(upper, torch.tensor([1, 2, torch.inf, 3, 4, torch.inf]))
+    cfg.shared["joint_upper_rad"][4] = None
+    with pytest.raises(ValueError, match=r"joint_upper_rad\[4\].*physical leg limit"):
+        env_module._simulation_joint_limits(cfg, "cpu")
 
 
 def test_shu_reset_writes_all_asset_axes_and_actual_slider_rates(runtime, monkeypatch):

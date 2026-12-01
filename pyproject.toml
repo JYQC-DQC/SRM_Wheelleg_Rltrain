@@ -20,7 +20,7 @@ include = ["shu_train*"]
 exclude = ["shu_train.tests*", "shu_train.config*"]
 
 [tool.setuptools.package-data]
-shu_train = ["config/*.yaml", "config/policies/*/*.yaml"]
+shu_train = ["config/*.yaml", "config/*.json", "config/policies/*/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["shu_train/tests"]

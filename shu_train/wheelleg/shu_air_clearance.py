@@ -1,12 +1,12 @@
-"""Forward-kinematic clearance against the P1-landing plane before physics runs."""
+"""Whole-body P1 spawn clearance against the plane before physics runs."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import fields
 from math import isfinite
 
 import torch
 
-from .shu_spawn import AIR, CalibratedResetModel, SpawnConfig, SpawnJointMap, SpawnState, sample_spawn
+from .shu_spawn import AIR, AssetSpawnState
 
 _PATH = "robot.training.shu_air_collision"
 _MAX_CANDIDATES = 32
@@ -150,25 +150,28 @@ class AirBirthClearance:
             [z[name] + (up[name] @ points.T).amin(-1) for name, points in self.points.items()], dim=-1
         ).amin(-1)
 
+    def place_ground(self, state: AssetSpawnState, rows: torch.Tensor, clearance_m: float) -> None:
+        """Shift only root Z so the actual lowest collider clears the spawn plane by clearance_m."""
+        minimum = self.minimum_z(state.root_state[rows], state.q[rows])
+        if not torch.isfinite(minimum).all():
+            raise ValueError(f"{_PATH}: nonfinite ground birth clearance; check USD/FK")
+        state.root_state[rows, 2] += clearance_m - minimum
+
 
 def retry_air_births(
-    state: SpawnState,
-    q: torch.Tensor,
-    qd: torch.Tensor,
+    state: AssetSpawnState,
     *,
     rows: torch.Tensor,
     band: torch.Tensor,
     edges_m: torch.Tensor,
-    spawn: SpawnConfig,
-    mapping: SpawnJointMap,
-    model: CalibratedResetModel,
+    sample: Callable[[torch.Tensor, torch.Tensor, torch.Tensor], AssetSpawnState],
     limits: torch.Tensor,
     clearance: AirBirthClearance,
 ) -> None:
     """Repair only rejected air rows, at reset and before any articulation write or episode-state update."""
     for attempt in range(_MAX_CANDIDATES):
-        minimum = clearance.minimum_z(state.root_state[rows], q[rows])
-        # The wheel-derived margin is already in sample_spawn. Test against the plane itself so
+        minimum = clearance.minimum_z(state.root_state[rows], state.q[rows])
+        # The wheel-derived margin is already in the candidate. Test against the plane itself so
         # a genuine first substep impact after a small positive gap remains an ordinary first touch.
         rows = rows[~(torch.isfinite(minimum) & (minimum > 0))]
         if not rows.numel():
@@ -185,7 +188,6 @@ def retry_air_births(
         # AirHeightCurriculum labels exact interior edges as the lower band. Keep the retry
         # in the selected band even if rand is exactly zero or rounds back to the lower endpoint.
         offset = torch.where(selected > 0, offset.maximum(torch.nextafter(low, high)), offset)
-        candidate = sample_spawn(torch.full_like(rows, AIR), offset, spawn)
-        q[rows], qd[rows] = model.resolve(candidate, mapping, limits[rows])
-        for field in fields(SpawnState):
+        candidate = sample(torch.full_like(rows, AIR), offset, limits[rows])
+        for field in fields(AssetSpawnState):
             getattr(state, field.name)[rows] = getattr(candidate, field.name)

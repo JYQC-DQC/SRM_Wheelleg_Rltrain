@@ -238,9 +238,10 @@ def load_policy(path: str | Path) -> PolicyConfig:
         raise ValueError(f"{path}: missing required field {error.args[0]}") from error
 
 
-def missing_parameters(robot: RobotConfig, policy: PolicyConfig) -> list[str]:
-    missing = list(robot.pending_measurements)
-    for key in ("q_default_rad", "q_zero_offset_rad", "motor_direction"):
+def missing_parameters(robot: RobotConfig, policy: PolicyConfig, *, deployment: bool = True) -> list[str]:
+    missing = list(robot.pending_measurements) if deployment else []
+    robot_keys = ("q_default_rad", "q_zero_offset_rad", "motor_direction") if deployment else ("q_default_rad",)
+    for key in robot_keys:
         missing.extend(f"robot.{key}[{i}]" for i, x in enumerate(getattr(robot, key)) if x is None)
     for key in ("kp", "kd", "torque_limit_nm"):
         missing.extend(f"policy.{key}[{i}]" for i, x in enumerate(getattr(policy, key)) if x is None)

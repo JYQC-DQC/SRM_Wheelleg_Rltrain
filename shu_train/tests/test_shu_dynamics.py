@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 import torch
 
+from shu_train.wheelleg.direct_asset import USD_NAME
 from shu_train.wheelleg.dynamics import IdentifiedDynamics
 from shu_train.wheelleg.training import load_training, mutable
 
@@ -133,16 +134,15 @@ def test_direction_memory_crosses_wrapped_encoder_in_both_directions():
     torch.testing.assert_close(m.z, torch.zeros_like(m.z), atol=1e-4, rtol=0)
 
 
-def test_archived_cloud_asset_mapping():
+def test_j001_asset_mapping():
     cfg = load_training("p2-spin", ROOT / "robot.yaml", ROOT / "policies/p2/policy_meta.yaml")
     assert cfg.asset["base_body_name"] == "base_link"
     assert cfg.asset["active_joint_names"] == tuple(
-        f"{side}_{joint}_joint"
-        for side in ("left", "right")
-        for joint in ("front_sprocket", "rear_sprocket", "drive_wheel")
+        f"{side}_{joint}_joint" for side in ("left", "right") for joint in ("hip", "crank", "drive_wheel")
     )
     assert cfg.shared["wheel_rim_sign"] == (1, 1)
     assert cfg.shared["identified_1127"]["hip_asset_to_firmware_sign"] == (-1,) * 4
     assert cfg.shared["spring"]["direction"] == (-1, -1)
     assert cfg.shared["spring"]["reference_q_m"] == (0.02, 0.02)
-    assert cfg.asset["usd_path"] is None
+    assert cfg.asset["model_id"] == "shu_1127_direct_j001"
+    assert Path(cfg.asset["usd_path"]).name == USD_NAME

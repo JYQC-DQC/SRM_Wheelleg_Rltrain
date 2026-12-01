@@ -5,6 +5,7 @@ from math import pi
 import torch
 from isaaclab.utils.math import euler_xyz_from_quat, quat_apply_inverse
 
+from shu_train.wheelleg.direct_spawn import DIRECT_JOINT_NAMES
 from shu_train.wheelleg.shu_air_clearance import AirBirthClearance, retry_air_births
 from shu_train.wheelleg.shu_commands import ShuCommands
 from shu_train.wheelleg.shu_curriculum import AirHeightCurriculum, FlatCommandCurriculum
@@ -16,14 +17,18 @@ from shu_train.wheelleg.shu_spawn import AIR as AIR_BIRTH
 from shu_train.wheelleg.shu_spawn import (
     ORDINARY,
     RECOVERY,
+    AssetSpawnState,
     CalibratedResetModel,
+    DirectSpawnConfig,
     SpawnConfig,
     SpawnJointMap,
+    sample_direct_spawn,
     sample_spawn,
     sample_spawn_kinds,
 )
 from shu_train.wheelleg.shu_terrain import STAIR_PROFILES, mixed_columns
 from shu_train.wheelleg.tensor_ops import heading_forward_velocity
+from shu_train.wheelleg.training import DIRECT_RESET_BRANCH, SPAWN_GEOMETRY, direct_spawn_fields
 
 PLATFORM_SPAWN_JITTER_M = 1.0
 
@@ -99,26 +104,39 @@ class ShuP1:
                 ]
             )
             self.free_map = ShuFreeMap(env.cfg.terrain.terrain_generator, terrain.get("free_map") or {}, dev)
-        self.spawn_cfg = SpawnConfig(
-            **dict(t.shared["shu_spawn"]),
-            **{k: t.shared[k] for k in ("hip_pivot_positions_b_m", "wheel_radius_m", "spawn_clearance_m")},
-        )
-        model = t.shared.get("shu_reset_map")
-        if not model or any(v is None for v in model.values()):
-            raise ValueError("missing calibrated robot.training.shu_reset_map; refusing partial spring/leg reset")
-        self.reset_model = CalibratedResetModel(**model)
-        names = self.reset_model.auxiliary_joint_names
-        self.spawn_joints = SpawnJointMap(
-            len(env.robot.joint_names),
-            _exact(env.robot.find_joints, t.asset["shu_leg_reset_joint_names"]),
-            env.joints,
-            env.springs,
-            _exact(env.robot.find_joints, names) if names else [],
-            self.reset_model.canonical_to_asset_sign,
-            self.reset_model.canonical_zero_in_asset_rad,
-        )
+        spawn = t.shared["shu_spawn"]
+        geometry = {k: t.shared[k] for k in SPAWN_GEOMETRY}
+        self.direct_reset = spawn["ik_branch"] == DIRECT_RESET_BRANCH
+        if self.direct_reset:
+            probability = (
+                t.stage.get("recovery_probability")
+                if t.task == "p1-flat"
+                else (t.flat_recovery_probability if t.task == "p1-stairs" else None)
+            )
+            fields = direct_spawn_fields(t.task, env.cfg.evaluation, probability)
+            self.spawn_cfg = DirectSpawnConfig(**{key: spawn[key] for key in fields}, **geometry)
+            names = env.robot.joint_names
+            if len(names) != len(DIRECT_JOINT_NAMES) or set(names) != set(DIRECT_JOINT_NAMES):
+                raise ValueError("direct 38-DOF reset requires the exact J001 articulation joint names")
+            self.direct_columns = [DIRECT_JOINT_NAMES.index(name) for name in names]
+        else:
+            self.spawn_cfg = SpawnConfig(**spawn, **geometry)
+            model = t.shared.get("shu_reset_map")
+            if not model or any(v is None for v in model.values()):
+                raise ValueError("missing calibrated robot.training.shu_reset_map; refusing partial spring/leg reset")
+            self.reset_model = CalibratedResetModel(**model)
+            names = self.reset_model.auxiliary_joint_names
+            self.spawn_joints = SpawnJointMap(
+                len(env.robot.joint_names),
+                _exact(env.robot.find_joints, t.asset["shu_leg_reset_joint_names"]),
+                env.joints,
+                env.springs,
+                _exact(env.robot.find_joints, names) if names else [],
+                self.reset_model.canonical_to_asset_sign,
+                self.reset_model.canonical_zero_in_asset_rad,
+            )
         self._air_clearance = None
-        if self.drop is not None:
+        if self.direct_reset or self.drop is not None:
             self._air_clearance = AirBirthClearance(
                 t.shared["shu_air_collision"],
                 base=t.asset["base_body_name"],
@@ -176,6 +194,22 @@ class ShuP1:
         if self.drop is not None:
             self.drop.load_state_dict(state["drop"])
 
+    def _sample_reset(self, kinds, offsets, limits) -> AssetSpawnState:
+        if self.direct_reset:
+            state = sample_direct_spawn(kinds, offsets, self.spawn_cfg, self.direct_columns, limits)
+            ground = (kinds != AIR_BIRTH).nonzero().flatten()
+            if ground.numel():
+                self._air_clearance.place_ground(state, ground, self.spawn_cfg.spawn_clearance_m)
+            return state
+        spawn = sample_spawn(kinds, offsets, self.spawn_cfg)
+        # Changing a leg pose changes the passive joints and spring closure as well.
+        q, qd = self.reset_model.resolve(spawn, self.spawn_joints, limits)
+        return AssetSpawnState(spawn.root_state, q, qd, spawn.angle_rad)
+
+    def collider_minimum_z(self, root: torch.Tensor, q: torch.Tensor) -> torch.Tensor:
+        """Evaluate the written pose against the same geometry used to place sampled ground births."""
+        return self._air_clearance.minimum_z(root, q)
+
     def reset(self, ids, root, q, qd):
         env = self.env
         mix = env.mixed_curriculum
@@ -221,14 +255,19 @@ class ShuP1:
         air = torch.zeros_like(preset)
         spawn_ids = ids[spawn_rows]
         if spawn_ids.numel():
-            probability = None
-            if self.stage == "p1-flat":
-                probability = env.training.stage["recovery_probability"]
-            elif self.stage == "p1-stairs":
-                probability = env.training.flat_recovery_probability
-            kinds = sample_spawn_kinds(spawn_stage, len(spawn_ids), env.device, flat_recovery_probability=probability)
             if spawn_stage == "p1-flat" and env.cfg.evaluation:
-                kinds.fill_(ORDINARY)  # no preset cohort in flat eval; still solve the whole articulation
+                kinds = torch.full_like(spawn_ids, ORDINARY)
+            else:
+                probability = (
+                    env.training.stage["recovery_probability"]
+                    if self.stage == "p1-flat"
+                    else env.training.flat_recovery_probability
+                    if self.stage == "p1-stairs"
+                    else None
+                )
+                kinds = sample_spawn_kinds(
+                    spawn_stage, len(spawn_ids), env.device, flat_recovery_probability=probability
+                )
             spawn_air = kinds == AIR_BIRTH
             preset[spawn_rows], air[spawn_rows] = kinds == RECOVERY, spawn_air
             offsets = root.new_zeros(len(spawn_ids))
@@ -240,43 +279,30 @@ class ShuP1:
                     self.band[spawn_ids[spawn_air]] = torch.bucketize(offsets[spawn_air], edges[1:-1])
                 else:
                     offsets[spawn_air], self.band[spawn_ids[spawn_air]] = self.drop.sample(int(spawn_air.sum()))
-            spawn = sample_spawn(kinds, offsets, self.spawn_cfg)
-            # Do not overwrite a subset of the default q/qd: a different leg pose also changes
-            # pin orientation, slider extension and their velocities. Resolve all DOFs atomically.
             limits = env.robot.data.joint_pos_limits[spawn_ids]
-            asset_q, asset_qd = self.reset_model.resolve(spawn, self.spawn_joints, limits)
+            spawn = self._sample_reset(kinds, offsets, limits)
             if self.drop is not None:
                 retry_air_births(
                     spawn,
-                    asset_q,
-                    asset_qd,
                     rows=spawn_air.nonzero().flatten(),
                     band=self.band[spawn_ids],
                     edges_m=self.drop.edges,
-                    spawn=self.spawn_cfg,
-                    mapping=self.spawn_joints,
-                    model=self.reset_model,
+                    sample=self._sample_reset,
                     limits=limits,
                     clearance=self._air_clearance,
                 )
+                # Diagnose the accepted pose, not the original draw for any retried rows.
+                self.air_debug[0][spawn_ids] = (spawn.angle_rad[:, 0] - spawn.angle_rad[:, 1]).abs()
             root[spawn_rows] = spawn.root_state
             root[spawn_rows, :3] += env.terrain.env_origins[spawn_ids]
-            q[spawn_rows], qd[spawn_rows] = asset_q, asset_qd
+            q[spawn_rows], qd[spawn_rows] = spawn.q, spawn.qd
             env.spawn_check_mask[spawn_ids] = False
             if spawn_stage == "p1-flat" and env.commands_fixed and env.fixed_command is not None:
                 # Fixed evaluation commands, including height, are already in force at reset.
                 self.commands.value[spawn_ids], self.commands.height[spawn_ids] = env.fixed_command
         self.event.reset(ids, air, preset, env._sim_step_counter)
         if self.stage == "p1-landing":
-            angle_diff, birth_vx, first_cmd, rim_sq_sum, rim_ticks = self.air_debug
-            # Read the accepted reset pose, including retries. The two active
-            # coordinates in five_bar_joint_angles() bracket each virtual leg angle.
-            axes = self.spawn_joints
-            angle_q = q[:, list(axes.leg_ids[:4])]
-            angle_q = (angle_q - q.new_tensor(axes.canonical_zero_in_asset_rad[:4])) * q.new_tensor(
-                axes.canonical_to_asset_sign[:4]
-            )
-            angle_diff[ids] = (angle_q[:, 0::2] - angle_q[:, 1::2]).sum(-1).abs() / 2
+            _, birth_vx, first_cmd, rim_sq_sum, rim_ticks = self.air_debug
             _, _, yaw = euler_xyz_from_quat(root[:, 3:7])
             birth_vx[ids] = root[:, 7] * yaw.cos() + root[:, 8] * yaw.sin()
             first_cmd[ids] = torch.nan

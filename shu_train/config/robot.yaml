@@ -11,19 +11,26 @@ leg_indices: [0, 1, 3, 4]
 wheel_indices: [2, 5]
 q_default_rad: [-0.12268558214, -0.12268558214, 0.0, -0.12268558214, -0.12268558214, 0.0]  # short leg, axle vertically beneath hip in sagittal plane
 q_zero_offset_rad: [-1.818558794, 0.859433112, null, 0.9571868, 2.202671114, null]
-motor_direction: [-1, -1, null, 1, 1, null]
-# 按腿分 CAN，索引为逻辑通道，具体句柄和 ID 在固件仓库标定。
+motor_direction: [-1, -1, -1, 1, 1, 1]  # 1127 bench: raw C620 speed is negative on the left when rolling forward
+# 计划按腿分 CAN；不要用架空试验的单 CAN2 映射覆盖部署配置。
 can_bus: [1, 1, 1, 2, 2, 2]
 pending_measurements:
-  cad_closed_chain_geometry: null
+  cad_closed_chain_geometry: 1127 J001 direct-drive CAD, six pin closures and 38 articulated DOFs
   chassis_mass_com_inertia:
     cad_mass_kg: 14.255344208
     base_cad_mass_kg: 10.348541071
     wheel_module_each_kg: 0.3715997205
+    j001_sim_articulation_mass_kg: 14.25534439086914  # validation_J001.json; not a physical weigh-in
     assembled_mass_com_inertia_verified: null
   wheel_radius_m: 1127 CAD 主轮碰撞圆柱半径 0.060 m
   leg_joint_limits_rad: null
-  motor_ids_and_protocol_readback: null
+  motor_ids_and_protocol_readback:
+    # motor_sysid 2a948d5 and archived bench captures, not a readback of the deployment harness.
+    bench_can_bus: 2
+    bench_command_can_ids: [0x01, 0x02, 0x200, 0x03, 0x04, 0x200]
+    bench_feedback_can_ids: [0x11, 0x12, 0x201, 0x13, 0x14, 0x202]
+    bench_c620_device_ids_lr: [1, 2]
+    deployment_protocol_readback: null
   imu_mounting_rotation: null
   hip_torque_calibration_and_envelope: null
   wheel_torque_calibration_and_envelope: null
@@ -43,24 +50,247 @@ calibration_1127:
 
 # Asset names must be copied from the actual closed-chain USD, in logical order.
 asset:
-  usd_path: null
-  active_joint_names: [left_front_sprocket_joint, left_rear_sprocket_joint, left_drive_wheel_joint, right_front_sprocket_joint, right_rear_sprocket_joint, right_drive_wheel_joint]
-  spring_joint_names: [left_spring_barrel_joint, right_spring_barrel_joint]
-  passive_joint_names: null
-  wheel_body_names: [left_drive_wheel, right_drive_wheel]
+  model_id: shu_1127_direct_j001
+  usd_path: SHU_1127_Direct_J001.usd
+  active_joint_names:
+  - left_hip_joint
+  - left_crank_joint
+  - left_drive_wheel_joint
+  - right_hip_joint
+  - right_crank_joint
+  - right_drive_wheel_joint
+  spring_joint_names:
+  - left_spring_barrel_joint
+  - right_spring_barrel_joint
+  passive_joint_names:
+  - guide_roller_01_joint
+  - guide_roller_02_joint
+  - guide_roller_03_joint
+  - guide_roller_04_joint
+  - guide_roller_05_joint
+  - guide_roller_06_joint
+  - guide_roller_07_joint
+  - guide_roller_08_joint
+  - guide_roller_09_joint
+  - guide_roller_10_joint
+  - guide_roller_11_joint
+  - guide_roller_12_joint
+  - guide_roller_13_joint
+  - guide_roller_14_joint
+  - guide_roller_15_joint
+  - guide_roller_16_joint
+  - guide_roller_17_joint
+  - guide_roller_18_joint
+  - guide_roller_19_joint
+  - guide_roller_20_joint
+  - left_knee_joint
+  - left_rear_link_joint
+  - left_front_link_joint
+  - left_parallel_link_joint
+  - left_spring_rod_joint
+  - right_knee_joint
+  - right_rear_link_joint
+  - right_front_link_joint
+  - right_parallel_link_joint
+  - right_spring_rod_joint
+  wheel_body_names:
+  - left_drive_wheel
+  - right_drive_wheel
   base_body_name: base_link
-  undesired_contact_body_names: null
-  # Exact names in this chassis' USD. Closed-chain joint order is defined in shu_spawn.LEG_JOINT_ORDER.
-  shu_leg_reset_joint_names: null
-  guide_body_names: null
-  leg_body_names: null
-  # P1 startup mass targets from the USD, independent of the leg contact/termination list.
-  mass_randomized_leg_body_names: null
-  termination_contact_body_names: null
-  initial_root_position_m: [0.0, 0.0, null]
-  initial_joint_positions_rad: null
-  # Every USD rigid body with enabled collision geometry. Used by P1 landing FK and P3 tunnel sensors.
-  collision_body_names: null
+  guide_body_names:
+  - guide_roller_01
+  - guide_roller_02
+  - guide_roller_03
+  - guide_roller_04
+  - guide_roller_05
+  - guide_roller_06
+  - guide_roller_07
+  - guide_roller_08
+  - guide_roller_09
+  - guide_roller_10
+  - guide_roller_11
+  - guide_roller_12
+  - guide_roller_13
+  - guide_roller_14
+  - guide_roller_15
+  - guide_roller_16
+  - guide_roller_17
+  - guide_roller_18
+  - guide_roller_19
+  - guide_roller_20
+  leg_body_names:
+  - left_hip
+  - left_crank
+  - left_knee
+  - left_rear_link
+  - left_front_link
+  - left_parallel_link
+  - right_hip
+  - right_crank
+  - right_knee
+  - right_rear_link
+  - right_front_link
+  - right_parallel_link
+  mass_randomized_leg_body_names:
+  - left_hip
+  - left_crank
+  - left_knee
+  - left_rear_link
+  - left_front_link
+  - left_parallel_link
+  - right_hip
+  - right_crank
+  - right_knee
+  - right_rear_link
+  - right_front_link
+  - right_parallel_link
+  undesired_contact_body_names:
+  - base_link
+  - guide_roller_01
+  - guide_roller_02
+  - guide_roller_03
+  - guide_roller_04
+  - guide_roller_05
+  - guide_roller_06
+  - guide_roller_07
+  - guide_roller_08
+  - guide_roller_09
+  - guide_roller_10
+  - guide_roller_11
+  - guide_roller_12
+  - guide_roller_13
+  - guide_roller_14
+  - guide_roller_15
+  - guide_roller_16
+  - guide_roller_17
+  - guide_roller_18
+  - guide_roller_19
+  - guide_roller_20
+  - left_hip
+  - left_crank
+  - left_knee
+  - left_rear_link
+  - left_front_link
+  - left_parallel_link
+  - right_hip
+  - right_crank
+  - right_knee
+  - right_rear_link
+  - right_front_link
+  - right_parallel_link
+  termination_contact_body_names:
+  - base_link
+  - guide_roller_01
+  - guide_roller_02
+  - guide_roller_03
+  - guide_roller_04
+  - guide_roller_05
+  - guide_roller_06
+  - guide_roller_07
+  - guide_roller_08
+  - guide_roller_09
+  - guide_roller_10
+  - guide_roller_11
+  - guide_roller_12
+  - guide_roller_13
+  - guide_roller_14
+  - guide_roller_15
+  - guide_roller_16
+  - guide_roller_17
+  - guide_roller_18
+  - guide_roller_19
+  - guide_roller_20
+  - left_hip
+  - left_crank
+  - left_knee
+  - left_rear_link
+  - left_front_link
+  - left_parallel_link
+  - right_hip
+  - right_crank
+  - right_knee
+  - right_rear_link
+  - right_front_link
+  - right_parallel_link
+  initial_root_position_m:
+  - 0
+  - 0
+  - 0.1301034757
+  initial_joint_positions_rad:
+    guide_roller_01_joint: 0.0
+    guide_roller_02_joint: 0.0
+    guide_roller_03_joint: 0.0
+    guide_roller_04_joint: 0.0
+    guide_roller_05_joint: 0.0
+    guide_roller_06_joint: 0.0
+    guide_roller_07_joint: 0.0
+    guide_roller_08_joint: 0.0
+    guide_roller_09_joint: 0.0
+    guide_roller_10_joint: 0.0
+    guide_roller_11_joint: 0.0
+    guide_roller_12_joint: 0.0
+    guide_roller_13_joint: 0.0
+    guide_roller_14_joint: 0.0
+    guide_roller_15_joint: 0.0
+    guide_roller_16_joint: 0.0
+    guide_roller_17_joint: 0.0
+    guide_roller_18_joint: 0.0
+    guide_roller_19_joint: 0.0
+    guide_roller_20_joint: 0.0
+    left_hip_joint: -0.12268558214
+    left_crank_joint: -0.12268558214
+    left_knee_joint: 0.0
+    left_rear_link_joint: 0.0
+    left_front_link_joint: 0.0
+    left_parallel_link_joint: 0.0
+    left_spring_rod_joint: 0.0
+    left_spring_barrel_joint: 0.0
+    left_drive_wheel_joint: 0.0
+    right_hip_joint: -0.12268558214
+    right_crank_joint: -0.12268558214
+    right_knee_joint: 0.0
+    right_rear_link_joint: 0.0
+    right_front_link_joint: 0.0
+    right_parallel_link_joint: 0.0
+    right_spring_rod_joint: 0.0
+    right_spring_barrel_joint: 0.0
+    right_drive_wheel_joint: 0.0
+  collision_body_names:
+  - base_link
+  - guide_roller_01
+  - guide_roller_02
+  - guide_roller_03
+  - guide_roller_04
+  - guide_roller_05
+  - guide_roller_06
+  - guide_roller_07
+  - guide_roller_08
+  - guide_roller_09
+  - guide_roller_10
+  - guide_roller_11
+  - guide_roller_12
+  - guide_roller_13
+  - guide_roller_14
+  - guide_roller_15
+  - guide_roller_16
+  - guide_roller_17
+  - guide_roller_18
+  - guide_roller_19
+  - guide_roller_20
+  - left_hip
+  - left_crank
+  - left_knee
+  - left_rear_link
+  - left_front_link
+  - left_parallel_link
+  - left_drive_wheel
+  - right_hip
+  - right_crank
+  - right_knee
+  - right_rear_link
+  - right_front_link
+  - right_parallel_link
+  - right_drive_wheel
 
 training:
   # SCUT wheelbipe_V14/cfg_utils.py:75-124; clip raw quantities BEFORE scaling.
@@ -111,49 +341,29 @@ training:
   wheel_rim_sign: [1, 1]  # signed joint angular speed -> positive forward rim speed
   shu_contact:
     contact_force_n: 3.0           # any-body first touch / ordinary undesired contact
-    wheel_contact_force_n: null    # raw wheel Fz; separate from sustained load
-    support_force_n: null
-    release_s: null                # passive preset release (SCUT reference: 0.2 s)
+    wheel_contact_force_n: null    # raw wheel Fz for touch; not the airborne/critic threshold
+    support_force_n: null         # raw per-wheel sustained Fz; 20 N from the reference is not calibrated here
+    release_s: null                # passive preset release; 0.2 s is only the SCUT reference
   shu_spawn:
-    # All geometric ranges need CAD clearance / spring and closure checks, not SCUT defaults.
-    ik_branch: null  # symmetric_five_bar_v1 only after CAD branch verification
-    link_lengths_m: null
-    angle_offsets_rad: null
-    min_root_height_m: null
-    ordinary_length_m: null
+    ik_branch: direct_1127_v1
+    wheel_center_y_b_m: [0.226000000096, -0.226000000096]
+    ordinary_length_m: [0.1702, 0.3548]
     ordinary_angle_rad: null
     ordinary_tilt_rad: null
-    air_length_m: null
-    recovery_length_m: null
+    air_length_m: [0.1702, 0.3548]
+    recovery_length_m: [0.1702, 0.3548]
     recovery_forward_leg_height_m: null
     recovery_rear_leg_height_m: null
-    recovery_root_height_m: null
-    wheel_angle_rad: null
+    wheel_angle_rad: [-6.283185307179586, 6.283185307179586]  # continuous axle; orientation modulo 2pi
     wheel_speed_rad_s: null
     leg_speed_rad_s: null
-  # P1 landing only. Parent-first USD link/FK mapping and collision vertices in each link frame.
-  # Export/review against the loaded USD and its cooked collision shapes, including the guide wheels.
-  shu_air_collision: null
-  # Flat/landing only: explicitly resolve the WHOLE articulation at the sampled pose. No default axes.
-  shu_reset_map:
-    mode: null  # planar_rear_knee_coaxial_v1 only for COPLANAR, COAXIAL eyes on the two rear links
-    canonical_to_asset_sign: null  # 12 LEG_JOINT_ORDER then left/right wheel, independent +/- per asset axis
-    canonical_zero_in_asset_rad: null  # 14 absolute USD readings at each canonical zero, not motor offsets
-    fixed_pin_xz_m: null  # L/R [x,z] in rear proximal-link frame, in metres
-    knee_pivot_xz_m: null  # L/R pivot point in that same frame
-    moving_pin_knee0_xz_m: null  # L/R vector from pivot to distal eye at canonical rear2 q=0
-    knee_rotation_sign: null  # canonical rear2 coordinate -> X-toward-Z rotation, left/right
-    zero_pin_distance_m: null  # pin separation at asset slider q=0, L/R
-    extension_sign: null  # lengthening -> signed USD slider direction, NOT the force sign
-    slider_safe_range_m: null  # actual L/R safe prismatic q intervals; also checked against USD limits
-    auxiliary_joint_names: null  # [] only after confirming no other DOFs; else L/R pin swivel names
-    hinge_zero_xz_rad: null  # [] or L/R pin-line bearing at swivel q=0 in the same parent frame
-    hinge_asset_sign: null  # [] or L/R bearing -> asset swivel direction
+  shu_reset_map: {mode: direct_1127_v1}
+  shu_air_collision: direct_collision_1127.json
   joint_lower_rad: [null, null, null, null, null, null]
   joint_upper_rad: [null, null, null, null, null, null]
   leg_target_abs_limit_rad: 3.14  # absolute q_ref after adding q_default, not a mechanical stop
   joint_target_margin_rad: 0.05
-  hip_pivot_positions_b_m: [null, null]
+  hip_pivot_positions_b_m: [[0, 0.1780000023, 0.1], [0, -0.1780000023, 0.1]]
   identified_1127:
     wheel_torque_nm_per_a: 0.24628237259816207
     wheel_speed_kp_a_per_rad_s: 0.8
@@ -188,11 +398,11 @@ training:
       - [0.7654, 0.6506, 0.6506, 0.6519, 0.2954, 0.647]
       - [0.6018, 0.8276, 0.7349, 0.8167, 0.3357, 0.6262, 0.8105]
       - [0.4858, 0.8801, 0.3687, 0.5322, 0.4956, 0.8459]
-  no_load_speed_rad_s: [null, null, null, null, null, null]
-  saturation_torque_nm: [null, null, null, null, null, null]
+  no_load_speed_rad_s: [null, null, null, null, null, null]  # DC envelope intercepts, not the measured wheel plateau
+  saturation_torque_nm: [null, null, null, null, null, null]  # DC envelope intercepts, not command caps
   wheel_speed_limit_rad_s: 68.0  # absolute wheel velocity target cap, not a measured or physical limit
-  passive_damping: null
-  passive_effort_limit: null
+  passive_damping: 0.0       # J001 zero drive damping for unpowered axes; not a bearing-loss measurement
+  passive_effort_limit: 0.0  # no passive PD effort, not a limit on constraint/contact forces
   spring:
     # reference_q_m is the USD slider reading at CAD x=20 mm. direction maps q into compression.
     reference_q_m: [0.020, 0.020]
