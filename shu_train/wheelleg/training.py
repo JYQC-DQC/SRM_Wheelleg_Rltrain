@@ -127,7 +127,14 @@ _DIRECT_COMMON = (
     "leg_speed_rad_s",
 )
 _SHU_STAGE = {
-    "p1-flat": ("recovery_probability", "min_segments", "initial_fraction", "error_floor", "relative_error"),
+    "p1-flat": (
+        "recovery_probability",
+        "min_segments",
+        "initial_fraction",
+        "error_floor",
+        "relative_error",
+        "brake_vx_error_floor_m_s",
+    ),
     "p1-landing": ("height_edges_m", "air_wheel_height_bias_m", "air_wheel_height_max_m"),
     "p2-spin": ("spin_rates_rad_s", "spin_probabilities", "center_drift_tolerance_m"),
     "p3-jump": (
@@ -934,6 +941,11 @@ def _validate_shu(cfg: TrainingConfig) -> None:
         if prob is not None and (type(prob) not in (float, int) or not 0 <= prob <= 1):
             raise ValueError("flat.recovery_probability must be in [0,1]")
     if cfg.task == "p1-flat":
+        brake_floor = cfg.stage.get("brake_vx_error_floor_m_s")
+        if brake_floor is not None and (
+            type(brake_floor) not in (float, int) or not isfinite(brake_floor) or brake_floor <= 0
+        ):
+            raise ValueError("flat.brake_vx_error_floor_m_s: expected a positive finite tolerance")
         for key in ("error_floor", "relative_error"):
             value = cfg.stage.get(key)
             if value is not None and any(x < 0 for x in _values(value, key, 3)):

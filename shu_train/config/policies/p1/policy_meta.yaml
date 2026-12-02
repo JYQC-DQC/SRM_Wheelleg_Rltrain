@@ -107,6 +107,7 @@ stages:
     initial_fraction: 0.25
     min_segments: 512  # settled attempts at the current difficulty, independent per bucket
     error_floor: [0.10, 0.10, 0.05]  # vx (m/s), yaw (rad/s), height (m); grading, not reward dead zones
+    brake_vx_error_floor_m_s: 0.15  # only brake/reverse grading; both branches grade vx on final 1 s
     relative_error: [0.25, 0.25, 0.0]
   landing:
     air_wheel_height_bias_m: null  # calibrate with SHU leg workspace and wheel radius

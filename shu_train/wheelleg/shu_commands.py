@@ -128,6 +128,7 @@ class ShuCommands:
         self._whole_drive = self.vx_active.clone()
         self._height_held = self.vx_active.clone()
         self._issued = torch.zeros_like(self.value)
+        self._transition_tail_vx_sum = torch.zeros_like(self.height_rate)
         self._error_sum = torch.zeros_like(self.value)
         self._magnitude_sum = torch.zeros_like(self.value)
         self._previous = torch.zeros_like(self.value)
@@ -209,6 +210,7 @@ class ShuCommands:
         self.fraction[ids] = f
         self.remaining[ids] = self._duration(ids, "segment_duration_s")
         self.steps[ids] = 0
+        self._transition_tail_vx_sum[ids] = 0
         self._magnitude_sum[ids] = self._error_sum[ids] = 0
         self._whole_drive[ids] = True
         self.target[ids] = 0
@@ -385,7 +387,10 @@ class ShuCommands:
         self.steps += 1
         if self.flat is None:
             return
-        self._error_sum += (actual - self._issued).abs()
+        error = (actual - self._issued).abs()
+        self._error_sum += error  # keep full-interval numerical validity, including the braking transient
+        tail_steps = round(1.0 / _DT)
+        self._transition_tail_vx_sum += torch.where(self.remaining < tail_steps, error[:, 0], 0.0)
         self._magnitude_sum += self._issued.abs()
         at_end = self.remaining == 0
         # Nonfinite telemetry poisons the entire interval, even if a permissive criterion ignores that axis.
@@ -406,9 +411,12 @@ class ShuCommands:
             if criterion is None:
                 raise ValueError("flat command segment success criterion is not calibrated")
             n = self.steps[completed, None]
-            passed[ok] = criterion(
-                self.kind[completed], self._error_sum[completed] / n, self._magnitude_sum[completed] / n
+            mean_error = self._error_sum[completed] / n
+            transition = self.kind[completed] == BRAKE_REVERSE
+            mean_error[:, 0] = torch.where(
+                transition, self._transition_tail_vx_sum[completed] / n[:, 0].clamp_max(tail_steps), mean_error[:, 0]
             )
+            passed[ok] = criterion(self.kind[completed], mean_error, self._magnitude_sum[completed] / n)
         self.flat.record(
             self.kind[ids],
             self.fraction[ids],

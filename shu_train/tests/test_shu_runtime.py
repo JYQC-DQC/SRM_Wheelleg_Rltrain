@@ -340,6 +340,7 @@ def make_runtime(runtime, stage, proof=None):
             min_segments=1,
             recovery_probability=0.4,
             error_floor=[0.2] * 3,
+            brake_vx_error_floor_m_s=0.25,
             relative_error=[0.1] * 3,
             height_edges_m=[0.05, 0.12, 0.2, 0.3, 0.45],
             air_wheel_height_bias_m=0.05,

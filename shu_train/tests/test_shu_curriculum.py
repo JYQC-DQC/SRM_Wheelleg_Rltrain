@@ -3,7 +3,7 @@
 import pytest
 import torch
 
-from shu_train.wheelleg.shu_curriculum import AirHeightCurriculum, FlatCommandCurriculum
+from shu_train.wheelleg.shu_curriculum import BRAKE_REVERSE, N_KINDS, AirHeightCurriculum, FlatCommandCurriculum
 
 EDGES = (0.01, 0.03, 0.12, 0.36, 0.45)  # intentionally unequal widths
 
@@ -86,6 +86,60 @@ def test_flat_buckets_falls_truncations_exact_sixty_stale_and_restore():
     other = FlatCommandCurriculum(0.1, 5, "cpu")
     other.load_state_dict(c.state_dict())
     assert torch.equal(other.fraction, c.fraction) and torch.equal(other.successes, c.successes)
+
+
+@pytest.mark.parametrize(
+    ("attempts", "other_successes", "brake_successes", "promotes"),
+    [(512, 307, 153, False), (512, 308, 154, True), (520, 312, 156, True)],
+)
+def test_flat_promotion_thresholds_by_bucket(attempts: int, other_successes: int, brake_successes: int, promotes: bool):
+    c = FlatCommandCurriculum(0.4, 512, "cpu")
+    kinds = torch.arange(N_KINDS).repeat(attempts)
+    limits = torch.where(kinds == BRAKE_REVERSE, brake_successes, other_successes)
+    successful = torch.arange(attempts).repeat_interleave(N_KINDS) < limits
+    completed = torch.ones_like(successful)
+    cut = 511 * N_KINDS
+    c.record(
+        kinds[:cut], c.fraction[kinds[:cut]], completed[:cut], successful[:cut], ~completed[:cut], ~completed[:cut]
+    )
+    assert c.attempts.tolist() == [511] * N_KINDS
+    assert c.fraction.tolist() == pytest.approx([0.4] * N_KINDS)
+
+    c.record(
+        kinds[cut:], c.fraction[kinds[cut:]], completed[cut:], successful[cut:], ~completed[cut:], ~completed[cut:]
+    )
+    assert c.fraction.tolist() == pytest.approx([0.5 if promotes else 0.4] * N_KINDS)
+    assert c.attempts.tolist() == c.successes.tolist() == [0] * N_KINDS
+
+
+def test_flat_legacy_restore_only_discards_brake_window_once():
+    legacy = {
+        "fraction": torch.tensor([0.5, 0.6, 0.7, 0.8, 1.0, 0.9]),
+        "minimum": torch.full((N_KINDS,), 512),
+        "attempts": torch.arange(101, 107),
+        "successes": torch.arange(28, 34),
+        "completed": torch.arange(1025, 1031),
+        "falls": torch.arange(11, 17),
+        "interruptions": torch.arange(21, 27),
+    }
+    c = FlatCommandCurriculum(0.4, 512, "cpu")
+    c.load_state_dict(legacy)
+    for key, original in legacy.items():
+        expected = original.clone()
+        if key in ("attempts", "successes"):
+            expected[BRAKE_REVERSE] = 0
+        assert torch.equal(getattr(c, key), expected), key
+
+    brake = torch.full((3,), BRAKE_REVERSE)
+    completed = torch.ones(3, dtype=torch.bool)
+    c.record(brake, c.fraction[brake], completed, torch.tensor([True, False, False]), ~completed, ~completed)
+    assert c.attempts[BRAKE_REVERSE] == 3 and c.successes[BRAKE_REVERSE] == 1
+    current = c.state_dict()
+    assert current["version"] == 2
+    restored = FlatCommandCurriculum(0.4, 512, "cpu")
+    restored.load_state_dict(current)
+    for key in legacy:
+        assert torch.equal(getattr(restored, key), current[key]), key
 
 
 def test_flat_last_increment_snaps_to_exactly_one_without_tolerating_an_actual_shortfall():

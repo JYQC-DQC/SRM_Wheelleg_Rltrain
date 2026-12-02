@@ -44,7 +44,9 @@ class FlatCommandCurriculum:
         self.attempts.scatter_add_(0, kind, ((completed | fell) & same_level).long())
         self.successes.scatter_add_(0, kind, (successful & completed & same_level).long())
         closed = self.attempts >= self.minimum
-        promote = closed & (5 * self.successes >= 3 * self.attempts)
+        scaled_successes = 5 * self.successes  # 60% for the other buckets
+        scaled_successes[BRAKE_REVERSE] *= 2  # 10 * successes >= 3 * attempts: 30%
+        promote = closed & (scaled_successes >= 3 * self.attempts)
         next_fraction = self.fraction + 0.1
         # Last binary32 addition can land one ULP below 1. Keep all_full a strict, transferable fact.
         next_fraction = torch.where(next_fraction >= 1 - torch.finfo(next_fraction.dtype).eps, 1.0, next_fraction)
@@ -53,13 +55,17 @@ class FlatCommandCurriculum:
         self.successes.masked_fill_(closed, 0)
 
     def state_dict(self) -> dict:
-        return {k: v.clone() for k, v in vars(self).items()}
+        return {"version": 2, **{k: v.clone() for k, v in vars(self).items()}}
 
     def load_state_dict(self, state: dict) -> None:
         if not torch.equal(self.minimum, state["minimum"].to(self.minimum.device)):
             raise ValueError("flat segment window configuration differs from checkpoint")
         for key, value in vars(self).items():
             value.copy_(state[key])
+        if state.get("version", 1) == 1:
+            # Do not apply the lower threshold retroactively to the old, unsettled window.
+            self.attempts[BRAKE_REVERSE] = 0
+            self.successes[BRAKE_REVERSE] = 0
 
 
 class AirHeightCurriculum:

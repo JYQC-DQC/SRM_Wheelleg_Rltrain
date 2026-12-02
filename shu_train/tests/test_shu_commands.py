@@ -504,3 +504,28 @@ def test_step_velocity_command_jumps_to_target_without_changing_body_state():
         c.target[0] = torch.tensor([2.0, 0.0, 1.0]) * sign
         ordinary(c)
         torch.testing.assert_close(c.value, c.target)
+
+
+def test_brake_and_reverse_grade_last_100_vx_samples_while_stand_uses_all_500():
+    flat = FlatCommandCurriculum(0.55, 512, "cpu")
+    c = ShuCommands(settings(segment_duration_s=(5, 5)), 3, "cpu", flat=flat)
+    c.reset(torch.arange(3))
+    c.kind[:] = torch.tensor([BRAKE_REVERSE, BRAKE_REVERSE, STAND])
+    c.target[:, 0] = torch.tensor([0.0, -1.0, 0.0])
+    c._issued[:, 0] = c.target[:, 0]
+    c._whole_drive[:] = True
+    seen = []
+
+    def capture(kind, error, magnitude):
+        seen.append(error.clone())
+        return torch.ones_like(kind, dtype=torch.bool)
+
+    flags = torch.zeros(3, dtype=torch.bool)
+    for t in range(500):
+        actual = c._issued.clone()
+        actual[:, 0] += 2.0 if t < 400 else 0.125
+        actual[:, 1:] += 0.1 if t < 400 else 0.0
+        c.finish(actual, flags, flags, capture)
+    assert len(seen) == 1
+    torch.testing.assert_close(seen[0][:, 0], torch.tensor([0.125, 0.125, 1.625]))
+    torch.testing.assert_close(seen[0][:, 1:], torch.full((3, 2), 0.08))

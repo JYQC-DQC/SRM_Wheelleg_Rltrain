@@ -8,7 +8,7 @@ from isaaclab.utils.math import euler_xyz_from_quat, quat_apply_inverse
 from shu_train.wheelleg.direct_spawn import DIRECT_JOINT_NAMES
 from shu_train.wheelleg.shu_air_clearance import AirBirthClearance, retry_air_births
 from shu_train.wheelleg.shu_commands import ShuCommands
-from shu_train.wheelleg.shu_curriculum import AirHeightCurriculum, FlatCommandCurriculum
+from shu_train.wheelleg.shu_curriculum import BRAKE_REVERSE, AirHeightCurriculum, FlatCommandCurriculum
 from shu_train.wheelleg.shu_landing import ShuLanding
 from shu_train.wheelleg.shu_logging import ShuLandingLog, ShuRewardLog
 from shu_train.wheelleg.shu_map import ShuFreeMap
@@ -55,6 +55,7 @@ class ShuP1:
         if t.task == "p1-flat":
             self.flat = FlatCommandCurriculum(t.stage["initial_fraction"], t.stage["min_segments"], dev)
             self.commands = ShuCommands(cp, n, dev, flat=self.flat)
+            self.brake_vx_floor = t.stage["brake_vx_error_floor_m_s"]
             self.error_floor = torch.tensor(t.stage["error_floor"], device=dev)
             self.relative_error = torch.tensor(t.stage["relative_error"], device=dev)
         elif t.task == "p1-landing":
@@ -390,7 +391,11 @@ class ShuP1:
             forward = heading_forward_velocity(s["velocity_w"], yaw)
 
             def criterion(kind, error, magnitude):
-                return (error <= self.error_floor + self.relative_error * magnitude).all(-1)
+                limit = self.error_floor + self.relative_error * magnitude
+                limit[:, 0] = torch.where(
+                    kind == BRAKE_REVERSE, self.brake_vx_floor + self.relative_error[0] * magnitude[:, 0], limit[:, 0]
+                )
+                return (error <= limit).all(-1)
 
             # The independent flat driver does not consume motion/height clocks with a fixed
             # command. Freeze those same clocks only for replay rows; the atlas still advances.
