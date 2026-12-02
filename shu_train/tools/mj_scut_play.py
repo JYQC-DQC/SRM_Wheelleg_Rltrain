@@ -142,7 +142,13 @@ class CoursePlayer:
     def respawn(self, kind: str) -> None:
         q, v = self.birth_q.copy(), np.zeros(self.model.nv)
         r, s = self.root_q, self.root_v
-        if kind == "tile":
+        if kind == "calibration":
+            from shu_train.tools.mj_calibration import calibration_pose
+
+            q = calibration_pose(self)
+            self.cmd.zero_()
+            self.profile, self.row, self.reverse = "flat", 1, False
+        elif kind == "tile":
             x, y, z = select_spawn(self.profile, self.row)
             yaw = math.pi if self.reverse else 0.0
             self.cmd.zero_()
@@ -157,9 +163,10 @@ class CoursePlayer:
             if distance < 0:
                 raise ValueError(f"No SCUT terrain below ({x}, {y})")
             z = top - distance
-        q[r : r + 2] = (x, y)
-        q[r + 2] += z
-        q[r + 3 : r + 7] = [math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)]
+        if kind != "calibration":
+            q[r : r + 2] = (x, y)
+            q[r + 2] += z
+            q[r + 3 : r + 7] = [math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)]
         if kind == "air" and self.random_spawn:
             state = sample_direct_spawn(
                 torch.tensor([AIR]),
@@ -186,10 +193,14 @@ class CoursePlayer:
         self.previous.zero_()
         self.wheel_fz = np.zeros(2)
         self.fall_steps = torch.zeros(1)
-        self.failed, self.paused = False, False
-        self.spawn_desc = {"tile": "tile start", "ground": "ground here", "air": "air here", "drop": "straight drop"}[
-            kind
-        ]
+        self.failed, self.paused = False, kind == "calibration"
+        self.spawn_desc = {
+            "calibration": "long-end calibration (flat)",
+            "tile": "tile start",
+            "ground": "ground here",
+            "air": "air here",
+            "drop": "straight drop",
+        }[kind]
         self.recenter = True
         self.budget = 0.0
 
@@ -232,7 +243,7 @@ class CoursePlayer:
                 ix = self.profiles.index(self.profile) + (1 if action == "next" else -1)
                 self.profile = self.profiles[ix % len(self.profiles)]
             self.respawn("tile")
-        elif action in ("air", "drop", "tile", "ground"):
+        elif action in ("air", "drop", "tile", "ground", "calibration"):
             self.respawn(action)
 
     @torch.inference_mode()
@@ -372,6 +383,7 @@ def run_viewer(player: CoursePlayer, letter_keys: bool) -> None:
                 ("KP7 慢放", "slow"),
                 ("KP1 跟随相机", "camera"),
                 ("原地地面复位", "ground"),
+                ("长端标定姿态（暂停）", "calibration"),
                 ("原地空生", "air"),
                 ("垂直落下", "drop"),
                 ("随机姿态 开/关", "random"),
@@ -538,6 +550,7 @@ def main() -> None:
     parser.add_argument("--spawn-height", type=float, default=0.25, help="air drop offset in metres (0..1)")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--smoke", action="store_true", help="headless drive and reset sequence")
+    parser.add_argument("--calibration", action="store_true", help="start paused in the supported long-end pose")
     args = parser.parse_args()
     if not 0 <= args.spawn_height <= 1:
         parser.error("--spawn-height must be in [0, 1] metres")
@@ -560,6 +573,8 @@ def main() -> None:
         f"{player.profile} row {player.row}, {len(scut_tiles())} tiles | v4 500/100 Hz",
         flush=True,
     )
+    if args.calibration:
+        player.command("calibration")
     if args.smoke:
         smoke(player)
     else:
