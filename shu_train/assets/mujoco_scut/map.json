@@ -1,0 +1,1234 @@
+[
+  {
+    "profile": "flat",
+    "row": 0,
+    "difficulty": 0.0625,
+    "offset": [
+      0.0,
+      0.0
+    ],
+    "spawn": [
+      4.0,
+      4.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "flat",
+    "row": 1,
+    "difficulty": 0.1875,
+    "offset": [
+      9.0,
+      0.0
+    ],
+    "spawn": [
+      13.0,
+      4.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "flat",
+    "row": 2,
+    "difficulty": 0.3125,
+    "offset": [
+      18.0,
+      0.0
+    ],
+    "spawn": [
+      22.0,
+      4.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "flat",
+    "row": 3,
+    "difficulty": 0.4375,
+    "offset": [
+      27.0,
+      0.0
+    ],
+    "spawn": [
+      31.0,
+      4.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "flat",
+    "row": 4,
+    "difficulty": 0.5625,
+    "offset": [
+      36.0,
+      0.0
+    ],
+    "spawn": [
+      40.0,
+      4.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "flat",
+    "row": 5,
+    "difficulty": 0.6875,
+    "offset": [
+      45.0,
+      0.0
+    ],
+    "spawn": [
+      49.0,
+      4.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "flat",
+    "row": 6,
+    "difficulty": 0.8125,
+    "offset": [
+      54.0,
+      0.0
+    ],
+    "spawn": [
+      58.0,
+      4.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "flat",
+    "row": 7,
+    "difficulty": 0.9375,
+    "offset": [
+      63.0,
+      0.0
+    ],
+    "spawn": [
+      67.0,
+      4.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "up_one",
+    "row": 0,
+    "difficulty": 0.0625,
+    "offset": [
+      0.0,
+      9.0
+    ],
+    "spawn": [
+      0.8,
+      13.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "up_one",
+    "row": 1,
+    "difficulty": 0.1875,
+    "offset": [
+      9.0,
+      9.0
+    ],
+    "spawn": [
+      9.8,
+      13.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "up_one",
+    "row": 2,
+    "difficulty": 0.3125,
+    "offset": [
+      18.0,
+      9.0
+    ],
+    "spawn": [
+      18.8,
+      13.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "up_one",
+    "row": 3,
+    "difficulty": 0.4375,
+    "offset": [
+      27.0,
+      9.0
+    ],
+    "spawn": [
+      27.8,
+      13.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "up_one",
+    "row": 4,
+    "difficulty": 0.5625,
+    "offset": [
+      36.0,
+      9.0
+    ],
+    "spawn": [
+      36.8,
+      13.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "up_one",
+    "row": 5,
+    "difficulty": 0.6875,
+    "offset": [
+      45.0,
+      9.0
+    ],
+    "spawn": [
+      45.8,
+      13.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "up_one",
+    "row": 6,
+    "difficulty": 0.8125,
+    "offset": [
+      54.0,
+      9.0
+    ],
+    "spawn": [
+      54.8,
+      13.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "up_one",
+    "row": 7,
+    "difficulty": 0.9375,
+    "offset": [
+      63.0,
+      9.0
+    ],
+    "spawn": [
+      63.8,
+      13.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "down_one",
+    "row": 0,
+    "difficulty": 0.0625,
+    "offset": [
+      0.0,
+      18.0
+    ],
+    "spawn": [
+      0.8,
+      22.0,
+      0.03375
+    ]
+  },
+  {
+    "profile": "down_one",
+    "row": 1,
+    "difficulty": 0.1875,
+    "offset": [
+      9.0,
+      18.0
+    ],
+    "spawn": [
+      9.8,
+      22.0,
+      0.06125
+    ]
+  },
+  {
+    "profile": "down_one",
+    "row": 2,
+    "difficulty": 0.3125,
+    "offset": [
+      18.0,
+      18.0
+    ],
+    "spawn": [
+      18.8,
+      22.0,
+      0.08875000000000001
+    ]
+  },
+  {
+    "profile": "down_one",
+    "row": 3,
+    "difficulty": 0.4375,
+    "offset": [
+      27.0,
+      18.0
+    ],
+    "spawn": [
+      27.8,
+      22.0,
+      0.11625
+    ]
+  },
+  {
+    "profile": "down_one",
+    "row": 4,
+    "difficulty": 0.5625,
+    "offset": [
+      36.0,
+      18.0
+    ],
+    "spawn": [
+      36.8,
+      22.0,
+      0.14375
+    ]
+  },
+  {
+    "profile": "down_one",
+    "row": 5,
+    "difficulty": 0.6875,
+    "offset": [
+      45.0,
+      18.0
+    ],
+    "spawn": [
+      45.8,
+      22.0,
+      0.17124999999999999
+    ]
+  },
+  {
+    "profile": "down_one",
+    "row": 6,
+    "difficulty": 0.8125,
+    "offset": [
+      54.0,
+      18.0
+    ],
+    "spawn": [
+      54.8,
+      22.0,
+      0.19874999999999998
+    ]
+  },
+  {
+    "profile": "down_one",
+    "row": 7,
+    "difficulty": 0.9375,
+    "offset": [
+      63.0,
+      18.0
+    ],
+    "spawn": [
+      63.8,
+      22.0,
+      0.22624999999999998
+    ]
+  },
+  {
+    "profile": "mixed_one",
+    "row": 0,
+    "difficulty": 0.0625,
+    "offset": [
+      0.0,
+      27.0
+    ],
+    "spawn": [
+      0.8,
+      31.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_one",
+    "row": 1,
+    "difficulty": 0.1875,
+    "offset": [
+      9.0,
+      27.0
+    ],
+    "spawn": [
+      9.8,
+      31.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_one",
+    "row": 2,
+    "difficulty": 0.3125,
+    "offset": [
+      18.0,
+      27.0
+    ],
+    "spawn": [
+      18.8,
+      31.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_one",
+    "row": 3,
+    "difficulty": 0.4375,
+    "offset": [
+      27.0,
+      27.0
+    ],
+    "spawn": [
+      27.8,
+      31.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_one",
+    "row": 4,
+    "difficulty": 0.5625,
+    "offset": [
+      36.0,
+      27.0
+    ],
+    "spawn": [
+      36.8,
+      31.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_one",
+    "row": 5,
+    "difficulty": 0.6875,
+    "offset": [
+      45.0,
+      27.0
+    ],
+    "spawn": [
+      45.8,
+      31.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_one",
+    "row": 6,
+    "difficulty": 0.8125,
+    "offset": [
+      54.0,
+      27.0
+    ],
+    "spawn": [
+      54.8,
+      31.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_one",
+    "row": 7,
+    "difficulty": 0.9375,
+    "offset": [
+      63.0,
+      27.0
+    ],
+    "spawn": [
+      63.8,
+      31.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_fast",
+    "row": 0,
+    "difficulty": 0.0625,
+    "offset": [
+      0.0,
+      36.0
+    ],
+    "spawn": [
+      0.8,
+      40.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_fast",
+    "row": 1,
+    "difficulty": 0.1875,
+    "offset": [
+      9.0,
+      36.0
+    ],
+    "spawn": [
+      9.8,
+      40.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_fast",
+    "row": 2,
+    "difficulty": 0.3125,
+    "offset": [
+      18.0,
+      36.0
+    ],
+    "spawn": [
+      18.8,
+      40.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_fast",
+    "row": 3,
+    "difficulty": 0.4375,
+    "offset": [
+      27.0,
+      36.0
+    ],
+    "spawn": [
+      27.8,
+      40.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_fast",
+    "row": 4,
+    "difficulty": 0.5625,
+    "offset": [
+      36.0,
+      36.0
+    ],
+    "spawn": [
+      36.8,
+      40.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_fast",
+    "row": 5,
+    "difficulty": 0.6875,
+    "offset": [
+      45.0,
+      36.0
+    ],
+    "spawn": [
+      45.8,
+      40.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_fast",
+    "row": 6,
+    "difficulty": 0.8125,
+    "offset": [
+      54.0,
+      36.0
+    ],
+    "spawn": [
+      54.8,
+      40.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_fast",
+    "row": 7,
+    "difficulty": 0.9375,
+    "offset": [
+      63.0,
+      36.0
+    ],
+    "spawn": [
+      63.8,
+      40.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "up_two",
+    "row": 0,
+    "difficulty": 0.0625,
+    "offset": [
+      0.0,
+      45.0
+    ],
+    "spawn": [
+      0.8,
+      49.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "up_two",
+    "row": 1,
+    "difficulty": 0.1875,
+    "offset": [
+      9.0,
+      45.0
+    ],
+    "spawn": [
+      9.8,
+      49.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "up_two",
+    "row": 2,
+    "difficulty": 0.3125,
+    "offset": [
+      18.0,
+      45.0
+    ],
+    "spawn": [
+      18.8,
+      49.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "up_two",
+    "row": 3,
+    "difficulty": 0.4375,
+    "offset": [
+      27.0,
+      45.0
+    ],
+    "spawn": [
+      27.8,
+      49.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "up_two",
+    "row": 4,
+    "difficulty": 0.5625,
+    "offset": [
+      36.0,
+      45.0
+    ],
+    "spawn": [
+      36.8,
+      49.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "up_two",
+    "row": 5,
+    "difficulty": 0.6875,
+    "offset": [
+      45.0,
+      45.0
+    ],
+    "spawn": [
+      45.8,
+      49.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "up_two",
+    "row": 6,
+    "difficulty": 0.8125,
+    "offset": [
+      54.0,
+      45.0
+    ],
+    "spawn": [
+      54.8,
+      49.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "up_two",
+    "row": 7,
+    "difficulty": 0.9375,
+    "offset": [
+      63.0,
+      45.0
+    ],
+    "spawn": [
+      63.8,
+      49.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "down_two",
+    "row": 0,
+    "difficulty": 0.0625,
+    "offset": [
+      0.0,
+      54.0
+    ],
+    "spawn": [
+      0.8,
+      58.0,
+      0.0675
+    ]
+  },
+  {
+    "profile": "down_two",
+    "row": 1,
+    "difficulty": 0.1875,
+    "offset": [
+      9.0,
+      54.0
+    ],
+    "spawn": [
+      9.8,
+      58.0,
+      0.1225
+    ]
+  },
+  {
+    "profile": "down_two",
+    "row": 2,
+    "difficulty": 0.3125,
+    "offset": [
+      18.0,
+      54.0
+    ],
+    "spawn": [
+      18.8,
+      58.0,
+      0.17750000000000002
+    ]
+  },
+  {
+    "profile": "down_two",
+    "row": 3,
+    "difficulty": 0.4375,
+    "offset": [
+      27.0,
+      54.0
+    ],
+    "spawn": [
+      27.8,
+      58.0,
+      0.2325
+    ]
+  },
+  {
+    "profile": "down_two",
+    "row": 4,
+    "difficulty": 0.5625,
+    "offset": [
+      36.0,
+      54.0
+    ],
+    "spawn": [
+      36.8,
+      58.0,
+      0.2875
+    ]
+  },
+  {
+    "profile": "down_two",
+    "row": 5,
+    "difficulty": 0.6875,
+    "offset": [
+      45.0,
+      54.0
+    ],
+    "spawn": [
+      45.8,
+      58.0,
+      0.34249999999999997
+    ]
+  },
+  {
+    "profile": "down_two",
+    "row": 6,
+    "difficulty": 0.8125,
+    "offset": [
+      54.0,
+      54.0
+    ],
+    "spawn": [
+      54.8,
+      58.0,
+      0.39749999999999996
+    ]
+  },
+  {
+    "profile": "down_two",
+    "row": 7,
+    "difficulty": 0.9375,
+    "offset": [
+      63.0,
+      54.0
+    ],
+    "spawn": [
+      63.8,
+      58.0,
+      0.45249999999999996
+    ]
+  },
+  {
+    "profile": "mixed_two",
+    "row": 0,
+    "difficulty": 0.0625,
+    "offset": [
+      0.0,
+      63.0
+    ],
+    "spawn": [
+      0.8,
+      67.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_two",
+    "row": 1,
+    "difficulty": 0.1875,
+    "offset": [
+      9.0,
+      63.0
+    ],
+    "spawn": [
+      9.8,
+      67.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_two",
+    "row": 2,
+    "difficulty": 0.3125,
+    "offset": [
+      18.0,
+      63.0
+    ],
+    "spawn": [
+      18.8,
+      67.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_two",
+    "row": 3,
+    "difficulty": 0.4375,
+    "offset": [
+      27.0,
+      63.0
+    ],
+    "spawn": [
+      27.8,
+      67.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_two",
+    "row": 4,
+    "difficulty": 0.5625,
+    "offset": [
+      36.0,
+      63.0
+    ],
+    "spawn": [
+      36.8,
+      67.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_two",
+    "row": 5,
+    "difficulty": 0.6875,
+    "offset": [
+      45.0,
+      63.0
+    ],
+    "spawn": [
+      45.8,
+      67.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_two",
+    "row": 6,
+    "difficulty": 0.8125,
+    "offset": [
+      54.0,
+      63.0
+    ],
+    "spawn": [
+      54.8,
+      67.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "mixed_two",
+    "row": 7,
+    "difficulty": 0.9375,
+    "offset": [
+      63.0,
+      63.0
+    ],
+    "spawn": [
+      63.8,
+      67.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "grid",
+    "row": 0,
+    "difficulty": 0.0625,
+    "offset": [
+      0.0,
+      72.0
+    ],
+    "spawn": [
+      0.8,
+      76.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "grid",
+    "row": 1,
+    "difficulty": 0.1875,
+    "offset": [
+      9.0,
+      72.0
+    ],
+    "spawn": [
+      9.8,
+      76.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "grid",
+    "row": 2,
+    "difficulty": 0.3125,
+    "offset": [
+      18.0,
+      72.0
+    ],
+    "spawn": [
+      18.8,
+      76.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "grid",
+    "row": 3,
+    "difficulty": 0.4375,
+    "offset": [
+      27.0,
+      72.0
+    ],
+    "spawn": [
+      27.8,
+      76.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "grid",
+    "row": 4,
+    "difficulty": 0.5625,
+    "offset": [
+      36.0,
+      72.0
+    ],
+    "spawn": [
+      36.8,
+      76.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "grid",
+    "row": 5,
+    "difficulty": 0.6875,
+    "offset": [
+      45.0,
+      72.0
+    ],
+    "spawn": [
+      45.8,
+      76.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "grid",
+    "row": 6,
+    "difficulty": 0.8125,
+    "offset": [
+      54.0,
+      72.0
+    ],
+    "spawn": [
+      54.8,
+      76.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "grid",
+    "row": 7,
+    "difficulty": 0.9375,
+    "offset": [
+      63.0,
+      72.0
+    ],
+    "spawn": [
+      63.8,
+      76.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "slope",
+    "row": 0,
+    "difficulty": 0.0625,
+    "offset": [
+      0.0,
+      81.0
+    ],
+    "spawn": [
+      0.8,
+      85.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "slope",
+    "row": 1,
+    "difficulty": 0.1875,
+    "offset": [
+      9.0,
+      81.0
+    ],
+    "spawn": [
+      9.8,
+      85.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "slope",
+    "row": 2,
+    "difficulty": 0.3125,
+    "offset": [
+      18.0,
+      81.0
+    ],
+    "spawn": [
+      18.8,
+      85.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "slope",
+    "row": 3,
+    "difficulty": 0.4375,
+    "offset": [
+      27.0,
+      81.0
+    ],
+    "spawn": [
+      27.8,
+      85.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "slope",
+    "row": 4,
+    "difficulty": 0.5625,
+    "offset": [
+      36.0,
+      81.0
+    ],
+    "spawn": [
+      36.8,
+      85.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "slope",
+    "row": 5,
+    "difficulty": 0.6875,
+    "offset": [
+      45.0,
+      81.0
+    ],
+    "spawn": [
+      45.8,
+      85.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "slope",
+    "row": 6,
+    "difficulty": 0.8125,
+    "offset": [
+      54.0,
+      81.0
+    ],
+    "spawn": [
+      54.8,
+      85.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "slope",
+    "row": 7,
+    "difficulty": 0.9375,
+    "offset": [
+      63.0,
+      81.0
+    ],
+    "spawn": [
+      63.8,
+      85.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "rough",
+    "row": 0,
+    "difficulty": 0.0625,
+    "offset": [
+      0.0,
+      90.0
+    ],
+    "spawn": [
+      0.8,
+      94.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "rough",
+    "row": 1,
+    "difficulty": 0.1875,
+    "offset": [
+      9.0,
+      90.0
+    ],
+    "spawn": [
+      9.8,
+      94.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "rough",
+    "row": 2,
+    "difficulty": 0.3125,
+    "offset": [
+      18.0,
+      90.0
+    ],
+    "spawn": [
+      18.8,
+      94.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "rough",
+    "row": 3,
+    "difficulty": 0.4375,
+    "offset": [
+      27.0,
+      90.0
+    ],
+    "spawn": [
+      27.8,
+      94.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "rough",
+    "row": 4,
+    "difficulty": 0.5625,
+    "offset": [
+      36.0,
+      90.0
+    ],
+    "spawn": [
+      36.8,
+      94.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "rough",
+    "row": 5,
+    "difficulty": 0.6875,
+    "offset": [
+      45.0,
+      90.0
+    ],
+    "spawn": [
+      45.8,
+      94.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "rough",
+    "row": 6,
+    "difficulty": 0.8125,
+    "offset": [
+      54.0,
+      90.0
+    ],
+    "spawn": [
+      54.8,
+      94.0,
+      0.0
+    ]
+  },
+  {
+    "profile": "rough",
+    "row": 7,
+    "difficulty": 0.9375,
+    "offset": [
+      63.0,
+      90.0
+    ],
+    "spawn": [
+      63.8,
+      94.0,
+      0.0
+    ]
+  }
+]

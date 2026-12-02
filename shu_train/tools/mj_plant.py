@@ -22,7 +22,15 @@ def _delay_range(fixed: int | None, training_range: list[int]) -> tuple[int, int
 
 
 class MJPlant:
-    def __init__(self, xml_path: str | Path, robot_path: str | Path, policy_path: str | Path, seed: int = 42):
+    def __init__(
+        self,
+        xml_path: str | Path,
+        robot_path: str | Path,
+        policy_path: str | Path,
+        seed: int = 42,
+        *,
+        scut_map: bool = False,
+    ):
         robot, policy = load_robot(robot_path), load_policy(policy_path)
         raw = yaml.safe_load(Path(robot_path).read_text(encoding="utf-8"))
         meta = yaml.safe_load(Path(policy_path).read_text(encoding="utf-8"))
@@ -53,6 +61,10 @@ class MJPlant:
         ground.rgba = [0.8, 0.82, 0.85, 1.0]
         ground.group = 0
         ground.friction[0] = shared["ground_material"]["dynamic_friction"]
+        if scut_map:
+            from shu_train.tools.mj_scut_map import apply_scut_map
+
+            apply_scut_map(spec)
         model = self.model = spec.compile()
         self.data = mj.MjData(model)
         active = [model.joint(n).id for n in asset["active_joint_names"]]
@@ -123,10 +135,12 @@ class MJPlant:
         )
         self.reset()
 
-    def reset(self) -> None:
-        """Start upright at the configured closed-chain pose with empty action history."""
+    def reset(self, *, qpos: np.ndarray | None = None, qvel: np.ndarray | None = None) -> None:
+        """Reset at the supplied complete MJ pose before seeding motor and sensor histories."""
         mj.mj_resetData(self.model, self.data)
-        self.data.qpos[:] = self._initial_q
+        self.data.qpos[:] = self._initial_q if qpos is None else qpos
+        if qvel is not None:
+            self.data.qvel[:] = qvel
         self.model.dof_frictionloss[self._v] = self._static
         mj.mj_forward(self.model, self.data)
         self._dynamics.reset([0], self._tensor_at(self.data.qpos, self._q), randomize=False)
