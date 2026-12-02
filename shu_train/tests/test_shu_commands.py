@@ -207,6 +207,17 @@ def test_zero_wz_segments_clear_previous_turn_on_first_tick(kind):
     assert c.value[0, 0].item() == pytest.approx(0.0 if kind == STAND else -0.02)
 
 
+@pytest.mark.parametrize("rate", ["step", 200.0])
+def test_turn_issues_exact_tiny_positive_target_after_negative_turn(rate):
+    c = ShuCommands.for_mixed(settings(TURN, wz_range_rad_s=(-1.0, -1.0), angular_slew_rad_s2=rate), 1, "cpu")
+    c.reset(torch.tensor([0]))
+    ordinary(c)
+    assert c.value[0, 2].item() == -1.0
+    c.target[0, 2] = 1e-9
+    ordinary(c)
+    assert c.wz_active.item() and c.value[0, 2] == c.target[0, 2] > 0
+
+
 def test_air_limit_by_birth_age_not_contact_or_drive_no_freeze_other_groups():
     c = ShuCommands.for_mixed(
         settings(

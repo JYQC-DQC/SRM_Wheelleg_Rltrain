@@ -72,6 +72,7 @@ def test_mixed_signed_horizontal_speed_and_zero_wz_on_route_and_free_terrain():
     s["vx_active"] = s["vx_cmd"] != 0
     s["angular_velocity"][:, 2] = s["yaw"].new_tensor([0.4, 0.4, 0.0, 0.25])
     s["height_error"][:3] = 0.1
+    width = p["wz_tol_max"] * 0.20 / (p["wz_tol_knee"] + 0.20)
     pyramid = torch.tensor([True, True, True, False])
     terms = shu_reward_terms(s, torch.full((4,), DRIVE), p, _DT, terrain_masks=(pyramid, pyramid))
     assert_rates(
@@ -80,6 +81,7 @@ def test_mixed_signed_horizontal_speed_and_zero_wz_on_route_and_free_terrain():
         lin_vel_error=[0, expm1(-4 / 2.5), 0, 0],
         track_ang_vel=[0, 0, 0, 0],
         ang_vel_error=[expm1(-0.16), expm1(-0.16), 0, expm1(-(0.25**2))],
+        zero_yaw_error=[expm1(-((0.4 / width) ** 2))] * 2 + [0, expm1(-((0.25 / width) ** 2))],
         stand_still=[0, 0, -0.7, 0],
     )
 

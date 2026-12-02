@@ -7,6 +7,7 @@ from math import ceil, floor, isfinite, pi
 import torch
 
 from .shu_curriculum import BRAKE_REVERSE, COMBINED, DASH, N_KINDS, STRAIGHT, TURN, FlatCommandCurriculum
+from .tensor_ops import slew_yaw_rate
 from .training import command_rate, mutable
 
 Criterion = Callable[[torch.Tensor, torch.Tensor, torch.Tensor], torch.Tensor]
@@ -283,7 +284,9 @@ class ShuCommands:
         self.vx_active[ids] = torch.where(route, route_open, moving) & ~rise
         self.wz_active[ids] = turning & ~rise & ~route
         prev = self._previous[ids]
-        cmd = prev + (self.target[ids] - prev).clamp(-self._rates, self._rates)
+        target = self.target[ids]
+        cmd = prev + (target - prev).clamp(-self._rates, self._rates)
+        cmd[:, 2] = slew_yaw_rate(prev[:, 2], target[:, 2], self._rates[2])
         # A straight segment starts at zero yaw rate even immediately after a turn.
         cmd[:, 2].masked_fill_(~self.wz_active[ids], 0.0)
         air = self._air_limit[ids]

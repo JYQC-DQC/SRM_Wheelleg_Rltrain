@@ -71,6 +71,7 @@ training:
     vx_tol_knee: 0.625
     wz_tol_max: 0.50
     wz_tol_knee: 0.625
+    wz_tol_reference_rad_s: 0.20  # tau(0.20) floors the active bonus width and sets the zero-yaw tight width
     vx_error_sigma: 2.5
     wz_error_sigma: 2.5
     height_wide_weight: 1.0

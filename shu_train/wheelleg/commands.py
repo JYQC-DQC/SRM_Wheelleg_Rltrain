@@ -1,7 +1,7 @@
 import torch
 
 from .tasks import TASKS
-from .tensor_ops import rotate_xy, slew
+from .tensor_ops import rotate_xy, slew, slew_yaw_rate
 from .training import SPIN_SIM_LIMIT_RAD_S, TrainingConfig, command_rate
 
 
@@ -98,6 +98,8 @@ class Commands:
         self._resample(((self.remaining <= 0) & ~frozen).nonzero().flatten())
         self._resample_height(((self.height_remaining <= 0) & ~frozen).nonzero().flatten())
         motion = slew(self.value, self.target, self.rates, dt)
+        if self.family == "p2":
+            motion[:, 2] = slew_yaw_rate(self.value[:, 2], self.target[:, 2], self.rates[2] * dt)
         # P3 keeps one motion target per episode, but issued speed must keep slewing during the jump.
         self.value = motion if self.family == "p3" else torch.where(frozen[:, None], self.value, motion)
         issued = torch.where(frozen[:, None], self.height, self.target_height)

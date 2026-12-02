@@ -320,6 +320,7 @@ def make_runtime(runtime, stage, proof=None):
         vx_tol_knee=0.5,
         wz_tol_max=0.5,
         wz_tol_knee=0.5,
+        wz_tol_reference_rad_s=0.20,
         vx_error_sigma=2.5,
         wz_error_sigma=2.5,
         height_wide_weight=1.0,
@@ -554,6 +555,7 @@ def test_flat_observation_keeps_straight_wz_zero_as_measured_yaw_drifts(runtime)
     terms = e.shu.rewards(e._measure())
     assert not terms["track_ang_vel"][driving].any()
     assert (terms["ang_vel_error"][driving] < 0).all()
+    assert (terms["zero_yaw_error"][driving] < terms["ang_vel_error"][driving]).all()
 
 
 def test_flat_first_reset_and_landing_checkpoint_gate(runtime, tmp_path):

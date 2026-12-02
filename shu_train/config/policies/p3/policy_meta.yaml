@@ -63,6 +63,7 @@ training:
     vx_tol_knee: 0.625
     wz_tol_max: 0.50
     wz_tol_knee: 0.625
+    wz_tol_reference_rad_s: 0.20  # tau(0.20) sets the zero-yaw tight width off the jump interval
     vx_error_sigma: 2.5
     wz_error_sigma: 2.5
     height_gate_shape: 2.0
@@ -73,6 +74,7 @@ training:
     track_lin_vel: 1.0
     lin_vel_error: -1.0
     ang_vel_error: -1.0
+    zero_yaw_error: -1.0
     track_height: 1.0
     orientation: -1.0
     vertical_velocity: -1.0

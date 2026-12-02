@@ -23,6 +23,20 @@ def motion_bonus(target, error, maximum, knee):
     return torch.where(speed > 0, torch.exp(-(relative * ((knee + speed) / maximum)).square()), 0.0)
 
 
+def _yaw_tolerance(speed, p):
+    return p["wz_tol_max"] * speed / (p["wz_tol_knee"] + speed)
+
+
+def yaw_motion_bonus(target: torch.Tensor, error: torch.Tensor, p: Mapping) -> torch.Tensor:
+    # Widen the reward kernel, not the issued target or its signed error.
+    speed = target.abs().clamp_min(p["wz_tol_reference_rad_s"])
+    return torch.where(target != 0, torch.exp(-(error / _yaw_tolerance(speed, p)).square()), 0.0)
+
+
+def zero_yaw_cost(wz: torch.Tensor, p: Mapping) -> torch.Tensor:
+    return -torch.expm1(-(wz / _yaw_tolerance(p["wz_tol_reference_rad_s"], p)).square())
+
+
 def motion_height_factor(h_error, shape):
     u = ((h_error.abs() - 0.02) / 0.06).clamp(0.0, 1.0)
     k = torch.as_tensor(shape, device=u.device, dtype=u.dtype)
@@ -101,8 +115,8 @@ def shu_reward_terms(
         height_wide_weight: initial wide-kernel weight >= 0; height_gate_shape: positive exponent shape.
         vx_tol_max, vx_tol_knee, wz_tol_max, wz_tol_knee: positive active tracking tolerance
             parameters in the axis units, for tol(|cmd|) = max * |cmd| / (knee + |cmd|).
+        wz_tol_reference_rad_s: speed at which to evaluate the yaw tolerance floor and zero-yaw tight width.
         vx_error_sigma, wz_error_sigma: positive broad error-kernel denominators (axis units squared).
-            Inactive yaw rate tracks zero with the error penalty only.
     """
     drive, air, catch, rise = (phase == value for value in (DRIVE, AIR, CATCH, RISE))
     drop = air | catch
@@ -121,7 +135,8 @@ def shu_reward_terms(
     horizontal_l1 = forward.abs() + (vy_w * cy - vx_w * sy).abs()
     vx_error = forward - s["vx_cmd"]
     wx, wy, wz = s["angular_velocity"].unbind(-1)
-    wz_error = wz - torch.where(wz_active & ~rise, s["wz_cmd"], 0.0)
+    wz_target = torch.where(wz_active & ~rise, s["wz_cmd"], 0.0)
+    wz_error = wz - wz_target
     one = torch.ones_like(vz_w)
     steady_scale = torch.where(rise, 0.5, one)
 
@@ -153,9 +168,6 @@ def shu_reward_terms(
         height_gate = torch.where(pyramid, 1.0, height_gate)
         fork_threshold = fork_threshold & ~pyramid
 
-    def tracking(axis: str, target: torch.Tensor, error: torch.Tensor) -> torch.Tensor:
-        return motion_bonus(target, error, p[f"{axis}_tol_max"], p[f"{axis}_tol_knee"]) * height_gate
-
     dx = s["wheel_x_b"][:, 0] - s["wheel_x_b"][:, 1]
     leg_contact, other_contact = s["leg_or_guide_contact"], s["other_undesired_contact"]
     contact_rate = torch.where(
@@ -182,14 +194,21 @@ def shu_reward_terms(
         ):
             diagnostics[name] = (value, value, drive, torch.zeros_like(drive))
     return {
-        "track_lin_vel": paid("track_lin_vel", tracking("vx", s["vx_cmd"], vx_error), drive & vx_active),
+        "track_lin_vel": paid(
+            "track_lin_vel",
+            motion_bonus(s["vx_cmd"], vx_error, p["vx_tol_max"], p["vx_tol_knee"]) * height_gate,
+            drive & vx_active,
+        ),
         "lin_vel_error": paid(
             "lin_vel_error", torch.expm1(-vx_error.square() / p["vx_error_sigma"]), drive & vx_active
         ),
-        "track_ang_vel": paid("track_ang_vel", tracking("wz", s["wz_cmd"], wz_error), drive & wz_active),
+        "track_ang_vel": paid(
+            "track_ang_vel", yaw_motion_bonus(wz_target, wz_error, p) * height_gate, drive & wz_active
+        ),
         "ang_vel_error": paid(
             "ang_vel_error", torch.expm1(-wz_error.square() / p["wz_error_sigma"]), drive | rise, scale=steady_scale
         ),
+        "zero_yaw_error": paid("zero_yaw_error", -zero_yaw_cost(wz, p), drive & (wz_target == 0)),
         "stand_still": paid("stand_still", -horizontal_l1, (drive & ~vx_active) | rise, scale=steady_scale),
         "track_height": paid("track_height", height, drive),
         "vertical_velocity": paid("vertical_velocity", vertical_rate, drive | drop),

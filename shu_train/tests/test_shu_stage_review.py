@@ -2,6 +2,7 @@
 
 import ast
 from dataclasses import replace
+from math import exp, expm1
 from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest.mock import Mock
@@ -208,6 +209,50 @@ def test_specialists_inherit_ground_rewards_and_height_step(env_methods, task):
         env_methods._get_rewards(e)
         assert e.reward_sums["vertical_velocity"].item() == e.reward_sums["track_height"].item() == 0
         assert e.reward_sums["action_smoothness_leg"].item() == pytest.approx(-0.0008)
+
+
+def test_p2_tiny_spin_uses_real_target_and_only_active_bonus_gets_wider(env_methods):
+    e = fake_env("p2-spin")
+    weights = e.training.settings["rewards"]
+    weights.update({key: 0 for key, weight in weights.items() if weight is None})
+    c = e.commands
+    c.value[0, 2] = -1.0
+    c.target[0, 2] = 1e-9
+    c.step(1.5, torch.tensor([False]))
+    assert c.value[0, 2] == c.target[0, 2] > 0
+    width = 0.5 * 0.20 / (0.625 + 0.20)
+    e.robot.data.root_ang_vel_b[0, 2] = c.value[0, 2] + width
+    for target, height_error, bonus in ((1e-9, 0.0, exp(-1)), (1e-9, 0.1, 0), (0, 0.0, 0)):
+        c.value[0, 2] = target
+        e.state = env_methods._measure(e)
+        e.state.update(terminated=torch.tensor([False]), height_error=torch.tensor([height_error]))
+        e.reward_sums.clear()
+        env_methods._get_rewards(e)
+        assert e.reward_sums["track_ang_vel"].item() == pytest.approx(bonus * e.step_dt)
+        assert e.reward_sums["ang_vel_error"].item() == pytest.approx(expm1(-(width**2) / 2.5) * e.step_dt)
+        assert "zero_yaw_error" not in e.reward_sums
+
+
+@pytest.mark.parametrize("task", ["p3-jump", "p3-tunnel"])
+def test_p3_zero_yaw_tight_cost_only_outside_specialist_interval(env_methods, task):
+    e = fake_env(task)
+    weights = e.training.settings["rewards"]
+    weights.update({key: 0 for key, weight in weights.items() if weight is None})
+    e.training.stage.update(flight_tracking_scale=0.5, jump_smooth_scale=0.4)
+    width = 0.5 * 0.20 / (0.625 + 0.20)
+    e.robot.data.root_ang_vel_b[0, 2] = -width
+    # The final jump step remains specialized even after JumpEvent.active clears.
+    for interval, flight, expected in ((False, False, expm1(-1)), (True, True, 0), (True, False, 0)):
+        e.jump_interval = torch.tensor([interval])
+        e.jump.active.fill_(flight)
+        e.jump.took_off.fill_(flight)
+        e.state = env_methods._measure(e)
+        e.state.update(terminated=torch.tensor([False]), height_error=torch.tensor([0.1]))
+        e.reward_sums.clear()
+        env_methods._get_rewards(e)
+        assert e.reward_sums["zero_yaw_error"].item() == pytest.approx(expected * e.step_dt)
+        broad = expm1(-(width**2) / 2.5) * (0.5 if flight else 1.0)
+        assert e.reward_sums["ang_vel_error"].item() == pytest.approx(broad * e.step_dt)
 
 
 def sample_interval(env_methods, env, supports):

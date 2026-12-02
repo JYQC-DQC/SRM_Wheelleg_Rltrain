@@ -45,6 +45,7 @@ def inputs(n, dtype=torch.float64):
         "vx_tol_knee": 0.5,
         "wz_tol_max": 0.6,
         "wz_tol_knee": 1.0,
+        "wz_tol_reference_rad_s": 0.20,
         "vx_error_sigma": 2.5,
         "wz_error_sigma": 1.0,
     }
@@ -214,6 +215,30 @@ def test_zero_axes_use_segment_masks_and_signed_tiny_commands():
     changed = shu_reward_terms(state, torch.full((4,), DRIVE), p, _DT)
     for name, value in terms.items():
         torch.testing.assert_close(changed[name][:2], value[:2])
+
+
+def test_yaw_tolerance_floors_only_the_active_bonus_and_zero_cost_keeps_its_own_phase_gate():
+    state, p = inputs(11)
+    p.update(wz_tol_max=0.5, wz_tol_knee=0.625)
+    width = 0.5 * 0.20 / (0.625 + 0.20)
+    assert width == pytest.approx(0.121212, abs=2e-7)
+    tiny = 1e-9
+    state["wz_active"][:5] = True
+    state["wz_cmd"][:5] = state["wz_cmd"].new_tensor([tiny, -tiny, 0.20, 1.0, tiny])
+    state["angular_velocity"][:, 2] = state["wz_cmd"] + width
+    state["height_error"][[4, 6]] = 0.08
+    phase = torch.tensor([DRIVE] * 7 + [AIR, CATCH, RISE, RELEASE])
+    diagnostics = {}
+    terms = shu_reward_terms(state, phase, p, _DT, diagnostics=diagnostics)
+    above_floor = math.exp(-((width / (0.5 / 1.625)) ** 2))
+    tight, broad = math.expm1(-1.0), math.expm1(-(width**2))
+    assert_rates(
+        terms,
+        track_ang_vel=[math.exp(-1.0)] * 3 + [above_floor] + [0] * 7,
+        ang_vel_error=[broad] * 7 + [0, 0, broad / 2, 0],
+        zero_yaw_error=[0] * 5 + [tight, tight] + [0] * 4,
+    )
+    assert diagnostics["zero_yaw_error"][2].tolist() == [False] * 5 + [True] * 2 + [False] * 4
 
 
 def test_straight_penalizes_real_yaw_rate_at_any_yaw_and_turn_tracks_signed_target():

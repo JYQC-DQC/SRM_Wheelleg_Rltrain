@@ -98,6 +98,12 @@ def slew(current: torch.Tensor, target: torch.Tensor, rate: torch.Tensor | float
     return current + (target - current).clamp(-rate * dt, rate * dt)
 
 
+def slew_yaw_rate(current: torch.Tensor, target: torch.Tensor, max_step: torch.Tensor) -> torch.Tensor:
+    delta = target - current
+    # Avoid cancellation rounding a tiny signed target to zero when it is within reach.
+    return torch.where(delta.abs() <= max_step, target, current + delta.clamp(-max_step, max_step))
+
+
 def heading_forward_velocity(velocity_w: torch.Tensor, yaw: torch.Tensor) -> torch.Tensor:
     """Signed ground-plane speed along the actual chassis heading; independent of pitch and vertical velocity."""
     return velocity_w[:, 0] * yaw.cos() + velocity_w[:, 1] * yaw.sin()

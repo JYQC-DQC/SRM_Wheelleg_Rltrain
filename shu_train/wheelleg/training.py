@@ -52,11 +52,11 @@ def null_fields(value, prefix: str) -> list[str]:
 
 # Only configuration inputs: per-step velocity/height estimates and hard joint limits
 # are supplied to the reward function by the environment, not copied into policy YAML.
+_WZ_TOLERANCE_KEYS = ("wz_tol_max", "wz_tol_knee", "wz_tol_reference_rad_s")
 _SHU_REWARDS = (
     "vx_tol_max",
     "vx_tol_knee",
-    "wz_tol_max",
-    "wz_tol_knee",
+    *_WZ_TOLERANCE_KEYS,
     "vx_error_sigma",
     "wz_error_sigma",
     "height_wide_weight",
@@ -282,6 +282,8 @@ class TrainingConfig:
                 fields = _SHU_SPAWN
             shared["shu_spawn"] = _required(self.shared.get("shu_spawn") or {}, fields)
         else:
+            rewards = settings["reward_parameters"]
+            settings["reward_parameters"] = dict(rewards, **_required(rewards, _WZ_TOLERANCE_KEYS))
             shared.pop("shu_spawn", None)
             shared.pop("shu_reset_map", None)
             asset.pop("shu_leg_reset_joint_names", None)
@@ -483,12 +485,20 @@ def load_training(task: str, robot_path: str | Path, policy_path: str | Path) ->
     bind_direct_files(r, robot_path)
     p = yaml.safe_load(policy_path.read_text(encoding="utf-8"))
     try:
-        if p["policy_family"] != TASKS[task].policy:
+        family = TASKS[task].policy
+        if p["policy_family"] != family:
             raise ValueError(f"{policy_path}: policy_family does not match {task}")
+        settings = p["training"]
+        reward_section = "shu_rewards" if family == "p1" else "reward_parameters"
+        # Pre-change run snapshots omit the new reward settings. Do not migrate commands or checkpoint state.
+        if settings.get(reward_section) is not None:
+            settings[reward_section].setdefault("wz_tol_reference_rad_s", 0.20)
+        if family == "p3":
+            settings["rewards"].setdefault("zero_yaw_error", -1.0)
         if task == "p2-spin":
             # Saved policy YAML may still carry the retired travel-direction reward.
-            p["training"]["rewards"].pop("spin_heading", None)
-            p["training"]["reward_parameters"].pop("spin_heading_sigma", None)
+            settings["rewards"].pop("spin_heading", None)
+            settings["reward_parameters"].pop("spin_heading_sigma", None)
         cfg = TrainingConfig(
             task,
             robot,
@@ -497,7 +507,7 @@ def load_training(task: str, robot_path: str | Path, policy_path: str | Path) ->
             policy_path,
             _freeze(r["asset"]),
             _freeze(r["training"]),
-            _freeze(p["training"]),
+            _freeze(settings),
             _freeze(p["stages"][TASKS[task].stage]),
             flat_recovery_probability=(
                 (p["stages"].get("flat") or {}).get("recovery_probability") if task == "p1-stairs" else None
@@ -913,14 +923,14 @@ def _validate_reset_map(cfg):
 
 def _validate_shu(cfg: TrainingConfig) -> None:
     family = TASKS[cfg.task].policy
-    if family == "p1":
-        rewards = cfg.settings.get("shu_rewards") or {}
-        for key in _SHU_REWARDS:
-            x = rewards.get(key)
-            if x is not None and (
-                type(x) not in (int, float) or not isfinite(x) or x < 0 or (key != "height_wide_weight" and x == 0)
-            ):
-                raise ValueError(f"shu_rewards.{key}: invalid coefficient")
+    section = "shu_rewards" if family == "p1" else "reward_parameters"
+    rewards = cfg.settings.get(section) or {}
+    for key in _SHU_REWARDS if family == "p1" else _WZ_TOLERANCE_KEYS:
+        x = rewards.get(key)
+        if x is not None and (
+            type(x) not in (int, float) or not isfinite(x) or x < 0 or (key != "height_wide_weight" and x == 0)
+        ):
+            raise ValueError(f"{section}.{key}: invalid coefficient")
     if family == "p1":
         for section, keys in (
             ("shu_contact", _SHU_CONTACT),

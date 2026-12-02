@@ -2,7 +2,7 @@
 
 import torch
 
-from .shu_rewards import motion_bonus, motion_height_factor
+from .shu_rewards import motion_bonus, motion_height_factor, yaw_motion_bonus, zero_yaw_cost
 
 
 def track_lin_vel(s, p):
@@ -14,11 +14,15 @@ def lin_vel_error(s, p):
 
 
 def track_ang_vel(s, p):
-    return motion_bonus(s["wz_cmd"], s["angular_error"], p["wz_tol_max"], p["wz_tol_knee"]) * s["motion_bonus_mask"]
+    return yaw_motion_bonus(s["wz_cmd"], s["angular_error"], p) * s["motion_bonus_mask"]
 
 
 def ang_vel_error(s, p):
     return -torch.expm1(-s["angular_error"].square() / p["wz_error_sigma"]) * s["tracking_mask"]
+
+
+def zero_yaw_error(s: dict, p: dict) -> torch.Tensor:
+    return zero_yaw_cost(s["angular_velocity"][:, 2], p) * (s["wz_cmd"] == 0) * s["ground_drive"]
 
 
 def track_height(s, p):
@@ -131,6 +135,7 @@ TERMS = {
         lin_vel_error,
         track_ang_vel,
         ang_vel_error,
+        zero_yaw_error,
         track_height,
         height_error,
         flat_roll,

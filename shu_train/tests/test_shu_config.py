@@ -437,6 +437,7 @@ def test_shu_p3_inherits_ground_recipe_without_inventing_jump_parameters():
             "vx_tol_knee",
             "wz_tol_max",
             "wz_tol_knee",
+            "wz_tol_reference_rad_s",
             "vx_error_sigma",
             "wz_error_sigma",
             "height_gate_shape",
@@ -448,6 +449,24 @@ def test_shu_p3_inherits_ground_recipe_without_inventing_jump_parameters():
     assert training["commands"]["vx_range_m_s"] == flat["commands"]["vx_range_m_s"]
     assert training["rewards"]["jump_landing"] is None and training["rewards"]["tunnel_crossing"] is None
     assert "disturbance" not in training  # no automatic external push on P3
+
+
+@pytest.mark.parametrize("task", list(TASKS))
+def test_legacy_run_yaml_gets_new_yaw_rewards_without_changing_commands(tmp_path, task):
+    family = TASKS[task].policy
+    path = policy(family)
+    data = read(path)
+    settings = data["training"]
+    section = "shu_rewards" if family == "p1" else "reward_parameters"
+    key = "wz_tol_reference_rad_s"
+    assert settings[section].pop(key) == 0.20
+    assert key not in settings["commands"]
+    if family == "p3":
+        assert settings["rewards"].pop("zero_yaw_error") == -1.0
+    current = load_training(task, ROBOT, path)
+    legacy = load_training(task, ROBOT, write(tmp_path / "policy_meta.yaml", data))
+    assert legacy.settings == current.settings
+    assert legacy.policy == current.policy
 
 
 @pytest.mark.parametrize("task", ["p3-jump", "p3-tunnel"])
