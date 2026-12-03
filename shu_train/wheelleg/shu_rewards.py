@@ -209,7 +209,7 @@ def shu_reward_terms(
             "ang_vel_error", torch.expm1(-wz_error.square() / p["wz_error_sigma"]), drive | rise, scale=steady_scale
         ),
         "zero_yaw_error": paid("zero_yaw_error", -zero_yaw_cost(wz, p), drive & (wz_target == 0)),
-        "stand_still": paid("stand_still", -horizontal_l1, (drive & ~vx_active) | rise, scale=steady_scale),
+        "stand_still": paid("stand_still", -1.25 * horizontal_l1, (drive & ~vx_active) | rise, scale=steady_scale),
         "track_height": paid("track_height", height, drive),
         "vertical_velocity": paid("vertical_velocity", vertical_rate, drive | drop),
         "angular_xy": paid("angular_xy", angular_xy_rate, controlled),

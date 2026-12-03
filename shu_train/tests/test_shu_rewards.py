@@ -207,7 +207,7 @@ def test_zero_axes_use_segment_masks_and_signed_tiny_commands():
     terms = shu_reward_terms(state, torch.full((4,), DRIVE), p, _DT)
     torch.testing.assert_close(terms["track_lin_vel"] / _DT, torch.tensor([1, math.exp(-(2.5**2)), 0, 0]))
     torch.testing.assert_close(terms["track_ang_vel"] / _DT, torch.tensor([0.0, 0.0, 1.0, 0.0]))
-    torch.testing.assert_close(terms["stand_still"] / _DT, torch.tensor([0.0, 0.0, -0.4, -0.4]))
+    torch.testing.assert_close(terms["stand_still"] / _DT, torch.tensor([0.0, 0.0, -0.5, -0.5]))
     assert torch.all(terms["ang_vel_error"] == 0)
     assert terms["lin_vel_error"][1] < 0
     assert "lateral_velocity" not in terms
@@ -276,7 +276,7 @@ def test_rise_forces_zero_targets_and_halves_already_clipped_penalties():
     yaw_cost = math.expm1(-0.16)
     assert_rates(
         terms,
-        stand_still=[-1, -0.5, -0.3, -0.15],
+        stand_still=[-1, -0.5, -0.375, -0.1875],
         ang_vel_error=[-1, -0.5, yaw_cost, yaw_cost / 2],
         track_lin_vel=[0] * 4,
         track_ang_vel=[0] * 4,

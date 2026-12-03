@@ -82,7 +82,7 @@ def test_mixed_signed_horizontal_speed_and_zero_wz_on_route_and_free_terrain():
         track_ang_vel=[0, 0, 0, 0],
         ang_vel_error=[expm1(-0.16), expm1(-0.16), 0, expm1(-(0.25**2))],
         zero_yaw_error=[expm1(-((0.4 / width) ** 2))] * 2 + [0, expm1(-((0.25 / width) ** 2))],
-        stand_still=[0, 0, -0.7, 0],
+        stand_still=[0, 0, -0.875, 0],
     )
 
 

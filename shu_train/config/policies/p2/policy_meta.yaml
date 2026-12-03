@@ -80,7 +80,7 @@ training:
     no_fork: -1.0
     no_fork_square: -1.0
     undesired_contact: -2.0
-    stand_still: -1.0
+    stand_still: -1.25
     termination: -4.0
     spin_velocity: null
     spin_speed: null

@@ -57,10 +57,10 @@ training:
     linear_slew_m_s2: step
     angular_slew_rad_s2: step
     segment_probabilities:
-    - 0.1
-    - 0.25
+    - 0.20
+    - 0.20
     - 0.15
-    - 0.25
+    - 0.20
     - 0.1
     - 0.15
     dash_speed_abs_m_s: [2.0, 3.0]  # uniform magnitude; equally likely forward or reverse
