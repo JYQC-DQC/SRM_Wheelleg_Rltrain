@@ -289,7 +289,7 @@ def test_p1_motion_and_delay_contract(task):
     assert commands["segment_duration_s"] == (5.0, 5.0)
     assert commands["height_duration_s"] == (2.0, 6.0)
     assert list(commands["segment_probabilities"]) == [0.20, 0.20, 0.15, 0.20, 0.10, 0.15]
-    assert cfg.settings["control_randomization"]["action_delay_steps"] == (0, 5)
+    assert cfg.settings["control_randomization"]["action_delay_steps"] == (0, 2)
     if task == "p1-flat":
         assert cfg.stage["initial_fraction"] == 0.25
     missing_eval = cfg.missing(evaluation=True)

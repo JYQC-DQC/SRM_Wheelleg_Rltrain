@@ -77,7 +77,7 @@ training:
     height_wide_weight: 1.0
     height_gate_shape: 2.0
   control_randomization:
-    action_delay_steps: [0, 5]  # 500 Hz physics, independently per training episode
+    action_delay_steps: [0, 2]  # 500 Hz physics, independently per training episode
   evaluation:
     action_delay_steps: null  # fixed latency in 500 Hz steps, fill from hardware measurement
     duration_s: 10.0

@@ -438,7 +438,7 @@ training:
         dynamic_friction: [0.10, 0.70]
         restitution: [0.01, 0.10]
     observation_delay_steps: [3, 8]
-    action_delay_steps: [3, 5]
+    action_delay_steps: [0, 2]  # 500 Hz: 0, 2 or 4 ms
     push_interval_s: [5.0, 10.0]
     push_velocity_m_s: 0.25
     external_force_n: 10.0
