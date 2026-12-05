@@ -123,13 +123,13 @@ stages:
       border_width_m: 5.0
       rows: 10
       route:
-        up_height_range_m: [null, null]    # measured non-wheel clearance above stair crest
-        down_height_range_m: [null, null]  # independent lower walking posture; retain landing stroke
+        up_height_range_m: [0.305, 0.3148]  # 23 cm riser + 6.31 cm roller offset + nominal clearance
+        down_height_range_m: [0.1302, 0.3148]  # sample the full flat height envelope on descent
         vx_range_m_s: [0.5, 2.5]  # speed magnitude; reverse descent uses the negative sign
         reverse_descent_share_of_stairs: 0.10
         straight_spawn_probability: 0.50
         max_spawn_yaw_offset_rad: 0.4363323129985824  # +/-25 degrees around forward or backward
-        clearance_m: null  # footprint safety margin for certifying platform entry/exit, NOT a map boundary
+        clearance_m: 0.50  # footprint safety margin for certifying platform entry/exit, NOT a map boundary
       # Absolute shares of all resets. Flat is fixed at 0.30; these must sum to 0.70.
       groups: {rough: 0.05, grid: 0.10, slope: 0.10, stairs: 0.45}
       stair_lip: {height_m: 0.05, width_m: 0.10}  # depth along travel
