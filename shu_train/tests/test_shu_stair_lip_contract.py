@@ -96,7 +96,7 @@ def test_shipped_p1_tower_grid_keeps_every_raised_ring(terrain_module, p1_terrai
         xy = np.abs(centers[:, :2] - (sx / 2, sy / 2))
         area = mesh.area_faces[top]
         low, high = cfg.parameters["step_height_range_m"]
-        assert (low, high) == pytest.approx((0.10, 0.23))
+        assert (low, high) == pytest.approx((0.10, 0.21))
         height = low + difficulty * (high - low)
         if row in (0, generator.cfg.num_rows - 1):
             assert height == pytest.approx(low if row == 0 else high)

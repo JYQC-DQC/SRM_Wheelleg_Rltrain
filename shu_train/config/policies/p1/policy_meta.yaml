@@ -123,7 +123,7 @@ stages:
       border_width_m: 5.0
       rows: 10
       route:
-        up_height_range_m: [0.305, 0.3148]  # 23 cm riser + 6.31 cm roller offset + nominal clearance
+        up_height_range_m: [0.285, 0.3148]  # 21 cm riser + 6.31 cm roller offset + nominal clearance
         down_height_range_m: [0.1302, 0.3148]  # sample the full flat height envelope on descent
         vx_range_m_s: [0.5, 2.5]  # speed magnitude; reverse descent uses the negative sign
         reverse_descent_share_of_stairs: 0.10
@@ -173,7 +173,7 @@ stages:
             first_edge_x_m: 0.60   # minimum outer flat apron, not spawn-to-edge travel
             platform_width_m: 4.0
             step_width_m: 0.30
-            step_height_range_m: [0.10, 0.23]
+            step_height_range_m: [0.10, 0.21]
         pyramid_down:
           row_range: [0, 9]
           command_mode: traverse
@@ -181,7 +181,7 @@ stages:
             first_edge_x_m: 0.60
             platform_width_m: 4.0
             step_width_m: 0.30
-            step_height_range_m: [0.10, 0.23]
+            step_height_range_m: [0.10, 0.21]
     progress_weight: 0.0
     stuck_weight: 0.0
     impact_weight: 0.0
