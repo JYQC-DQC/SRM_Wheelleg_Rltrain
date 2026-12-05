@@ -48,7 +48,7 @@ def test_mixed_terrain_only_changes_selected_reward_terms():
         track_ang_vel=[gate_mid, gate_mid, 1, 1],
         track_height=[exp(-2.5)] * 4,
         vertical_velocity=[-0.25, -0.4, -0.4, -1],
-        angular_xy=[-0.25, -0.0625, -0.0625, -1],
+        angular_xy=[-0.10, -0.0625, -0.0625, -1],
         orientation=[-0.73, -0.146, -0.146, -1],
         no_fork=[-1, -1, 0, 0],
         no_fork_square=[-0.16] * 4,

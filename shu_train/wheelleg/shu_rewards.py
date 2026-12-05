@@ -154,7 +154,7 @@ def shu_reward_terms(
     tilt_sq = torch.where(air, 0.0, gx.square()) + gy.square()
     tilt = -100.0 * tilt_sq
     angular_xy_sq = wx.square() + wy.square()
-    angular_xy_rate = -0.20 * angular_xy_sq
+    angular_xy_rate = -0.20 * wx.square() - 0.05 * wy.square()
     # Only driving follows the height target derivative; AIR/CATCH penalize raw world vz.
     vz_error = vz_w - torch.where(drive, s["height_target_rate"], 0.0)
     vertical_rate = -vz_error.square()
