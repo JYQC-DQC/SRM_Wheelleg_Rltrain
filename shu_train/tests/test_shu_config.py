@@ -61,6 +61,9 @@ def test_shu_stage_scope(tmp_path):
     p["training"].pop("transition_reset", None)
     p["stages"]["flat"]["min_segments"] = None
     assert p["stages"]["landing"]["air_wheel_height_max_m"] == 0.30
+    assert p["stages"]["landing"]["air_wheel_height_bias_m"] == 0.10
+    assert p["stages"]["landing"]["height_edges_m"] == [0.12, 0.20, 0.28, 0.36, 0.45]
+    p["stages"]["landing"]["air_wheel_height_bias_m"] = None
     p["stages"]["landing"]["air_wheel_height_max_m"] = None
     p["stages"]["landing"]["height_edges_m"] = [None] * 4 + [0.45]
     path = write(tmp_path / "p1.yaml", p)

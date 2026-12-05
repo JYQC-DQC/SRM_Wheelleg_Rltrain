@@ -111,10 +111,10 @@ stages:
     brake_vx_error_floor_m_s: 0.15  # only brake/reverse grading; both branches grade vx on final 1 s
     relative_error: [0.25, 0.25, 0.0]
   landing:
-    air_wheel_height_bias_m: null  # calibrate with SHU leg workspace and wheel radius
+    air_wheel_height_bias_m: 0.10  # add to commanded standing height before first contact
     air_wheel_height_max_m: 0.30   # root to highest wheel bottom, measured vertically
     disturbance_phase: 1
-    height_edges_m: [null, null, null, null, 0.45]  # provisional H4; confirm all five on the actual chassis
+    height_edges_m: [0.12, 0.20, 0.28, 0.36, 0.45]  # extra lift above pose-dependent safe spawn, not absolute root height
   stairs:
     air_reset_probability: 0.0
     recovery_probability: 0.0
