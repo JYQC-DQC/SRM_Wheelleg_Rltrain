@@ -99,6 +99,7 @@ def export_policy(checkpoint: Path, policy_path: Path, robot_path: Path, rollout
     manifest = dict(
         checkpoint=str(checkpoint.resolve()),
         checkpoint_sha256=hashlib.sha256(checkpoint.read_bytes()).hexdigest(),
+        encoder_velocity_scale=run.get("encoder_velocity_scale", 1.0),
         observation_version=policy.obs_version,
         inference_contract=inference_contract,
         onnx_max_absolute_error=error,

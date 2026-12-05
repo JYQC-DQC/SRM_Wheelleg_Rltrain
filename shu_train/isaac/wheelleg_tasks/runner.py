@@ -6,7 +6,7 @@ from rsl_rl.runners import OnPolicyRunner
 from tensordict import TensorDict
 from torch import nn
 
-from shu_train.wheelleg.actor import actor_input, build_actor, build_encoder, policy_contract
+from shu_train.wheelleg.actor import VELOCITY_TARGET_SCALE, migrate_velocity_scale, actor_input, build_actor, build_encoder, policy_contract
 from shu_train.wheelleg.config import PolicyConfig
 from shu_train.wheelleg.history import HISTORY_DIM, VELOCITY_DIM
 from shu_train.wheelleg.observation import POLICY_OBS_DIM
@@ -110,12 +110,12 @@ class VelocityPPO(PPO):
             for _ in range(self.num_learning_epochs):
                 order = valid[torch.randperm(count, device=target.device)]
                 for indices in order.tensor_split(min(count, self.num_mini_batches)):
-                    loss = F.mse_loss(encoder(history[indices]), target[indices])
+                    loss = F.mse_loss(encoder(history[indices]), target[indices] * VELOCITY_TARGET_SCALE)
                     self.encoder_optimizer.zero_grad(set_to_none=True)
                     loss.backward()
                     nn.utils.clip_grad_norm_(encoder.parameters(), 0.1)
                     self.encoder_optimizer.step()
-                    squared_error += loss.detach() * len(indices)
+                    squared_error += loss.detach() * len(indices) / VELOCITY_TARGET_SCALE**2  # physical (m/s)^2
             self.encoder_optimizer.zero_grad(set_to_none=True)
         losses["encoder_velocity_mse"] = squared_error.item() / max(1, count * self.num_learning_epochs)
         return losses
@@ -188,6 +188,7 @@ class WheelLegRunner(OnPolicyRunner):
     def save(self, path: str, infos: dict | None = None) -> None:
         extra = {} if infos is None else dict(infos)
         env = self.env.unwrapped
+        extra["encoder_velocity_scale"] = VELOCITY_TARGET_SCALE
         extra["observation_contract"] = self.observation_contract()
         extra["encoder_optimizer_state_dict"] = self.alg.encoder_optimizer.state_dict()
         if env.shu is not None:
@@ -208,9 +209,14 @@ class WheelLegRunner(OnPolicyRunner):
         if not infos or infos.get("observation_contract") != self.observation_contract():
             raise ValueError("--resume requires the same task and Actor/encoder/critic observation contract")
         self.alg.policy.load_state_dict(checkpoint["model_state_dict"])
+        migrated = migrate_velocity_scale(self.alg.policy, infos)
         if load_optimizer:
             self.alg.optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
-            self.alg.encoder_optimizer.load_state_dict(infos["encoder_optimizer_state_dict"])
+            if not migrated:
+                self.alg.encoder_optimizer.load_state_dict(infos["encoder_optimizer_state_dict"])
+            else:
+                self.alg.encoder_optimizer.state.clear()
+                print("Migrated encoder 1x -> 2x; compensated Actor inputs; reset encoder Adam", flush=True)
             self.alg.set_ppo_lr(self.alg.optimizer.param_groups[0]["lr"])
         self.current_learning_iteration = checkpoint["iter"]
         if not restore_curriculum:

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import torch
 
-from .actor import DeployedPolicy, policy_contract
+from .actor import DeployedPolicy, policy_contract, migrate_velocity_scale
 from .config import PolicyConfig
 
 
@@ -38,6 +38,7 @@ def initialize_actor(runner, checkpoint: str | Path) -> None:
         module.load_state_dict(
             {key.removeprefix(prefix): value for key, value in state.items() if key.startswith(prefix)}, strict=True
         )
+    migrate_velocity_scale(target, data["infos"])
 
 
 def load_landing_transfer(checkpoint: str | Path, policy: PolicyConfig, *, source_task: str, commands: Mapping) -> dict:

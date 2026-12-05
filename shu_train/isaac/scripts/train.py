@@ -108,7 +108,10 @@ def main() -> None:
         guide_names.extend(("P1_MIXED_TERRAIN.md", "P1_MIXED_REWARDS_REVIEW.md"))
     guide_paths = [guide_root / name for name in guide_names]
     guide_payload = b"\0".join(p.read_bytes() for p in guide_paths)
+    from shu_train.wheelleg.actor import VELOCITY_TARGET_SCALE
+
     manifest = dict(
+        encoder_velocity_scale=VELOCITY_TARGET_SCALE,
         task=args.task,
         robot_profile=args.robot.name,
         git_commit=commit,

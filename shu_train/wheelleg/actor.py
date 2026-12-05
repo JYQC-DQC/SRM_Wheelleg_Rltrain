@@ -15,6 +15,23 @@ def _elu_mlp(input_dim: int, hidden_dims: tuple[int, ...], output_dim: int) -> n
     return nn.Sequential(*layers)
 
 
+VELOCITY_TARGET_SCALE = 2.0
+
+
+@torch.no_grad()
+def migrate_velocity_scale(net, infos):
+    """Training only: preserve all actions on first transfer from a legacy 1x checkpoint."""
+    old = infos.get("encoder_velocity_scale", 1.0)
+    if old == VELOCITY_TARGET_SCALE:
+        return False
+    if old != 1.0:
+        raise ValueError(f"Unsupported encoder velocity scale: {old}")
+    net.encoder[-1].weight.mul_(VELOCITY_TARGET_SCALE)
+    net.encoder[-1].bias.mul_(VELOCITY_TARGET_SCALE)
+    net.actor[0].weight[:, OBS_DIM:OBS_DIM + VELOCITY_DIM].div_(VELOCITY_TARGET_SCALE)
+    return True
+
+
 def actor_input(obs: torch.Tensor, velocity: torch.Tensor) -> torch.Tensor:
     return torch.cat((obs[..., :OBS_DIM], velocity, obs[..., OBS_DIM:]), dim=-1)
 
