@@ -60,6 +60,8 @@ def test_shu_stage_scope(tmp_path):
         p["training"].pop(key, None)
     p["training"].pop("transition_reset", None)
     p["stages"]["flat"]["min_segments"] = None
+    assert p["stages"]["landing"]["air_wheel_height_max_m"] == 0.30
+    p["stages"]["landing"]["air_wheel_height_max_m"] = None
     p["stages"]["landing"]["height_edges_m"] = [None] * 4 + [0.45]
     path = write(tmp_path / "p1.yaml", p)
     for task in ("p1-flat", "p1-landing", "p1-stairs"):
