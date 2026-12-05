@@ -46,3 +46,5 @@
 - [1129 固定云台模型交付、双引擎验证及 P1 平地训练入口](1129_FIXED_GIMBAL_EXPORT.md)
 
 - [P1-flat 正式参数云端 PPO 两次更新与 checkpoint 验证](P1_FLAT_PPO_SMOKE_20261201.json)
+
+- [动作二阶差试验：四髋 −0.03、双轮 −0.01](TRAINING.md#2026-12-05原始动作二阶差试验)

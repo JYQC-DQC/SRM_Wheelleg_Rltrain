@@ -51,12 +51,13 @@ def joint_costs(s, lo, hi, dt):
     qd = s["joint_vel"]
     qdd = (qd - s["previous_joint_vel"]) / dt
     da = s["action"] - s["previous_action"]
-    dda = da[:, _LEGS] - (s["previous_action"] - s["previous_previous_action"])[:, _LEGS]
+    dda = da - (s["previous_action"] - s["previous_previous_action"])
     return dict(
         leg_joint_vel=5e-5 * qd[:, _LEGS].square().sum(-1),
         joint_acc=2.5e-7 * qdd.square().sum(-1),
         action_rate=0.01 * da.square().sum(-1),
-        action_smoothness_leg=0.05 * dda.square().sum(-1),
+        action_smoothness_leg=0.03 * dda[:, _LEGS].square().sum(-1),
+        action_smoothness_wheel=0.01 * dda[:, [2, 5]].square().sum(-1),
         joint_torque=1e-4 * s["torque"].square().sum(-1),
         leg_soft_limits=excess,
     )

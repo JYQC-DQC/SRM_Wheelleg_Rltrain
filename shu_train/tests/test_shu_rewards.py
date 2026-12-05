@@ -144,7 +144,7 @@ def test_smoothness_phase_weights_channels_and_dt():
     state["previous_joint_vel"][:] = state["joint_vel"]
     state["previous_joint_vel"][:, 2] -= 2.0  # acceleration penalty includes wheels
     state["action"][:, :3] = torch.tensor([1.0, 0.0, 2.0])
-    state["previous_previous_action"][:, 5] = 1e3  # wheel second difference is ignored
+    state["previous_previous_action"][:, 5] = 1.0  # both wheels participate independently of the legs
     state["torque"][:, 5] = 10.0
     phase = torch.tensor([DRIVE, AIR, CATCH, RISE, RELEASE])
     terms = shu_reward_terms(state, phase, p, _DT)
@@ -153,7 +153,8 @@ def test_smoothness_phase_weights_channels_and_dt():
         leg_joint_vel=[-0.005, -0.002, -0.002, -0.005, 0],
         joint_acc=[-0.01, -0.004, -0.004, -0.01, 0],
         action_rate=[-0.05, -0.02, -0.02, -0.05, 0],
-        action_smoothness_leg=[-0.05, -0.02, -0.02, -0.05, 0],
+        action_smoothness_leg=[-0.03, -0.012, -0.012, -0.03, 0],
+        action_smoothness_wheel=[-0.05, -0.02, -0.02, -0.05, 0],
         joint_torque=[-0.01, -0.01, -0.01, -0.01, 0],
     )
     half_dt = shu_reward_terms(state, phase, p, _DT / 2)

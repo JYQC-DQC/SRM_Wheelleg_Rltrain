@@ -201,14 +201,16 @@ def test_specialists_inherit_ground_rewards_and_height_step(env_methods, task):
     assert torch.isfinite(env_methods._get_rewards(e)).all()
     assert e.reward_sums["undesired_contact"].item() == pytest.approx(-0.02)
     assert e.reward_sums["vertical_velocity"].item() == pytest.approx(-0.01)
-    assert e.reward_sums["action_smoothness_leg"].item() == pytest.approx(-0.002)
+    assert e.reward_sums["action_smoothness_leg"].item() == pytest.approx(-0.0012)
+    assert e.reward_sums["action_smoothness_wheel"].item() == pytest.approx(-0.0002)
     if e.jump is not None:
         e.reward_sums.clear()
         e.jump_interval = frozen
         e.jump.active.fill_(True)
         env_methods._get_rewards(e)
         assert e.reward_sums["vertical_velocity"].item() == e.reward_sums["track_height"].item() == 0
-        assert e.reward_sums["action_smoothness_leg"].item() == pytest.approx(-0.0008)
+        assert e.reward_sums["action_smoothness_leg"].item() == pytest.approx(-0.00048)
+        assert e.reward_sums["action_smoothness_wheel"].item() == pytest.approx(-0.00008)
 
 
 def test_p2_tiny_spin_uses_real_target_and_only_active_bonus_gets_wider(env_methods):
