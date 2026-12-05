@@ -107,8 +107,9 @@ class VelocityPPO(PPO):
         encoder = self.policy.encoder
         squared_error = target.new_zeros(())
         if count:
+            # Fudan plane shuffles once per rollout, then reuses these minibatches across epochs.
+            order = valid[torch.randperm(count, device=target.device)]
             for _ in range(self.num_learning_epochs):
-                order = valid[torch.randperm(count, device=target.device)]
                 for indices in order.tensor_split(min(count, self.num_mini_batches)):
                     loss = F.mse_loss(encoder(history[indices]), target[indices] * VELOCITY_TARGET_SCALE)
                     self.encoder_optimizer.zero_grad(set_to_none=True)
