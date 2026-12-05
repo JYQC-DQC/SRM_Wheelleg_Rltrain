@@ -19,6 +19,7 @@ def main() -> None:
     parser.add_argument("--run-name")
     parser.add_argument("--num-envs", type=int)
     parser.add_argument("--iterations", type=int)
+    parser.add_argument("--stairs-from-flat", action="store_true", help="Initialize stairs from flat instead of landing")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--resume", type=Path, help="Restore this task's policy, critic, optimizer and iteration")
     group.add_argument("--initialize-from", type=Path, help="Transfer the Actor and velocity encoder to a fresh stage")
@@ -28,6 +29,8 @@ def main() -> None:
         help="With P1 --resume: restart only the current stage curriculum; keep both optimizers and iteration",
     )
     args, _ = parser.parse_known_args()
+    if args.stairs_from_flat and not (args.task == "p1-stairs" and args.initialize_from):
+        parser.error("--stairs-from-flat requires --task p1-stairs and --initialize-from")
     if args.reset_curriculum and (not args.resume or TASKS[args.task].policy != "p1"):
         parser.error("--reset-curriculum is a P1 --resume option")
     path = (
@@ -41,7 +44,7 @@ def main() -> None:
             json.dumps(
                 {
                     "task": args.task,
-                    "initialize_from_task": TASKS[args.task].initialize_from,
+                    "initialize_from_task": "p1-flat" if args.stairs_from_flat else TASKS[args.task].initialize_from,
                     "missing": cfg.missing(simulate_jump_button=simulate_jump_button),
                 },
                 ensure_ascii=False,
@@ -78,7 +81,8 @@ def main() -> None:
         )
     elif args.task == "p1-stairs":
         load_actor(
-            args.resume or args.initialize_from, cfg.policy, source_task="p1-stairs" if args.resume else "p1-landing"
+            args.resume or args.initialize_from, cfg.policy,
+            source_task="p1-stairs" if args.resume else ("p1-flat" if args.stairs_from_flat else "p1-landing"),
         )
     if args.task == "p3-tunnel" and args.initialize_from:
         load_actor(args.initialize_from, cfg.policy, source_task="p3-jump")
