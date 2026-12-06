@@ -1,5 +1,4 @@
 import torch
-import torch.nn.functional as F
 from rsl_rl.algorithms import PPO
 from rsl_rl.modules import ActorCritic
 from rsl_rl.runners import OnPolicyRunner
@@ -106,18 +105,27 @@ class VelocityPPO(PPO):
         count = len(valid)
         encoder = self.policy.encoder
         squared_error = target.new_zeros(())
+        low_vx_squared_error = target.new_zeros(())
+        low_count = 0
         if count:
             for _ in range(self.num_learning_epochs):
                 order = valid[torch.randperm(count, device=target.device)]
                 for indices in order.tensor_split(min(count, self.num_mini_batches)):
-                    loss = F.mse_loss(encoder(history[indices]), target[indices] * VELOCITY_TARGET_SCALE)
+                    velocity = target[indices]
+                    error_sq = (encoder(history[indices]) - velocity * VELOCITY_TARGET_SCALE).square()
+                    low = velocity[:, :2].square().sum(-1) < 0.2**2
+                    # Double the forward-speed term on slow planar motion.
+                    loss = error_sq.mean() + (error_sq[:, 0] * low).mean() / 3
+                    low_vx_squared_error += (error_sq[:, 0].detach() * low).sum()
+                    low_count += low.sum()
                     self.encoder_optimizer.zero_grad(set_to_none=True)
                     loss.backward()
                     nn.utils.clip_grad_norm_(encoder.parameters(), 0.1)
                     self.encoder_optimizer.step()
-                    squared_error += loss.detach() * len(indices) / VELOCITY_TARGET_SCALE**2  # physical (m/s)^2
+                    squared_error += error_sq.detach().mean() * len(indices) / VELOCITY_TARGET_SCALE**2  # physical (m/s)^2
             self.encoder_optimizer.zero_grad(set_to_none=True)
         losses["encoder_velocity_mse"] = squared_error.item() / max(1, count * self.num_learning_epochs)
+        losses["encoder_low_speed_vx_rmse_m_s"] = (low_vx_squared_error / torch.as_tensor(low_count, device=target.device).clamp_min(1)).sqrt().item() / VELOCITY_TARGET_SCALE
         return losses
 
 
