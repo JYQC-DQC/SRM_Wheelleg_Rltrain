@@ -88,14 +88,14 @@ class CoursePlayer:
         if run.get("asset_model_id") != self.model_id or self.model_id not in DIRECT_ASSETS:
             raise ValueError(f"{params}: expected matching J001 model id in robot.yaml and run.json")
         if (
-            run["task"] != "p1-flat"
+            run["task"] not in ("p1-flat", "p1-stairs")
             or meta["policy_family"] != "p1"
             or run["obs_version"] != 4
             or run["policy_contract"] != policy_contract(self.policy)
             or (run["control_hz"], run["policy_hz"]) != (self.robot.control_hz, self.robot.policy_hz)
             or (self.robot.control_hz, self.robot.policy_hz) != (500, 100)
         ):
-            raise ValueError(f"{params}: expected matching P1-flat v4 params at 500/100 Hz")
+            raise ValueError(f"{params}: expected matching P1 flat/stairs v4 params at 500/100 Hz")
         if xml is None:
             xml = checkpoint.parent / "model" / "demo_J001.xml"
             if not xml.is_file():
@@ -535,7 +535,7 @@ def smoke(player: CoursePlayer) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--checkpoint", type=Path, required=True, help="matching SHU v4 P1-flat model_N.pt")
+    parser.add_argument("--checkpoint", type=Path, required=True, help="matching SHU v4 P1 flat/stairs model_N.pt")
     parser.add_argument("--params", type=Path, help="saved params directory (default: checkpoint sibling params/)")
     parser.add_argument(
         "--xml", type=Path, help="J001 robot/demo XML (default: sibling model/demo_J001.xml or repo asset)"
