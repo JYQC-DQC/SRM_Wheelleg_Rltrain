@@ -77,6 +77,7 @@ class CoursePlayer:
         controls: str,
         spawn_height: float,
         seed: int,
+        training_stairs: bool = False,
     ):
         rp, pp = params / "robot.yaml", params / "policy_meta.yaml"
         run = json.loads((params / "run.json").read_text(encoding="utf-8"))
@@ -103,7 +104,12 @@ class CoursePlayer:
                 xml = Path(__file__).resolve().parents[1] / "assets" / "mujoco_j001" / variant / "demo_J001.xml"
         self.checkpoint = checkpoint
         self.actor = load_actor(checkpoint, self.policy, source_task=run["task"])
-        self.plant = MJPlant(xml, rp, pp, seed, scut_map=True)
+        self.stair_course = None
+        if training_stairs:
+            from shu_train.tools.mj_training_stairs import StairCourse
+            self.stair_course = StairCourse(meta)
+            self.stair_height_ranges = meta["stages"]["stairs"]["terrain"]["route"]
+        self.plant = MJPlant(xml, rp, pp, seed, scut_map=True, training_stairs=self.stair_course)
         self.model, self.data = self.plant.model, self.plant.data
         self.base = self.model.body(asset["base_body_name"]).id
         self.wheels = [self.model.body(n).id for n in asset["wheel_body_names"]]
@@ -129,8 +135,8 @@ class CoursePlayer:
         self.height = float(np.mean(self.bounds["height_range_m"]))
         self.cmd, self.previous = torch.zeros(1, 3), torch.zeros(1, 6)
         self.history, self.jump = HistoryBuffer(1, "cpu"), torch.zeros(1, 1)
-        self.profiles = tuple(dict.fromkeys(t.profile for t in scut_tiles()))
-        self.rows = tuple(sorted({t.row for t in scut_tiles()}))
+        self.profiles = self.stair_course.profiles if training_stairs else tuple(dict.fromkeys(t.profile for t in scut_tiles()))
+        self.rows = self.stair_course.rows if training_stairs else tuple(sorted({t.row for t in scut_tiles()}))
         self.profile, self.row, self.reverse, self.controls = profile, row, reverse, controls
         self.spawn_height, self.random_spawn = spawn_height, True
         self.tracking, self.camera_request = True, True
@@ -147,9 +153,15 @@ class CoursePlayer:
 
             q = calibration_pose(self)
             self.cmd.zero_()
-            self.profile, self.row, self.reverse = "flat", 1, False
+            if not self.stair_course:
+                self.profile, self.row, self.reverse = "flat", 1, False
         elif kind == "tile":
-            x, y, z = select_spawn(self.profile, self.row)
+            if self.stair_course:
+                x, y, z = self.stair_course.spawn(self.profile, self.row)
+                bounds = self.stair_height_ranges
+                self.height = sum(bounds["up_height_range_m" if self.profile.startswith("pyramid_down") else "down_height_range_m"])/2
+            else:
+                x, y, z = select_spawn(self.profile, self.row)
             yaw = math.pi if self.reverse else 0.0
             self.cmd.zero_()
         else:
@@ -551,6 +563,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--smoke", action="store_true", help="headless drive and reset sequence")
     parser.add_argument("--calibration", action="store_true", help="start paused in the supported long-end pose")
+    parser.add_argument("--training-stairs", action="store_true", help="use the four SHU training pyramid columns, start at row 0 ascent")
     args = parser.parse_args()
     if not 0 <= args.spawn_height <= 1:
         parser.error("--spawn-height must be in [0, 1] metres")
@@ -561,12 +574,13 @@ def main() -> None:
         args.checkpoint,
         params,
         args.xml,
-        args.profile,
-        args.row,
+        "pyramid_down" if args.training_stairs else args.profile,
+        0 if args.training_stairs else args.row,
         args.reverse,
         args.controls,
         args.spawn_height,
         args.seed,
+        args.training_stairs,
     )
     print(
         f"MODEL_READY {player.model_id} | checkpoint={args.checkpoint} params={params} | "

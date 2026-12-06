@@ -30,6 +30,7 @@ class MJPlant:
         seed: int = 42,
         *,
         scut_map: bool = False,
+        training_stairs=None,
     ):
         robot, policy = load_robot(robot_path), load_policy(policy_path)
         raw = yaml.safe_load(Path(robot_path).read_text(encoding="utf-8"))
@@ -61,7 +62,9 @@ class MJPlant:
         ground.rgba = [0.8, 0.82, 0.85, 1.0]
         ground.group = 0
         ground.friction[0] = shared["ground_material"]["dynamic_friction"]
-        if scut_map:
+        if training_stairs is not None:
+            training_stairs.apply(spec)
+        elif scut_map:
             from shu_train.tools.mj_scut_map import apply_scut_map
 
             apply_scut_map(spec)
