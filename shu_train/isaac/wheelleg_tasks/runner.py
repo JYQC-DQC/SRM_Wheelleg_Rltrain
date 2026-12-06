@@ -12,6 +12,13 @@ from shu_train.wheelleg.observation import POLICY_OBS_DIM
 from shu_train.wheelleg.training import mutable
 
 
+def standstill_vx_extra_weight(commands: torch.Tensor, velocity: torch.Tensor) -> torch.Tensor:
+    """Extra over unit MSE weight; command columns are scaled vx, vy, wz."""
+    stand = (commands == 0).all(dim=-1)
+    creeping = torch.linalg.vector_norm(velocity[:, :2], dim=-1) <= 0.05
+    return stand.to(velocity.dtype) * (1 + creeping.to(velocity.dtype))
+
+
 class VelocityActorCritic(ActorCritic):
     def __init__(self, obs, obs_groups, num_actions, *, policy: PolicyConfig, **kwargs):
         super().__init__(obs, obs_groups, num_actions, **kwargs)
@@ -100,6 +107,7 @@ class VelocityPPO(PPO):
         target = storage.observations["estimator_target"].flatten(0, 1)
         # PPO uses the behavior encoder throughout its epochs. In 3.1.2 update() only
         # rewinds storage.step; it does not overwrite observations before this update finishes.
+        commands = storage.observations["policy"].flatten(0, 1)[:, :3]
         losses = self._update_ppo()
         valid = torch.isfinite(target).all(dim=-1).nonzero().flatten()
         count = len(valid)
@@ -114,8 +122,8 @@ class VelocityPPO(PPO):
                     velocity = target[indices]
                     error_sq = (encoder(history[indices]) - velocity * VELOCITY_TARGET_SCALE).square()
                     low = velocity[:, :2].square().sum(-1) < 0.2**2
-                    # Double the forward-speed term on slow planar motion.
-                    loss = error_sq.mean() + (error_sq[:, 0] * low).mean() / 3
+                    extra = standstill_vx_extra_weight(commands[indices], velocity)
+                    loss = error_sq.mean() + (error_sq[:, 0] * extra).mean() / 3
                     low_vx_squared_error += (error_sq[:, 0].detach() * low).sum()
                     low_count += low.sum()
                     self.encoder_optimizer.zero_grad(set_to_none=True)

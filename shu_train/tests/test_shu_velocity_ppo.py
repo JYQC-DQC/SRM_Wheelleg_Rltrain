@@ -285,3 +285,13 @@ def test_export_with_real_shape_and_onnx_parity(tmp_path):
         np.testing.assert_array_equal(vectors["obs_history"][:, -26:], vectors["observation"][:, :26])
     assert "kGoldenObsHistory[100][130]" in (output / "golden.h").read_text(encoding="utf-8")
     assert "#define WL_OBS_HISTORY_DIM 130u" in (output / "gen_config.h").read_text(encoding="utf-8")
+
+
+def test_standstill_vx_weight():
+    from shu_train.isaac.wheelleg_tasks.runner import standstill_vx_extra_weight
+
+    cmds = torch.zeros(7, 3)
+    cmds[4:, :] = torch.diag(torch.tensor([1e-6, -1e-6, 1.0]))
+    velocity = torch.tensor([[0, 0, 1], [-.05, 0, 0], [0, .051, 0], [1, 0, 0],
+                             [0, 0, 0], [0, 0, 0], [0, 0, 0]])
+    assert (1 + standstill_vx_extra_weight(cmds, velocity)).tolist() == [3, 3, 2, 2, 1, 1, 1]
