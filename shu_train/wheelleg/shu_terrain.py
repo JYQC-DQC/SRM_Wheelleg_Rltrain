@@ -1,11 +1,17 @@
-"""P1 mixed-terrain sampling and per-environment stair-row progression."""
+"""P1 mixed-terrain sampling and stair progression."""
 
-from math import floor, isclose, isfinite
-from typing import NamedTuple
+from math import isclose, isfinite
 
 import torch
 
-from .stair_rows import StairRowCurriculum
+from .stair_layout import (  # noqa: F401 - keep the original public geometry imports available
+    PyramidLayout,
+    natural_pyramid_layout,
+    stair_geometry,
+    stair_lip_dimensions,
+    stair_obstacle_widths,
+)
+from .stair_rows import DirectionalStairCurriculum, PerEnvStairCurriculum, StairRowCurriculum
 
 FLAT_PROPORTION = 0.30
 FREE_PROFILES = ("flat", "rough", "grid", "slope")
@@ -31,48 +37,6 @@ def mixed_columns(settings, *, production=False):
         + [(name, True, not legacy) for name in stairs]
         + ([] if legacy else [("slope_inverted", False, False)])
     )
-
-
-class PyramidLayout(NamedTuple):
-    riser_half_widths_m: tuple[float, ...]  # Square main risers, outermost to innermost.
-    platform_half_width_m: float
-    obstacle_half_width_m: float  # Includes the first lip if it projects onto the outer apron.
-
-
-def natural_pyramid_layout(size, geometry, *, down, lip_width_m):
-    """Pack whole riser intervals outward from the exact square, clear central platform.
-
-    first_edge_x_m is the minimum flat apron from a tile edge to the first
-    obstruction (not the distance from spawn). The short tile axis limits the
-    count; all unused width remains outside. Tread is main-riser pitch, so a
-    lip takes some of the flat run between risers, but none of the center.
-    """
-    border, tread, platform = (geometry[k] for k in ("first_edge_x_m", "step_width_m", "platform_width_m"))
-    if any(v is None or not isfinite(v) or v <= 0 for v in (border, tread, platform)):
-        raise ValueError("pyramid first_edge_x_m, step_width_m and platform_width_m must be positive and finite")
-    if not 0 <= lip_width_m < tread:
-        raise ValueError("pyramid stair_lip.width_m must fit within the tread")
-    half = platform / 2
-    # Up: shift the last main riser outward to leave room for its lip. Down:
-    # the lip is on the high side of each riser, including on the outer apron.
-    available = min(size) / 2 - border - lip_width_m - half
-    # Include an exact fit despite floating-point subtraction at nominal decimal dimensions.
-    count = floor((available + 1e-9) / tread) + 1
-    if count < 1:
-        raise ValueError("pyramid cannot fit a riser between first_edge_x_m and the clear platform")
-    inner_riser = half if down else half + lip_width_m
-    risers = tuple(inner_riser + i * tread for i in reversed(range(count)))
-    return PyramidLayout(risers, half, risers[0] + (lip_width_m if down else 0.0))
-
-
-def stair_lip_dimensions(settings: dict) -> tuple[float, float]:
-    lip = settings.get("stair_lip")
-    if lip is None:
-        raise ValueError("terrain.stair_lip requires measured height_m and width_m")
-    height, width = lip.get("height_m"), lip.get("width_m")
-    if any(value is None or not isfinite(value) or value <= 0 for value in (height, width)):
-        raise ValueError("terrain.stair_lip.height_m and width_m must be positive and finite")
-    return height, width
 
 
 def route_active(traverse: torch.Tensor, forward_command: torch.Tensor) -> torch.Tensor:
@@ -106,7 +70,30 @@ class MixedTerrainRuntime:
     """Assign physical tile columns while recording curriculum by logical profile."""
 
     def __init__(self, settings: dict, count: int, device: str):
-        self.stair_rows = StairRowCurriculum(count, settings["rows"], settings["tile_size_m"][0], device)
+        self.directional = "stair_levels" in settings
+        self.per_env = self.directional and settings["curriculum"].get("mode") == "per_env"
+        self.freeze_grading = False
+        self.crossing = settings["curriculum"].get("crossing") if self.per_env else None
+        self.straight_min_vx = torch.zeros(count, device=device)
+        self.birth_vx = torch.zeros_like(self.straight_min_vx)
+        self.up_gentle = torch.zeros(count, dtype=torch.bool, device=device)
+        self.down_gentle = torch.zeros_like(self.up_gentle)
+        self.lip_replay = torch.zeros(count, dtype=torch.bool, device=device)
+        self.lip_static = torch.zeros_like(self.lip_replay)
+        if self.crossing is not None and "down_lip_levels" in self.crossing:
+            self._lip_rows = torch.tensor(self.crossing["down_lip_levels"], device=device, dtype=torch.long)
+            weights = torch.tensor(self.crossing["down_lip_weights"], device=device)
+            self._lip_edges = weights.cumsum(0)[:-1] * self.crossing["down_lip_share"]
+        self.distance_passed = torch.zeros(count, dtype=torch.bool, device=device)
+        if self.directional:
+            self.task_ids = torch.zeros(count, dtype=torch.long, device=device)
+            if self.per_env:
+                self.stair_rows = PerEnvStairCurriculum(settings, count, device)
+            else:
+                self.stair_rows = DirectionalStairCurriculum(settings, device)
+                self.episode_revision = torch.full_like(self.task_ids, -1)
+        else:
+            self.stair_rows = StairRowCurriculum(count, settings["rows"], settings["tile_size_m"][0], device)
         self.settings = settings
         profiles = settings["profiles"]
         columns = mixed_columns(settings)
@@ -124,8 +111,12 @@ class MixedTerrainRuntime:
             (self.rows[:, 0] >= 0) & (self.rows[:, 0] <= self.rows[:, 1]) & (self.rows[:, 1] < settings["rows"])
         ).all():
             raise ValueError("Mixed terrain row_range must be ordered and within the generated rows")
-        if any(tuple(profiles[name]["row_range"]) != (0, settings["rows"] - 1) for name in stair_profiles):
-            raise ValueError("stair profiles must cover all curriculum rows")
+        for name in stair_profiles:
+            n = settings["rows"]
+            if "stair_levels" in settings:
+                n = len(settings["stair_levels"]["up" if name == "pyramid_down" else "down"])
+            if tuple(profiles[name]["row_range"]) != (0, n - 1):
+                raise ValueError(f"{name}: row_range must cover its curriculum rows")
         modes = [profiles[name]["command_mode"] for name in self.profile_names]
         if any(mode not in ("free", "traverse") for mode in modes) or modes[0] != "free":
             raise ValueError("Mixed terrain command_mode must be free or traverse, with flat always free")
@@ -134,13 +125,17 @@ class MixedTerrainRuntime:
         self.route_columns = torch.tensor([mode == "traverse" for mode in modes], device=device)
         route = settings["route"]
         lo, hi = route["vx_range_m_s"]
-        if not (isfinite(lo) and isfinite(hi) and 0 < lo <= hi):
-            raise ValueError("terrain.route.vx_range_m_s must be positive and ordered")
+        self.bidirectional = "wz_range_rad_s" in route
+        valid = lo < 0 < hi if self.bidirectional else 0 < lo <= hi
+        if not (isfinite(lo) and isfinite(hi) and valid):
+            raise ValueError("invalid terrain.route.vx_range_m_s")
         sx, sy = settings["tile_size_m"]
         clearance = route["clearance_m"]
         if clearance is None or not isfinite(clearance) or not 0 < 2 * clearance < min(sx, sy):
             raise ValueError("terrain.route.clearance_m must leave room within the tile")
         self.reverse_share = route["reverse_descent_share_of_stairs"] if self.natural_pyramids else 0.0
+        if self.bidirectional and self.reverse_share != 0:
+            raise ValueError("signed stair commands cannot have a dedicated reverse descent")
         if self.reverse_share is None or not 0 <= self.reverse_share <= 1:
             raise ValueError("terrain.route.reverse_descent_share_of_stairs must be in [0, 1]")
         _, lip_width = stair_lip_dimensions(settings)
@@ -151,13 +146,7 @@ class MixedTerrainRuntime:
             p = profiles["slope" if name == "slope_inverted" else name]
             depth = lip_width if lip else 0.0
             down = name.endswith("_down")
-            if pyramid:
-                layout = natural_pyramid_layout((sx, sy), p["geometry"], down=down, lip_width_m=depth)
-                if layout.platform_half_width_m <= clearance or layout.obstacle_half_width_m + 2 * clearance >= sx / 2:
-                    raise ValueError(f"{name}: pyramid needs clear central and outer platforms")
-                obstacles.append(layout.obstacle_half_width_m)
-            else:
-                obstacles.append(0.0)
+            obstacles.append(stair_obstacle_widths(settings, name, lip) if pyramid else [0.0] * settings["rows"])
             if pyramid or p["command_mode"] != "traverse":
                 exits.append((0.0, 0.0, 0.0))
                 continue
@@ -180,7 +169,7 @@ class MixedTerrainRuntime:
             ):
                 raise ValueError(f"{name}: route spawn and exit must clear the obstacle and tile boundaries")
             exits.append((distance, sx - clearance - spawn, sy / 2 - clearance))
-        self.obstacle_half_widths = torch.tensor(obstacles, device=device)
+        self.obstacle_half_widths = torch.tensor(obstacles, device=device).T.contiguous()
         self.exit_boxes = torch.tensor(exits, device=device)
         if self.natural_pyramids:
             self.inverted_slope_col = columns.index(("slope_inverted", False, False))
@@ -240,12 +229,15 @@ class MixedTerrainRuntime:
         origin = terrain.env_origins[:, :2]
         xy = position_w[:, :2] - origin
         previous_xy = previous_w[:, :2] - origin
+        if self.directional:
+            # First distance passage ends stall costs. Crossing-based grading uses supported arrival.
+            self.distance_passed |= self.traverse & (xy.norm(dim=-1) > self.tile_half[0])
         route = self.route_open & ~terminated
         if self.natural_pyramids:
             if wheel_contact is None:
                 raise ValueError("pyramid route acceptance requires current wheel_contact (N, 2)")
             route &= ~(self.crossed | self.reverse_completed)
-            obstacle = self.obstacle_half_widths[cols, None]
+            obstacle = self.obstacle_half_widths[terrain.terrain_levels, cols, None]
             # Distance to the square obstruction, including any outer lip. Keep the
             # whole apron, including corners, but inset it from the neighboring tiles.
             xy, previous_xy = xy.abs(), previous_xy.abs()
@@ -286,29 +278,109 @@ class MixedTerrainRuntime:
     ) -> None:
         if not ids.numel():
             return
-        if not evaluation:
-            done = ids[completed[ids] & self.assigned[ids] & self.traverse[ids]]
+        if not evaluation and not self.freeze_grading:
+            valid = completed[ids] & self.assigned[ids] & self.traverse[ids]
+            if self.directional and not self.per_env:
+                valid &= self.episode_revision[ids] == self.stair_rows.revision[self.task_ids[ids]]
+            done = ids[valid]
             if done.numel():
-                if final_xy is None or tracking_fraction is None:
-                    raise ValueError("settling stairs requires final world XY and full-episode tracking score")
-                displacement = (final_xy[done] - terrain.env_origins[done, :2]).norm(dim=-1)
-                self.stair_rows.update(
-                    done,
-                    displacement,
-                    tracking_fraction[done],
-                )
-        # Tower geometry is independent of row promotion/replay.
+                if tracking_fraction is None or (self.crossing is None and final_xy is None):
+                    raise ValueError("settling stairs requires tracking and, for distance grading, final world XY")
+                if self.crossing is not None:
+                    self.stair_rows.grade_crossing(
+                        done,
+                        self.task_ids[done],
+                        (self.crossed[done] | self.reverse_completed[done]),
+                        self.straight_min_vx[done] != 0,
+                        self.lip_replay[done],
+                        tracking_fraction[done],
+                        up_gentle=self.up_gentle[done],
+                        down_gentle=self.down_gentle[done],
+                        straight_vx=self.straight_min_vx[done],
+                        birth_vx=self.birth_vx[done],
+                        rows=terrain.terrain_levels[done],
+                        lip_static=self.lip_static[done],
+                    )
+                else:
+                    displacement = (final_xy[done] - terrain.env_origins[done, :2]).norm(dim=-1)
+                    self._grade_distance(done, displacement, tracking_fraction)
+        self._assign(terrain, ids, evaluation)
+
+    def _grade_distance(self, done, displacement, tracking_fraction):
+        if self.per_env:
+            self.stair_rows.update(done, self.task_ids[done], displacement, tracking_fraction[done])
+        elif self.directional:
+            passed = self.distance_passed[done] | (displacement > self.tile_half[0])
+            self.stair_rows.update(self.task_ids[done], passed, tracking_fraction[done])
+        else:
+            self.stair_rows.update(done, displacement, tracking_fraction[done])
+
+    def _assign(self, terrain, ids, evaluation):
         draw = torch.multinomial(self.draw_weights, len(ids), replacement=True)
         n_profiles = len(self.profile_names)
         mode, profiles = draw // n_profiles, draw % n_profiles
         is_stair = profiles >= len(FREE_PROFILES)
         lo, hi = self.rows[profiles].unbind(-1)
+        if self.directional:
+            # Starting at the center, pyramid_up means forward descent. Reverse descent has its own frontier.
+            tasks = torch.where(mode == 2, 2, (profiles == self.profile_names.index("pyramid_up")).long())
+            self.task_ids[ids] = tasks
+            if evaluation:
+                sampled = self.stair_rows.maximum[tasks]
+            elif self.per_env:
+                sampled = self.stair_rows.levels[ids, tasks]
+            else:
+                sampled = self.stair_rows.sample(tasks)
+                current = is_stair & (sampled == self.stair_rows.frontier[tasks])
+                self.episode_revision[ids] = torch.where(current, self.stair_rows.revision[tasks], -1)
+            lip_probability = self.stair_rows.lip_probability[tasks, sampled]
+        else:
+            sampled = self.stair_rows.levels[ids]
+            lip_probability = 0.5
         if evaluation:
-            rows = hi
+            rows = torch.where(is_stair, sampled, hi) if self.directional else hi
         else:
             free_row = lo + (torch.rand(len(ids), device=ids.device) * (hi - lo + 1)).long()
-            rows = torch.where(is_stair, self.stair_rows.levels[ids], free_row)
-        with_lip = is_stair & (torch.rand(len(ids), device=ids.device) < 0.5)
+            rows = torch.where(is_stair, sampled, free_row)
+        with_lip = is_stair & (torch.rand(len(ids), device=ids.device) < lip_probability)
+        if self.per_env and not evaluation and not self.settings["route"].get("reverse_descent_lip", True):
+            with_lip &= mode != 2
+        if self.crossing is not None:
+            self.straight_min_vx[ids] = 0
+            self.up_gentle[ids] = False
+            self.down_gentle[ids] = False
+            self.lip_replay[ids] = False
+            self.lip_static[ids] = False
+            if not evaluation and not self.freeze_grading:
+                # Downhill intervals in order: replay, reverse, forward, gentle turn, free turn.
+                sample = torch.rand(len(ids), device=ids.device)
+                up, down = is_stair & (tasks == 0), is_stair & (tasks == 1)
+                straight_share = self.crossing["straight_share"]
+                lip_share = self.crossing["down_lip_share"]
+                straight = is_stair & (sample < straight_share)
+                replay = down & (sample < lip_share)
+                floor = self.crossing["min_speed_m_s"]
+                if "down_lip_levels" in self.crossing:
+                    backwards = down & ~replay & (sample < lip_share + self.crossing["down_reverse_share"])
+                    cutoff = straight_share + self.crossing["down_gentle_share"]
+                    self.down_gentle[ids] = down & ~straight & (sample < cutoff)
+                    self.lip_static[ids] = replay & (torch.rand_like(sample) < self.crossing["down_lip_static_share"])
+                    replay_rows = self._lip_rows[torch.bucketize(sample, self._lip_edges, right=True)]
+                    floor = torch.where(up, self.crossing["up_min_speed_m_s"], floor)
+                else:
+                    # Checkpoints predating split descent share one speed floor and one replay level.
+                    backwards = (torch.rand_like(sample) < 0.5) & ~replay
+                    replay_rows = self.crossing["down_lip_level"]
+                if "up_straight_share" in self.crossing:
+                    cutoff = self.crossing["up_straight_share"]
+                    straight = torch.where(up, sample < cutoff, straight)
+                    self.up_gentle[ids] = up & ~straight & (sample < cutoff + self.crossing["up_gentle_share"])
+                    backwards &= ~up
+                sign = torch.where(backwards, -1.0, 1.0)
+                self.straight_min_vx[ids] = straight * sign * floor
+                self.lip_replay[ids] = replay
+                rows = torch.where(replay, replay_rows, rows)
+                with_lip |= replay
         cols = profiles + with_lip * (n_profiles - len(FREE_PROFILES))
         if self.natural_pyramids:
             slope = profiles == self.profile_names.index("slope")
@@ -318,7 +390,8 @@ class MixedTerrainRuntime:
         terrain.terrain_levels[ids] = rows
         terrain.env_origins[ids] = terrain.terrain_origins[rows, cols]
         self.traverse[ids] = self.route_columns[profiles]
-        self.assigned[ids] = True
+        self.assigned[ids] = not (evaluation and self.directional)
+        self.distance_passed[ids] = False
         self.crossed[ids] = self.reverse_completed[ids] = self.reward_active[ids] = False
         self._outward_path[ids] = False
 

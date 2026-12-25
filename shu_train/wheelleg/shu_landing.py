@@ -55,6 +55,7 @@ class ShuLanding:
         self._nonwheel = sorted(bodies - wheel)
         self._hard = sorted(bodies - wheel - guide)
         self._allowed = sorted(guide | link)
+        self._links = sorted(link)
         self._other_bad = sorted(bad - guide - link)
         self._terminal = sorted(terminal)
         self._rise_terminal = sorted(terminal - guide - link)
@@ -89,6 +90,7 @@ class ShuLanding:
         self._previous_guide = buf(b, len(guides))
         self._wheel_now, self._wheel_previous, self.wheel_contact = (buf(b, 2) for _ in range(3))
         self._support, self._rise_support, self._terminal_hit, self._rise_terminal_hit = (buf(b) for _ in range(4))
+        self.leg_contact = buf(b)
         self.leg_or_guide_contact, self.other_undesired_contact, self._bad_sample = (buf(b) for _ in range(3))
         self._samples, self.held_steps = buf(i), buf(i)
         self.fall_steps, self.best, self._angle_sum = buf(), buf(), buf()
@@ -130,6 +132,7 @@ class ShuLanding:
             self._samples,
             self._bad_sample,
             self.leg_or_guide_contact,
+            self.leg_contact,
             self.other_undesired_contact,
             self._terminal_hit,
             self._rise_terminal_hit,
@@ -171,6 +174,7 @@ class ShuLanding:
         self._support &= ~fresh | (finite & (fz > self.p["support_force_n"]).all(-1) & ~nonwheel)
         self._rise_support.copy_(torch.where(fresh, finite & (wheel.any(-1) | allowed), self._rise_support))
         self.leg_or_guide_contact |= use & allowed
+        self.leg_contact |= use & contact[:, self._links].any(-1)
         self.other_undesired_contact |= use & contact[:, self._other_bad].any(-1)
         terminal = norm > self.p["termination_force_n"]
         self._terminal_hit |= use & terminal[:, self._terminal].any(-1)

@@ -81,6 +81,8 @@ def motor_torque(
     saturation: torch.Tensor,
     no_load_speed: torch.Tensor,
     wheels: list[int],
+    *,
+    diagnostics=None,
 ) -> torch.Tensor:
     """Hip PD is torque-limited only; wheels retain the signed DC drive envelope."""
     position_error = q_target - q
@@ -91,6 +93,8 @@ def motor_torque(
     top = (saturation * (1 - ratio)).clamp_min(0)
     bottom = (saturation * (-1 - ratio)).clamp_max(0)
     command[:, wheels] = command[:, wheels].clamp(bottom, top)
+    if diagnostics is not None:
+        diagnostics.record_motor_limits(effort, command, wheels)
     return command
 
 

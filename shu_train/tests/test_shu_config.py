@@ -7,7 +7,7 @@ import yaml
 from shu_train.wheelleg.config import load_policy, missing_parameters
 from shu_train.wheelleg.tasks import TASKS
 from shu_train.wheelleg.tensor_ops import action_targets
-from shu_train.wheelleg.training import load_training, runner_config
+from shu_train.wheelleg.training import load_training, runner_config, snapshot_training_robot
 
 ROOT = Path(__file__).resolve().parents[1]
 ROBOT = ROOT / "config/robot.yaml"
@@ -26,6 +26,25 @@ def policy(family):
     return ROOT / "config/policies" / family / "policy_meta.yaml"
 
 
+@pytest.mark.parametrize("name", ["robot.yaml", "robot_1129_fixed_gimbal.yaml"])
+def test_sensor_delay_on_both_chassis_and_saved_flat_replay(tmp_path, name):
+    robot = read(ROOT / "config" / name)
+    rand = robot["training"]["randomization"]
+    assert rand["observation_delay_steps"] == [0, 2]
+    rand["observation_delay_steps"] = [3, 8]
+    path = write(tmp_path / "archived.yaml", robot)
+    cfg = load_training("p1-flat", path, policy("p1"))
+    assert cfg.shared["randomization"]["observation_delay_steps"] == (0, 2)
+    out = tmp_path / "new.yaml"
+    snapshot_training_robot(cfg, out)
+    assert read(out)["training"]["randomization"]["observation_delay_steps"] == [0, 2]
+    assert read(path) == robot
+    for bad in ([0, 3], [0, False], [0, 2.0], None):
+        rand["observation_delay_steps"] = bad
+        with pytest.raises(ValueError, match="observation_delay_steps"):
+            load_training("p1-flat", write(path, robot), policy("p1"))
+
+
 @pytest.mark.parametrize("family", ["p1", "p2", "p3"])
 @pytest.mark.parametrize(
     "key,bad",
@@ -37,6 +56,22 @@ def test_network_contract(tmp_path, family, key, bad):
     data[key] = bad
     with pytest.raises(ValueError, match=key):
         load_policy(write(tmp_path / "p.yaml", data))
+
+
+def test_stair_only_ppo_and_legacy_run(tmp_path):
+    raw = read(policy("p1"))
+    base = raw["training"]["ppo"]
+    expected = {**base, "entropy_coef": 0.01, "desired_kl": 0.005, "value_loss_coef": 1.0, "gamma": 0.99}
+    for task in ("p1-flat", "p1-landing", "p1-stairs"):
+        cfg = load_training(task, ROBOT, policy("p1"))
+        want = expected if task == "p1-stairs" else base
+        assert runner_config(cfg)["algorithm"] == {"class_name": "PPO", **want}
+    overrides = raw["stages"]["stairs"].pop("ppo_overrides")
+    old = load_training("p1-stairs", ROBOT, write(tmp_path / "old.yaml", raw))
+    assert runner_config(old)["algorithm"] == {"class_name": "PPO", **base}
+    raw["stages"]["stairs"]["ppo_overrides"] = {**overrides, "gamma": 1.2}
+    with pytest.raises(ValueError, match="ppo_overrides.gamma"):
+        load_training("p1-stairs", ROBOT, write(tmp_path / "bad.yaml", raw))
 
 
 def test_shu_stage_scope(tmp_path):
@@ -200,7 +235,9 @@ def test_mixed_requires_flat_spawn_calibration(tmp_path):
     for key in ("shu_spawn", "shu_reset_map"):
         r["training"].pop(key, None)
     robot = write(tmp_path / "r.yaml", r)
-    cfg = load_training("p1-stairs", robot, policy("p1"))
+    p = read(policy("p1"))
+    p["stages"]["stairs"]["terrain"]["route"]["max_spawn_yaw_offset_rad"] = None
+    cfg = load_training("p1-stairs", robot, write(tmp_path / "p1.yaml", p))
     missing = set(cfg.missing())
     assert {
         "robot.training.shu_contact.support_force_n",
@@ -208,7 +245,7 @@ def test_mixed_requires_flat_spawn_calibration(tmp_path):
         "robot.training.shu_spawn.min_root_height_m",
         "robot.training.shu_reset_map.mode",
     } <= missing
-    assert any(k.startswith("policy.stages.stairs.terrain.") for k in missing)
+    assert "policy.stages.stairs.terrain.route.max_spawn_yaw_offset_rad" in missing
 
     r["asset"]["shu_leg_reset_joint_names"] = ["invalid count for closed-chain resets"]
     with pytest.raises(ValueError, match="shu_leg_reset_joint_names"):

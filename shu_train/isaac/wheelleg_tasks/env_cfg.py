@@ -12,7 +12,7 @@ from isaaclab.terrains import HfRandomUniformTerrainCfg, TerrainGeneratorCfg, Te
 from isaaclab.utils import configclass
 
 from shu_train.wheelleg.observation import POLICY_OBS_DIM
-from shu_train.wheelleg.shu_terrain import mixed_columns, stair_lip_dimensions
+from shu_train.wheelleg.shu_terrain import mixed_columns, stair_geometry, stair_lip_dimensions
 from shu_train.wheelleg.tasks import TASKS
 from shu_train.wheelleg.training import TrainingConfig, mutable
 
@@ -156,8 +156,11 @@ def make_env_cfg(
                         "seed": t.settings["seed"],
                     },
                     stair_lip=lip if raised else None,
+                    row_geometries=[stair_geometry(s, name, row) for row in range(s["rows"])]
+                    if pyramid and "stair_levels" in s
+                    else None,
                 )
-                for name, raised, _ in columns
+                for name, raised, pyramid in columns
             },
         )
         scanner = RayCasterCfg(

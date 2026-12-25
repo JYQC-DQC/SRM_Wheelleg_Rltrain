@@ -1,6 +1,27 @@
 import torch
 
 
+class SensorDelay:
+    """Two previous 500 Hz samples, with independent taps for each of the 18 physical channels."""
+
+    def __init__(self, num_envs: int, device: str | torch.device) -> None:
+        self.time_lags = torch.zeros(num_envs, 18, device=device, dtype=torch.int32)
+        self._previous = torch.zeros(num_envs, 18, device=device)
+        self._older = torch.zeros_like(self._previous)
+
+    def reset(self, ids: torch.Tensor, first: torch.Tensor) -> None:
+        # Until two new physics samples exist, repeat the new episode's own initial state.
+        self._previous[ids] = first
+        self._older[ids] = first
+
+    def compute(self, current: torch.Tensor) -> torch.Tensor:
+        delayed = torch.where(self.time_lags == 1, self._previous, current)
+        delayed = torch.where(self.time_lags == 2, self._older, delayed)
+        self._older, self._previous = self._previous, self._older
+        self._previous.copy_(current)
+        return delayed
+
+
 def rotate_imu(vector: torch.Tensor, roll: torch.Tensor, pitch: torch.Tensor) -> torch.Tensor:
     """R_y(pitch) R_x(roll), identical fixed mounting error for gyro and gravity."""
     x, y, z = vector.unbind(-1)

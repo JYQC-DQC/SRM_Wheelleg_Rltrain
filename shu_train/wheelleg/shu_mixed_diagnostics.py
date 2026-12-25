@@ -1,8 +1,10 @@
-"""P1 mixed traversal telemetry only; no reward, termination, or curriculum decisions."""
+"""P1 traversal telemetry and signed stall window. The environment applies any stall cost."""
 
 from math import ceil, isfinite
 
 import torch
+
+from .stair_measurements import StairMeasurements
 
 FREE, FORWARD_UP, FORWARD_DOWN, REVERSE_DOWN = range(-1, 3)
 ROUTE_NAMES = ("forward_up", "forward_down", "reverse_down")
@@ -39,12 +41,28 @@ class ShuMixedDiagnostics:
         step_dt,
         contact_force_n,
         window_s=1.0,
+        up_window_s=None,
         distance_m=0.05,
+        terrain=None,
+        wheel_radius_m=None,
+        wheel_electrical_limit_nm=None,
     ):
         if not isfinite(window_s) or window_s <= 0 or not isfinite(distance_m) or distance_m < 0:
             raise ValueError("mixed stall window_s must be positive and distance_m nonnegative (both finite)")
-        self._window_steps = max(1, ceil(window_s / step_dt - 1e-9))
+        if up_window_s is None:
+            up_window_s = window_s
+        if not isfinite(up_window_s) or up_window_s <= 0:
+            raise ValueError("up_window_s must be positive and finite")
+        self._down_steps = max(1, ceil(window_s / step_dt - 1e-9))
+        self._up_steps = max(1, ceil(up_window_s / step_dt - 1e-9))
+        self._window_steps = max(self._up_steps, self._down_steps)
         self._distance_m = distance_m
+        route = terrain.get("route", {}) if terrain is not None else {}
+        self.bidirectional = "wz_range_rad_s" in route
+        self._min_command = route.get("stuck_min_command_m_s")
+        self._command_fraction = route.get("stuck_command_fraction")
+        self._step_dt = step_dt
+        self.route_names = ("up", "down", "reverse_down") if self.bidirectional else ROUTE_NAMES
         self._physics_dt = physics_dt
         self._contact_force_n = contact_force_n
         self._wheels = list(wheels)  # sensor indices in L/R order
@@ -57,7 +75,11 @@ class ShuMixedDiagnostics:
         self._cursor = 0
         self._projected_m = torch.zeros(count, device=device, dtype=torch.float64)
         self._consecutive = torch.zeros_like(self._group)
+        self._last_sign = torch.zeros(count, device=device)
         self.stuck_now = torch.zeros(count, dtype=torch.bool, device=device)
+        self.upstairs = torch.zeros_like(self.stuck_now)
+        self._required_steps = torch.full_like(self._group, self._down_steps)
+        self.stuck_steps = torch.zeros_like(self._group)
         self.ever_stuck = torch.zeros_like(self.stuck_now)
         self.completed = torch.zeros_like(self.stuck_now)
         self.wheel_fz_peak_n = torch.zeros_like(self._spawn_heading_w)
@@ -68,18 +90,31 @@ class ShuMixedDiagnostics:
         self._bad_force_samples = torch.zeros_like(self._group)
         self._rollout = None
         self._episode_ends = None
+        self.stairs = (
+            StairMeasurements(count, device, terrain, step_dt, wheel_radius_m, wheel_electrical_limit_nm)
+            if terrain is not None
+            else None
+        )
 
-    def reset(self, env_ids, *, route, with_lip, oblique, spawn_yaw_rad, tick):
-        """Register new episodes after assignment and spawn. The four tensors are sliced to env_ids."""
+    def reset(
+        self, env_ids, *, route, with_lip, oblique, spawn_yaw_rad, tick, row=None, origin_xy=None, flat_replay=None
+    ):
+        """Register new episodes after assignment and spawn. Tensor inputs are sliced to env_ids."""
         group = 4 * route + 2 * with_lip.long() + oblique.long()
         self._group[env_ids] = torch.where(route == FREE, _FREE_GROUP, group)
+        if self.stairs is not None:
+            self.stairs.reset(env_ids, route, with_lip, row, origin_xy, flat_replay)
+        self.upstairs[env_ids] = route == FORWARD_UP
+        self._required_steps[env_ids] = torch.where(route == FORWARD_UP, self._up_steps, self._down_steps)
         self._born_tick[env_ids] = tick
         self._spawn_heading_w[env_ids] = torch.stack((spawn_yaw_rad.cos(), spawn_yaw_rad.sin()), dim=-1)
         self._window[:, env_ids] = 0
         for value in (
             self._projected_m,
             self._consecutive,
+            self._last_sign,
             self.stuck_now,
+            self.stuck_steps,
             self.ever_stuck,
             self.completed,
             self.wheel_fz_peak_n,
@@ -117,17 +152,29 @@ class ShuMixedDiagnostics:
                 self._contact_peak_n[:, i] = torch.maximum(self._contact_peak_n[:, i], peak)
                 self._contact_ticks[:, i] += use & (peak > self._contact_force_n)
 
+    def record_motor_limits(self, effort, command, wheels):
+        if self.stairs is not None:
+            self.stairs.motor_limits(effort, command, wheels)
+
+    def record_encoder(self, estimated_vx, true_vx):
+        if self.stairs is not None:
+            self.stairs.encoder(estimated_vx, true_vx)
+
     @torch.no_grad()
-    def step_route(self, displacement_xy_w_m, vx_cmd_m_s, *, completed, invalid_motion):
+    def step_route(self, displacement_xy_w_m, vx_cmd_m_s, *, completed, invalid_motion, state=None, legs=None):
         """Consume one policy interval with the command actually issued for it.
 
-        Signed progress is displacement projected onto the *spawn* heading times the issued
-        longitudinal command's sign. This measures the assigned route intention, not world +X,
-        path length, or current yaw. The rolling window rounds up to a whole policy interval.
+        Turning routes project each increment onto current yaw and the issued vx sign.
+        Straight legacy routes retain their fixed spawn heading.
         """
         route = self._group != _FREE_GROUP
         self.completed |= route & completed
-        projection = (displacement_xy_w_m * self._spawn_heading_w).sum(-1) * vx_cmd_m_s.sign()
+        heading = self._spawn_heading_w
+        if self.bidirectional:
+            yaw = state["yaw"]
+            heading = torch.stack((yaw.cos(), yaw.sin()), dim=-1)
+        sign = vx_cmd_m_s.sign()
+        projection = (displacement_xy_w_m * heading).sum(-1) * sign
         active = (
             route
             & ~self.completed
@@ -136,16 +183,36 @@ class ShuMixedDiagnostics:
             & (vx_cmd_m_s != 0)
             & projection.isfinite()
         )
+        threshold = self._distance_m
+        if self._min_command is not None:
+            speed = vx_cmd_m_s.abs()
+            active &= speed >= self._min_command
+            # A reversal starts a fresh window with this very interval as its first sample.
+            self._consecutive.masked_fill_(sign != self._last_sign, 0)
+            self._last_sign.copy_(sign)
+            threshold = (speed * self._command_fraction * (self._required_steps * self._step_dt)).clamp_max(
+                self._distance_m
+            )
         progress = torch.where(active, projection, 0.0).to(self._window.dtype)
-        previous = self._window[self._cursor]
+        # Both directions share a ring. Read the outgoing samples before overwriting the oldest slot.
+        previous = torch.where(
+            self.upstairs,
+            self._window[(self._cursor - self._up_steps) % self._window_steps],
+            self._window[(self._cursor - self._down_steps) % self._window_steps],
+        )
         # Accumulate at higher precision so a long rollout doesn't drift around the strict cutoff.
         self._projected_m += progress.double() - previous
-        previous.copy_(progress)
+        self._window[self._cursor].copy_(progress)
         self._cursor = (self._cursor + 1) % self._window_steps
         # The count gates the sum until all slots preceding an interruption have rolled out.
         self._consecutive.copy_(torch.where(active, (self._consecutive + 1).clamp_max(self._window_steps), 0))
-        self.stuck_now.copy_((self._consecutive == self._window_steps) & (self._projected_m < self._distance_m))
+        # Compare at the command precision so equal float32 distances count as progress.
+        projected = self._projected_m.float() if self._min_command is not None else self._projected_m
+        self.stuck_now.copy_((self._consecutive >= self._required_steps) & (projected < threshold))
+        self.stuck_steps.copy_(torch.where(self.stuck_now, self.stuck_steps + 1, 0))
         self.ever_stuck |= self.stuck_now
+        if self.stairs is not None:
+            self.stairs.step(state, legs, vx_cmd_m_s, self.completed, invalid_motion, self.stuck_now)
 
     def _reduce_ended(self, env_ids, *, terminated, timeout, physical_failure, numerical_failure):
         terminated, timeout = terminated[env_ids], timeout[env_ids]
@@ -218,6 +285,10 @@ class ShuMixedDiagnostics:
         atlas=None,
     ):
         """Accumulate once per reset batch, before changing old birth labels or clearing telemetry."""
+        if self.stairs is not None:
+            self.stairs.end(
+                env_ids, terminated, timeout, physical_failure, numerical_failure, self.completed, self.ever_stuck
+            )
         rows = self._reduce_ended(
             env_ids,
             terminated=terminated,
@@ -244,12 +315,12 @@ class ShuMixedDiagnostics:
 
     def take(self) -> dict[str, int | float]:
         """Drain rollout scalars; leave all in-flight episode state untouched."""
+        out = {} if self.stairs is None else self.stairs.take(self.route_names)
         if self._rollout is None:
-            return {}
+            return out
         # As with landing logs, the runner can drain outside rollout inference_mode.
         rows = torch.cat([row.double() for row in self._rollout], dim=-1).cpu().tolist()
         self._rollout = None
-        out = {}
         if self._episode_ends is not None:
             total, boundary, horizon, on_map, map_horizon = self._episode_ends.tolist()
             self._episode_ends = None
@@ -266,7 +337,7 @@ class ShuMixedDiagnostics:
             n = counts["episode_count"]
             if not n:
                 continue
-            route = ROUTE_NAMES[group // 4]
+            route = self.route_names[group // 4]
             edge = "lip" if group & 2 else "plain"
             angle = "oblique" if group & 1 else "straight"
             prefix = f"Mixed/{route}/{edge}/{angle}/"

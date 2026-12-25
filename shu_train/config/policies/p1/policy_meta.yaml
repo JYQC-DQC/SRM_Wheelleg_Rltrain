@@ -116,17 +116,122 @@ stages:
     disturbance_phase: 1
     height_edges_m: [0.12, 0.20, 0.28, 0.36, 0.45]  # extra lift above pose-dependent safe spawn, not absolute root height
   stairs:
+    # Fudan mixed stairs v2. All terrains in this stage share a single PPO update.
+    ppo_overrides:
+      entropy_coef: 0.01
+      desired_kl: 0.005
+      value_loss_coef: 1.0
+      gamma: 0.99
     air_reset_probability: 0.0
     recovery_probability: 0.0
+    stair_rewards:
+      # Keep the original tilt cost up to 1. Extend pitch alone to the limits below.
+      up_orientation: 10.0
+      down_orientation: 15.0
+      pitch_clip_deg: 65.0
+      up_orientation_clip: 2.0
+      down_orientation_clip: 2.5
+      up_angular_xy: 0.035
+      down_angular_xy: 0.045
+      up_vertical_velocity: 0.07
+      down_vertical_velocity: 0.09
+      zero_yaw_sigma_rad_s: 0.30
+      tracking_sigma: 0.25
+      tracking_scale: 1.3
+      # Fudan mixed v2, magnitudes before clipping. Wheel action rate remains active.
+      leg_joint_vel: 2.0e-5
+      joint_acc: 1.0e-7
+      action_smoothness_leg: 0.01
+      action_smoothness_wheel: 0.0
     terrain:
       tile_size_m: [12.0, 12.0]  # continuous atlas; larger than the SCUT 9 m training tile
       border_width_m: 5.0
-      rows: 10
+      rows: 17
+      curriculum:
+        mode: per_env
+        max_init_level: 5
+        crossing:
+          straight_share: 0.60  # Down: 30% forward + 10% reverse + 20% forward lip replay.
+          up_straight_share: 0.70
+          up_gentle_share: 0.20  # Remaining 10% use the full yaw range.
+          up_gentle_wz_max_rad_s: 0.30
+          up_min_speed_m_s: 1.0  # Straight and gentle ascent.
+          min_speed_m_s: 1.5  # Absolute speed for straight, gentle and replay descent.
+          down_reverse_share: 0.10  # Of all descent resets, inside straight_share.
+          down_gentle_share: 0.20  # Remaining 20% use signed random speed and full yaw range.
+          down_gentle_wz_max_rad_s: 0.30
+          down_lip_share: 0.20  # Of all descent resets. Always forward, excluded from grading.
+          down_lip_levels: [3, 7, 8]
+          down_lip_weights: [0.25, 0.50, 0.25]
+          down_lip_static_share: 0.30  # Of lip replays only. Zero initial velocity, immediate command.
+      # Direction is center-out. Descent uses the same table in forward and reverse.
+      stair_levels:
+        up:
+          - {step_count: 1, step_height_m: 0.08, step_width_m: 0.70, lip_probability: 0.00,
+             vx_range_m_s: [0.0, 2.0], height_range_m: [0.250, 0.3000]}  # Lv0
+          - {step_count: 1, step_height_m: 0.10, step_width_m: 0.70, lip_probability: 0.00,
+             vx_range_m_s: [0.0, 2.0], height_range_m: [0.250, 0.3000]}  # Lv1
+          - {step_count: 2, step_height_m: 0.10, step_width_m: 0.70, lip_probability: 0.10,
+             vx_range_m_s: [0.0, 2.0], height_range_m: [0.250, 0.3000]}  # Lv2
+          - {step_count: 3, step_height_m: 0.10, step_width_m: 0.70, lip_probability: 0.10,
+             vx_range_m_s: [0.0, 2.0], height_range_m: [0.250, 0.3000]}  # Lv3
+          - {step_count: 5, step_height_m: 0.10, step_width_m: 0.70, lip_probability: 0.10,
+             vx_range_m_s: [0.0, 2.0], height_range_m: [0.250, 0.3000]}  # Lv4
+          - {step_count: 5, step_height_m: 0.12, step_width_m: 0.70, lip_probability: 0.15,
+             vx_range_m_s: [0.0, 2.0], height_range_m: [0.260, 0.3050]}  # Lv5
+          - {step_count: 5, step_height_m: 0.14, step_width_m: 0.70, lip_probability: 0.15,
+             vx_range_m_s: [0.0, 2.0], height_range_m: [0.260, 0.3050]}  # Lv6
+          - {step_count: 5, step_height_m: 0.16, step_width_m: 0.70, lip_probability: 0.15,
+             vx_range_m_s: [0.0, 2.0], height_range_m: [0.270, 0.3100]}  # Lv7
+          - {step_count: 5, step_height_m: 0.16, step_width_m: 0.65, lip_probability: 0.20,
+             vx_range_m_s: [0.0, 2.0], height_range_m: [0.270, 0.3100]}  # Lv8
+          - {step_count: 5, step_height_m: 0.16, step_width_m: 0.60, lip_probability: 0.20,
+             vx_range_m_s: [0.0, 2.0], height_range_m: [0.270, 0.3100]}  # Lv9
+          - {step_count: 5, step_height_m: 0.18, step_width_m: 0.60, lip_probability: 0.20,
+             vx_range_m_s: [0.0, 2.0], height_range_m: [0.275, 0.3148]}  # Lv10
+          - {step_count: 5, step_height_m: 0.20, step_width_m: 0.60, lip_probability: 0.25,
+             vx_range_m_s: [0.0, 2.0], height_range_m: [0.285, 0.3148]}  # Lv11
+          - {step_count: 5, step_height_m: 0.20, step_width_m: 0.55, lip_probability: 0.25,
+             vx_range_m_s: [0.0, 2.0], height_range_m: [0.285, 0.3148]}  # Lv12
+          - {step_count: 5, step_height_m: 0.20, step_width_m: 0.50, lip_probability: 0.30,
+             vx_range_m_s: [0.0, 2.0], height_range_m: [0.285, 0.3148]}  # Lv13
+          - {step_count: 6, step_height_m: 0.20, step_width_m: 0.50, lip_probability: 0.30,
+             vx_range_m_s: [0.0, 2.0], height_range_m: [0.285, 0.3148]}  # Lv14
+          - {step_count: 6, step_height_m: 0.20, step_width_m: 0.50, lip_probability: 0.35,
+             vx_range_m_s: [0.0, 2.0], height_range_m: [0.285, 0.3148]}  # Lv15
+          - {step_count: 6, step_height_m: 0.21, step_width_m: 0.50, lip_probability: 0.50,
+             vx_range_m_s: [0.0, 2.0], height_range_m: [0.285, 0.3148]}  # Lv16
+        down:
+          - {step_count: 3, step_height_m: 0.10, step_width_m: 0.70, lip_probability: 0.10,
+             vx_range_m_s: [-2.0, 2.0], height_range_m: [0.180, 0.2700]}  # Lv0
+          - {step_count: 5, step_height_m: 0.12, step_width_m: 0.70, lip_probability: 0.10,
+             vx_range_m_s: [-2.0, 2.0], height_range_m: [0.180, 0.2700]}  # Lv1
+          - {step_count: 5, step_height_m: 0.15, step_width_m: 0.70, lip_probability: 0.15,
+             vx_range_m_s: [-2.0, 2.0], height_range_m: [0.200, 0.2800]}  # Lv2
+          - {step_count: 5, step_height_m: 0.18, step_width_m: 0.65, lip_probability: 0.15,
+             vx_range_m_s: [-2.0, 2.0], height_range_m: [0.220, 0.2900]}  # Lv3
+          - {step_count: 5, step_height_m: 0.20, step_width_m: 0.65, lip_probability: 0.20,
+             vx_range_m_s: [-2.0, 2.0], height_range_m: [0.240, 0.3000]}  # Lv4
+          - {step_count: 5, step_height_m: 0.20, step_width_m: 0.60, lip_probability: 0.20,
+             vx_range_m_s: [-2.0, 2.0], height_range_m: [0.240, 0.3000]}  # Lv5
+          - {step_count: 5, step_height_m: 0.20, step_width_m: 0.55, lip_probability: 0.25,
+             vx_range_m_s: [-2.0, 2.0], height_range_m: [0.240, 0.3000]}  # Lv6
+          - {step_count: 6, step_height_m: 0.20, step_width_m: 0.50, lip_probability: 0.35,
+             vx_range_m_s: [-2.0, 2.0], height_range_m: [0.240, 0.3000]}  # Lv7
+          - {step_count: 6, step_height_m: 0.21, step_width_m: 0.50, lip_probability: 0.50,
+             vx_range_m_s: [-2.0, 2.0], height_range_m: [0.240, 0.3000]}  # Lv8
       route:
+        resampling_time_s: 5.0  # Resample vx, yaw rate and row-bounded height together.
+        up_height_margin_m: 0.075  # 0.0631 m guide offset + 0.0119 m nominal clearance
         up_height_range_m: [0.285, 0.3148]  # 21 cm riser + 6.31 cm roller offset + nominal clearance
-        down_height_range_m: [0.1302, 0.3148]  # sample the full flat height envelope on descent
-        vx_range_m_s: [0.5, 2.5]  # speed magnitude; reverse descent uses the negative sign
-        reverse_descent_share_of_stairs: 0.10
+        down_height_range_m: [0.180, 0.300]  # Per-row ranges above also apply to reverse descent.
+        vx_range_m_s: [-2.0, 2.0]  # Overall bounds. Ascent rows allow forward commands only.
+        wz_range_rad_s: [-4.0, 4.0]
+        stuck_min_command_m_s: 0.10
+        stuck_command_fraction: 0.25
+        initial_linear_speed_abs_m_s: 0.5
+        initial_angular_speed_abs_rad_s: 0.5
+        reverse_descent_share_of_stairs: 0.0  # No dedicated reverse task. Descent still samples both signs.
         straight_spawn_probability: 0.50
         max_spawn_yaw_offset_rad: 0.4363323129985824  # +/-25 degrees around forward or backward
         clearance_m: 0.50  # footprint safety margin for certifying platform entry/exit, NOT a map boundary
@@ -139,11 +244,11 @@ stages:
           slope: {vx_abs_max_m_s: 2.0, wz_abs_max_rad_s: 3.141592653589793}
       profiles:
         flat:
-          row_range: [0, 9]  # atlas placeholder; flat births use the separate flat plane
+          row_range: [0, 16]  # atlas placeholder; flat births use the separate flat plane
           command_mode: free
           geometry: {spawn_x_m: 6.0, ground_thickness_m: 0.05}
         rough:
-          row_range: [0, 9]  # identical noise distribution at every row; not a height curriculum
+          row_range: [0, 16]  # identical noise distribution at every row; not a height curriculum
           command_mode: free
           geometry:
             noise_range: [0.0, 0.03]
@@ -154,7 +259,7 @@ stages:
             vertical_scale: 0.005
             slope_threshold: 0.5
         grid:
-          row_range: [0, 9]  # only bar height follows the row difficulty
+          row_range: [0, 16]  # only bar height follows the row difficulty
           command_mode: free
           geometry:  # SCUT rough_rotation_stair/2026-07-30_09-16-27: tiny_step_rot
             grid_bar_count_range: [2, 4]  # independent per axis; round, then make even
@@ -163,29 +268,28 @@ stages:
             grid_bar_length_ratio: 0.95
             ground_thickness_m: 0.05
         slope:
-          row_range: [0, 9]
+          row_range: [0, 16]
           command_mode: free
           geometry: {platform_width_m: 3.0, slope_angle_range_rad: [0.0, 0.4363323129985824]}
         pyramid_up:
-          row_range: [0, 9]
+          row_range: [0, 8]  # raised center, driving down
           command_mode: traverse
           geometry:
-            first_edge_x_m: 0.60   # minimum outer flat apron, not spawn-to-edge travel
+            first_edge_x_m: 1.10   # minimum outer flat apron, not spawn-to-edge travel
             platform_width_m: 4.0
-            step_width_m: 0.30
-            step_height_range_m: [0.10, 0.21]
         pyramid_down:
-          row_range: [0, 9]
+          row_range: [0, 16]  # sunken center, driving up
           command_mode: traverse
           geometry:
-            first_edge_x_m: 0.60
+            first_edge_x_m: 1.10
             platform_width_m: 4.0
-            step_width_m: 0.30
-            step_height_range_m: [0.10, 0.21]
     progress_weight: 0.0
-    stuck_weight: 0.0
+    stuck_weight: 0.5
+    guide_contact_scale: 0.5
     impact_weight: 0.0
     stuck_window_s: 1.0
+    up_stuck_window_s: 1.0
+    up_stuck_timeout_multiplier: 1.5
     stuck_distance_m: 0.05
     disturbance_phase: 1  # baseline throughout mixed training; no ramp or extra collision
 guide_version: '2.1'

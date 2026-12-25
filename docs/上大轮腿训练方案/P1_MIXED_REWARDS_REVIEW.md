@@ -1,5 +1,7 @@
 # P1 混训八项奖励定案（2026-11-20）
 
+> 2026-12-24 本地新版见[逐环境楼梯课程](P1_STAIRS_PER_ENV.md)。本文保留旧版训练与回放依据。
+
 对照对象是从台阶中央出生、可斜向与倒车下阶的 P1。以下为混训八项奖励与诊断口径，第 1 项已同步 2026-12-01 的直行转速约定。两校数据来自以下两份冻结配置：
 
 - [华南虎 `rough_rotation_stair/2026-07-30_09-16-27` 参数](../../../wheeled-legged_RL/pretrained/26_infantry/rough_rotation_stair/2026-07-30_09-16-27/params/env.yaml#L1925)，[计算与 dt](../../../wheeled-legged_RL/source/agent_tasks/agent_tasks/direct/wheelbipe/wheelbipe25_v3/env.py#L3709)。不引用轻量 flat 的高度门控来代表本次运行。

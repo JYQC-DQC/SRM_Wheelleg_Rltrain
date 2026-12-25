@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import torch
 from rsl_rl.algorithms import PPO
 from rsl_rl.modules import ActorCritic
@@ -5,7 +7,14 @@ from rsl_rl.runners import OnPolicyRunner
 from tensordict import TensorDict
 from torch import nn
 
-from shu_train.wheelleg.actor import VELOCITY_TARGET_SCALE, migrate_velocity_scale, actor_input, build_actor, build_encoder, policy_contract
+from shu_train.wheelleg.actor import (
+    VELOCITY_TARGET_SCALE,
+    actor_input,
+    build_actor,
+    build_encoder,
+    migrate_velocity_scale,
+    policy_contract,
+)
 from shu_train.wheelleg.config import PolicyConfig
 from shu_train.wheelleg.history import HISTORY_DIM, VELOCITY_DIM
 from shu_train.wheelleg.observation import POLICY_OBS_DIM
@@ -28,6 +37,7 @@ class VelocityActorCritic(ActorCritic):
     def get_actor_obs(self, obs: TensorDict) -> torch.Tensor:
         with torch.no_grad():
             velocity = self.encoder(obs["history"])
+            self.last_vx = velocity[:, 0] / VELOCITY_TARGET_SCALE
         return actor_input(obs["policy"], velocity)
 
 
@@ -43,6 +53,7 @@ class VelocityPPO(PPO):
         group["params"] = [p for p in group["params"] if p not in encoder_parameters]
         # Fudan plane: separate Adam at 1e-3 (not affected by PPO's adaptive KL schedule).
         self.encoder_optimizer = torch.optim.Adam(policy.encoder.parameters(), lr=1e-3)
+        self.mixed_diagnostics = None
 
     def set_ppo_lr(self, lr: float) -> None:
         self.learning_rate = min(self.max_lr, max(self.min_lr, lr)) if self.schedule == "adaptive" else lr
@@ -99,7 +110,10 @@ class VelocityPPO(PPO):
     def act(self, obs: TensorDict) -> torch.Tensor:
         # rsl_rl 3.1.2 writes transition.observations only after env.step(). Snapshot before
         # advancing the env, since history and simulator truth can be views of mutable buffers.
-        return super().act(obs.clone())
+        actions = super().act(obs.clone())
+        if self.mixed_diagnostics is not None:
+            self.mixed_diagnostics.record_encoder(self.policy.last_vx, obs["estimator_target"][:, 0])
+        return actions
 
     def update(self) -> dict[str, float]:
         storage = self.storage
@@ -130,10 +144,14 @@ class VelocityPPO(PPO):
                     loss.backward()
                     nn.utils.clip_grad_norm_(encoder.parameters(), 0.1)
                     self.encoder_optimizer.step()
-                    squared_error += error_sq.detach().mean() * len(indices) / VELOCITY_TARGET_SCALE**2  # physical (m/s)^2
+                    squared_error += (
+                        error_sq.detach().mean() * len(indices) / VELOCITY_TARGET_SCALE**2
+                    )  # physical (m/s)^2
             self.encoder_optimizer.zero_grad(set_to_none=True)
         losses["encoder_velocity_mse"] = squared_error.item() / max(1, count * self.num_learning_epochs)
-        losses["encoder_low_speed_vx_rmse_m_s"] = (low_vx_squared_error / torch.as_tensor(low_count, device=target.device).clamp_min(1)).sqrt().item() / VELOCITY_TARGET_SCALE
+        losses["encoder_low_speed_vx_rmse_m_s"] = (
+            low_vx_squared_error / torch.as_tensor(low_count, device=target.device).clamp_min(1)
+        ).sqrt().item() / VELOCITY_TARGET_SCALE
         return losses
 
 
@@ -157,6 +175,7 @@ class WheelLegRunner(OnPolicyRunner):
         ).to(self.device)
         alg_cfg = {k: v for k, v in self.alg_cfg.items() if k != "class_name"}
         alg = VelocityPPO(net, device=self.device, **alg_cfg)
+        alg.mixed_diagnostics = getattr(self.env.unwrapped, "mixed_diagnostics", None)
         alg.init_storage("rl", self.env.num_envs, self.num_steps_per_env, obs, [self.env.num_actions])
         return alg
 
@@ -175,6 +194,12 @@ class WheelLegRunner(OnPolicyRunner):
         super().log(locs, width, pad)
         env = self.env.unwrapped
         iteration = locs["it"]
+        if self.log_dir and env.mixed_curriculum is not None and env.mixed_curriculum.per_env:
+            # The guard must never observe a partially written optimizer or per-environment level table.
+            last = Path(self.log_dir) / "recovery.pt"
+            temp = last.with_suffix(".pt.tmp")
+            self.save(str(temp))
+            temp.replace(last)
         if env.shu is not None:
             for key, scalar in env.shu.log.take().items():
                 self.writer.add_scalar(key, scalar, iteration)
@@ -193,6 +218,9 @@ class WheelLegRunner(OnPolicyRunner):
                     for name, count in zip(fields[1:], counts, strict=True):
                         self.writer.add_scalar(f"{prefix}/{name}", count, iteration)
         if env.mixed_diagnostics is not None:
+            if env.mixed_curriculum.directional:
+                for key, scalar in env.mixed_curriculum.stair_rows.metrics().items():
+                    self.writer.add_scalar(key, scalar, iteration)
             for key, scalar in env.mixed_diagnostics.take().items():
                 self.writer.add_scalar(key, scalar, iteration)
         self.writer.add_scalar("Safety/raw_action_abs_max", env.iteration_raw_action_max.item(), iteration)

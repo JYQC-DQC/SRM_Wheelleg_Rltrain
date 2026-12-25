@@ -7,7 +7,7 @@ from pathlib import Path
 
 from shu_train.wheelleg.direct_asset import DIRECT_ASSETS, snapshot_direct_asset
 from shu_train.wheelleg.tasks import TASKS
-from shu_train.wheelleg.training import load_training, runner_config
+from shu_train.wheelleg.training import load_training, runner_config, snapshot_training_robot
 
 
 def main() -> None:
@@ -19,7 +19,9 @@ def main() -> None:
     parser.add_argument("--run-name")
     parser.add_argument("--num-envs", type=int)
     parser.add_argument("--iterations", type=int)
-    parser.add_argument("--stairs-from-flat", action="store_true", help="Initialize stairs from flat instead of landing")
+    parser.add_argument(
+        "--stairs-from-flat", action="store_true", help="Initialize stairs from flat instead of landing"
+    )
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--resume", type=Path, help="Restore this task's policy, critic, optimizer and iteration")
     group.add_argument("--initialize-from", type=Path, help="Transfer the Actor and velocity encoder to a fresh stage")
@@ -81,7 +83,8 @@ def main() -> None:
         )
     elif args.task == "p1-stairs":
         load_actor(
-            args.resume or args.initialize_from, cfg.policy,
+            args.resume or args.initialize_from,
+            cfg.policy,
             source_task="p1-stairs" if args.resume else ("p1-flat" if args.stairs_from_flat else "p1-landing"),
         )
     if args.task == "p3-tunnel" and args.initialize_from:
@@ -94,7 +97,7 @@ def main() -> None:
     output.mkdir(parents=True, exist_ok=False)
     params = output / "params"
     params.mkdir()
-    shutil.copy2(args.robot, params / "robot.yaml")
+    snapshot_training_robot(cfg, params / "robot.yaml")
     shutil.copy2(path, params / "policy_meta.yaml")
     commit = subprocess.run(["git", "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
     guide_root = Path(__file__).resolve().parents[3] / "docs/上大轮腿训练方案"
@@ -109,7 +112,9 @@ def main() -> None:
             )
         )
     if args.task == "p1-stairs":
-        guide_names.extend(("P1_MIXED_TERRAIN.md", "P1_MIXED_REWARDS_REVIEW.md"))
+        guide_names.extend(("P1_MIXED_TERRAIN.md", "P1_MIXED_REWARDS_REVIEW.md", "P1_STAIRS_20261222.md"))
+        if "stair_rewards" in cfg.stage:
+            guide_names.append("P1_STAIRS_PER_ENV.md")
     guide_paths = [guide_root / name for name in guide_names]
     guide_payload = b"\0".join(p.read_bytes() for p in guide_paths)
     from shu_train.wheelleg.actor import VELOCITY_TARGET_SCALE
@@ -174,6 +179,11 @@ def main() -> None:
                 env.training_iteration_offset = runner.current_learning_iteration
             elif args.initialize_from:
                 initialize_actor(runner, args.initialize_from)
+            # Inspect the actual post-reset sensor taps once, outside the rollout loop.
+            lags = env.obs_delay.time_lags.cpu()
+            counts = [(lags == i).sum().item() for i in range(3)]
+            mixed = (lags != lags[:, :1]).any(dim=1).sum().item()
+            print(f"Sensor lag counts (0/2/4 ms): {counts}, mixed channels: {mixed}/{num_envs}", flush=True)
             runner.learn(num_learning_iterations=iterations, init_at_random_ep_len=False)
         finally:
             env.close()

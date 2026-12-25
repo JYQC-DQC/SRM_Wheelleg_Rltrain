@@ -1,3 +1,4 @@
+from copy import copy
 from dataclasses import MISSING
 
 import numpy as np
@@ -113,7 +114,10 @@ def mixed_terrain(difficulty: float, cfg) -> tuple[list, np.ndarray]:
         down = kind.endswith("_down")
         depth = cfg.stair_lip[1] if cfg.stair_lip else 0.0
         layout = natural_pyramid_layout(cfg.size, p, down=down, lip_width_m=depth)
-        height = p["step_height_range_m"][0] + difficulty * np.ptp(p["step_height_range_m"])
+        if "step_height_m" in p:
+            height = p["step_height_m"]
+        else:
+            height = p["step_height_range_m"][0] + difficulty * np.ptp(p["step_height_range_m"])
         mesh, deck_z = _pyramid_mesh(cfg.size, layout, height, down, cfg.stair_lip)
         return [mesh], np.array((sx / 2, sy / 2, deck_z))
 
@@ -221,8 +225,13 @@ class MixedTerrainGenerator(TerrainGenerator):
                         elif row == 0:
                             fraction = 0.0
                     difficulties[key] = lower + (upper - lower) * fraction
-                mesh, origin = self._get_terrain_mesh(difficulties[key], cfg)
-                self._add_sub_terrain(mesh, origin, row, col, cfg)
+                tile_cfg = cfg
+                if profile in STAIR_PROFILES and getattr(cfg, "row_geometries", None) is not None:
+                    # Select by exact physical row before Isaac copies/hashes the tile config.
+                    tile_cfg = copy(cfg)
+                    tile_cfg.parameters = {**cfg.parameters, **cfg.row_geometries[row]}
+                mesh, origin = self._get_terrain_mesh(difficulties[key], tile_cfg)
+                self._add_sub_terrain(mesh, origin, row, col, tile_cfg)
 
 
 @configclass
@@ -231,3 +240,4 @@ class MixedTerrainCfg(SubTerrainBaseCfg):
     profile: str = MISSING
     parameters: dict = MISSING
     stair_lip: tuple[float, float] | None = None
+    row_geometries: list[dict] | None = None

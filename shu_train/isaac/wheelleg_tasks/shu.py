@@ -49,9 +49,11 @@ class ShuP1:
         self.flat = self.drop = None
         self.flat_replay = torch.zeros(n, dtype=torch.bool, device=dev)
         self.free_map = None
+        self.crossing_practice = False
         self.proof = proof
         self.log = ShuLandingLog()
         self.reward_log = ShuRewardLog()
+        self.stair_rewards = t.stage.get("stair_rewards") if self.stage == "p1-stairs" else None
         if t.task == "p1-flat":
             self.flat = FlatCommandCurriculum(t.stage["initial_fraction"], t.stage["min_segments"], dev)
             self.commands = ShuCommands(cp, n, dev, flat=self.flat)
@@ -64,7 +66,9 @@ class ShuP1:
             self.air_debug = tuple(torch.zeros(n, device=dev) for _ in range(5))
         else:
             terrain = t.stage["terrain"]
-            self.commands = ShuCommands.for_mixed(cp, n, dev, route=terrain["route"])
+            crossing = terrain.get("curriculum", {}).get("crossing")
+            self.commands = ShuCommands.for_mixed(cp, n, dev, route=terrain["route"], crossing=crossing)
+            self.crossing_practice = crossing is not None
             route = terrain["route"]
             columns = mixed_columns(terrain)
             self.flat_columns = torch.tensor([name == "flat" for name, _, _ in columns], device=dev)
@@ -88,7 +92,7 @@ class ShuP1:
                     if half_width_m - clearance_m < PLATFORM_SPAWN_JITTER_M:
                         raise ValueError(f"{name}: center XY jitter does not fit the platform after route clearance")
             # Center-out motion flips the direction implied by the outside-in pyramid names.
-            # Only legacy straight ascent holds height; every pyramid keeps its resampling clock.
+            # Only legacy straight ascent holds height. Pyramid clocks are handled by ShuCommands.
             self.hold_height_columns = torch.tensor(
                 [not pyramid and name.endswith("_up") for name, _, pyramid in columns], device=dev
             )
@@ -104,6 +108,19 @@ class ShuP1:
                     for name, _, pyramid in columns
                 ]
             )
+            self.stair_command_bounds = None
+            if "stair_levels" in terrain:
+                levels = terrain["stair_levels"]
+
+                # Only the two stair profiles consume these bounds. Padded rows repeat the last descent level.
+                def command_row(name, row):
+                    table = levels["up" if name == "pyramid_down" else "down"]
+                    entry = table[min(row, len(table) - 1)]
+                    return (*entry["vx_range_m_s"], *entry["height_range_m"])
+
+                self.stair_command_bounds = env.raw_action.new_tensor(
+                    [[command_row(name, row) for row in range(terrain["rows"])] for name, _, _ in columns]
+                )
             self.free_map = ShuFreeMap(env.cfg.terrain.terrain_generator, terrain.get("free_map") or {}, dev)
         spawn = t.shared["shu_spawn"]
         geometry = {k: t.shared[k] for k in SPAWN_GEOMETRY}
@@ -221,21 +238,40 @@ class ShuP1:
             replay = self.flat_columns[columns]
             self.flat_replay[ids] = replay
             spawn_rows, spawn_stage = replay, "p1-flat"
-            # Non-replay mixed starts have no seeded root or joint velocity.
+            # Other atlas profiles and legacy stair settings start at rest.
             root[:, 7:13] = 0
             qd.zero_()
             traverse = mix.traverse[ids] & ~replay
             reverse = mix.reverse_descent[ids]
             bounds = torch.where(reverse[:, None], self.down_height_bounds, self.birth_height_bounds[columns])
+            speed_bounds = None
+            if self.stair_command_bounds is not None:
+                row_bounds = self.stair_command_bounds[columns, env.terrain.terrain_levels[ids]]
+                speed_bounds, bounds = row_bounds.split(2, dim=1)
             self.commands.reset(
                 ids,
                 route=traverse,
+                route_speed_bounds=speed_bounds,
+                straight_min_vx=mix.straight_min_vx[ids] if self.crossing_practice else None,
+                up_gentle=mix.up_gentle[ids] if self.crossing_practice else None,
+                down_gentle=mix.down_gentle[ids] if self.crossing_practice else None,
                 reverse_descent=reverse,
                 upstairs=self.hold_height_columns[columns] & ~reverse,
                 birth_height_bounds=bounds,
             )
+            if self.crossing_practice:
+                # Keep the first command for pace comparisons, even after 5 s resampling.
+                mix.birth_vx[ids] = self.commands.target[ids, 0]
             # Write the route incidence angle into the actual upright root pose (wxyz).
             reverse_route = reverse[traverse]
+            if self.commands.route_yaw_bounds is not None and not env.cfg.evaluation:
+                route = env.training.stage["terrain"]["route"]
+                linear = route["initial_linear_speed_abs_m_s"]
+                angular = route["initial_angular_speed_abs_rad_s"]
+                root[traverse, 7:10] = root.new_empty(len(reverse_route), 3).uniform_(-linear, linear)
+                root[traverse, 10:13] = root.new_empty(len(reverse_route), 3).uniform_(-angular, angular)
+                # A static replay changes only the initial motion, never the pose or first command.
+                root[:, 7:13].masked_fill_(mix.lip_static[ids, None], 0.0)
             straight, offset = torch.rand((2, len(reverse_route)), device=root.device, dtype=root.dtype)
             offset = (2 * offset - 1) * self.max_spawn_yaw_offset_rad
             offset.masked_fill_(straight < self.straight_spawn_probability, 0.0)
@@ -320,6 +356,11 @@ class ShuP1:
         route = None if e.mixed_curriculum is None else e.mixed_curriculum.route_open
         fixed_ids = slice(None)
         if self.free_map is not None:
+            if self.crossing_practice:
+                # Release on the next 5 s boundary without disturbing the current target or grading label.
+                c.straight_min_vx.masked_fill_(e.mixed_curriculum.crossed, 0.0)
+                c.up_gentle.masked_fill_(e.mixed_curriculum.crossed, False)
+                c.down_gentle.masked_fill_(e.mixed_curriculum.crossed, False)
             limits = self.free_map.limits_at(e.robot.data.root_pos_w)
             c.free_limits = None if limits is None else limits.masked_fill(self.flat_replay[:, None], torch.inf)
         if tick != self.last_command_tick:
@@ -335,7 +376,7 @@ class ShuP1:
         self.reset_rows.zero_()
         if e.commands_fixed and e.fixed_command is not None:
             # Only free driving uses the external fixed command. Route gates, signed targets,
-            # slew, and the independent route height clock stay authoritative in evaluation.
+            # slew and the configured route clocks stay authoritative in evaluation.
             if e.mixed_curriculum is not None:
                 fixed_ids = torch.arange(len(phase), device=phase.device)[fixed_ids][~c.route[fixed_ids]]
             target, height = e.fixed_command
@@ -435,6 +476,7 @@ class ShuP1:
                 ~(ev.air_birth | ev.preset_birth) if self.stage == "p1-landing" else torch.ones_like(ev.air_birth)
             ),
             leg_or_guide_contact=ev.leg_or_guide_contact,
+            leg_contact=ev.leg_contact,
             other_undesired_contact=ev.other_undesired_contact,
             joint_pos=q,
             joint_vel=qd,
@@ -446,11 +488,48 @@ class ShuP1:
         if self.free_map is not None:
             nonflat, pyramid = self.free_map.reward_masks_at(root_pos_w)
             terrain_masks = nonflat & ~self.flat_replay, pyramid & ~self.flat_replay
+        if self.stair_rewards is not None:
+            s["stair_route"] = e.mixed_curriculum.traverse
+            s["stair_ascent"] = e.mixed_up_columns[e.terrain.terrain_types]
         diagnostics = None if e.cfg.evaluation else {}
         terms = shu_reward_terms(
-            s, ev.reward_phase, self.params, e.step_dt, terrain_masks=terrain_masks, diagnostics=diagnostics
+            s,
+            ev.reward_phase,
+            self.params,
+            e.step_dt,
+            terrain_masks=terrain_masks,
+            stair_rewards=self.stair_rewards,
+            diagnostics=diagnostics,
+            guide_contact_scale=e.training.stage.get("guide_contact_scale", 1.0) if self.stage == "p1-stairs" else 1.0,
         )
         if diagnostics is not None:
+            if self.stair_rewards is not None:
+                # Report the stair-only terms without changing the historical mixed statistics.
+                route = terrain_masks[1] & s["stair_route"] & (ev.reward_phase == DRIVE)
+                for label, direction in (
+                    ("up", s["stair_ascent"]),
+                    ("down", ~s["stair_ascent"] & ~c.reverse_descent),
+                    ("reverse_down", c.reverse_descent),
+                ):
+                    mask = route & direction
+                    for name in (
+                        "track_lin_vel",
+                        "lin_vel_error",
+                        "zero_yaw_error",
+                        "track_ang_vel",
+                        "track_height",
+                        "orientation",
+                        "angular_xy",
+                        "vertical_velocity",
+                        "leg_joint_vel",
+                        "joint_acc",
+                        "action_rate",
+                        "action_smoothness_leg",
+                        "action_smoothness_wheel",
+                        "joint_torque",
+                    ):
+                        raw, clipped, active, saturated = diagnostics[name]
+                        diagnostics[f"stairs/{label}/{name}"] = (raw, clipped, active & mask, saturated)
             self.reward_log.add(diagnostics, ~(ev.numerical_failure | ev.invalid_birth | ev.unknown_guide))
         if self.stage == "p1-stairs":
             # Before autoreset, keep the scan-derived reference and error independently of the reward gates.

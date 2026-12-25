@@ -1,6 +1,7 @@
 """Stateless, batched SHU P1 continuous rewards. Events are scored by the caller."""
 
 from collections.abc import Mapping
+from math import radians, sin
 
 import torch
 
@@ -37,6 +38,13 @@ def zero_yaw_cost(wz: torch.Tensor, p: Mapping) -> torch.Tensor:
     return -torch.expm1(-(wz / _yaw_tolerance(p["wz_tol_reference_rad_s"], p)).square())
 
 
+def stair_velocity_rates(vx_body, vx_cmd, settings):
+    """Fudan Upstairs v2. Both terms are clipped separately by paid(), before dt."""
+    exponent = -(vx_body - vx_cmd).square() / settings["tracking_sigma"]
+    scale = settings["tracking_scale"]
+    return scale * torch.exp(exponent), scale * torch.expm1(exponent / 10.0)
+
+
 def motion_height_factor(h_error, shape):
     u = ((h_error.abs() - 0.02) / 0.06).clamp(0.0, 1.0)
     k = torch.as_tensor(shape, device=u.device, dtype=u.dtype)
@@ -44,7 +52,7 @@ def motion_height_factor(h_error, shape):
     return torch.where(h_error.abs() >= 0.08, 0.0, factor)
 
 
-def joint_costs(s, lo, hi, dt):
+def joint_costs(s, lo, hi, dt, *, stairs=None, stair_rewards=None):
     q = s["joint_pos"][:, _LEGS]
     margin = 0.015 * (hi - lo)
     excess = ((lo + margin - q).clamp_min(0.0) + (q - (hi - margin)).clamp_min(0.0)).sum(-1)
@@ -52,12 +60,21 @@ def joint_costs(s, lo, hi, dt):
     qdd = (qd - s["previous_joint_vel"]) / dt
     da = s["action"] - s["previous_action"]
     dda = da - (s["previous_action"] - s["previous_previous_action"])
+
+    def weighted(name, squared, default):
+        magnitude = squared.sum(-1)
+        cost = default * magnitude
+        if stairs is None or stair_rewards is None or name not in stair_rewards:
+            return cost
+        # Apply the per-surface rate before paid() clips. Fudan v2 smooths legs only.
+        return torch.where(stairs, stair_rewards[name] * magnitude, cost)
+
     return dict(
-        leg_joint_vel=5e-5 * qd[:, _LEGS].square().sum(-1),
-        joint_acc=2.5e-7 * qdd.square().sum(-1),
+        leg_joint_vel=weighted("leg_joint_vel", qd[:, _LEGS].square(), 5e-5),
+        joint_acc=weighted("joint_acc", qdd.square(), 2.5e-7),
         action_rate=0.01 * da.square().sum(-1),
-        action_smoothness_leg=0.03 * dda[:, _LEGS].square().sum(-1),
-        action_smoothness_wheel=0.01 * dda[:, [2, 5]].square().sum(-1),
+        action_smoothness_leg=weighted("action_smoothness_leg", dda[:, _LEGS].square(), 0.03),
+        action_smoothness_wheel=weighted("action_smoothness_wheel", dda[:, [2, 5]].square(), 0.01),
         joint_torque=1e-4 * s["torque"].square().sum(-1),
         leg_soft_limits=excess,
     )
@@ -70,6 +87,8 @@ def shu_reward_terms(
     dt: float,
     *,
     terrain_masks: tuple[torch.Tensor, torch.Tensor] | None = None,
+    guide_contact_scale: float = 1.0,
+    stair_rewards: Mapping[str, float] | None = None,
     diagnostics: dict | None = None,
 ) -> dict[str, torch.Tensor]:
     """Return weighted, individually clipped (where applicable), per-step terms of shape (N,).
@@ -88,6 +107,8 @@ def shu_reward_terms(
     masks for the current surface, not the birth column or route flag. Pyramid is a
     subset of nonflat. The mixed path also requires state["velocity"] (N,3), true
     body root linear velocity [m/s]. Without masks use legacy flat/landing shaping.
+    With stair_rewards, stair_route and stair_ascent are per-environment bool labels.
+    Only a stair route currently on a pyramid receives the direction-specific rates.
 
     State (all tensors; scalar-per-env fields are (N,), not (N,1)):
         velocity_w, angular_velocity, gravity: (N,3), true world root linear velocity
@@ -153,6 +174,7 @@ def shu_reward_terms(
     gx, gy = s["gravity"][:, :2].unbind(-1)
     tilt_sq = torch.where(air, 0.0, gx.square()) + gy.square()
     tilt = -100.0 * tilt_sq
+    tilt_floor = -one
     angular_xy_sq = wx.square() + wy.square()
     angular_xy_rate = -0.20 * wx.square() - 0.05 * wy.square()
     # Only driving follows the height target derivative; AIR/CATCH penalize raw world vz.
@@ -169,13 +191,50 @@ def shu_reward_terms(
         height_gate = torch.where(pyramid, 1.0, height_gate)
         fork_threshold = fork_threshold & ~pyramid
 
+    vx_bonus = motion_bonus(s["vx_cmd"], vx_error, p["vx_tol_max"], p["vx_tol_knee"]) * height_gate
+    vx_cost = torch.expm1(-vx_error.square() / p["vx_error_sigma"])
+    yaw_cost = -zero_yaw_cost(wz, p)
+    stairs = None
+    if stair_rewards is not None and terrain_masks is not None:
+        # A free driver crossing a tower, and a stair driver reaching rough ground,
+        # retain their original surface rewards. Reverse descent is a descent.
+        stairs = terrain_masks[1] & s["stair_route"] & drive
+        ascent = s["stair_ascent"]
+
+        def stair_penalty(name, squared_error, original):
+            coefficient = torch.where(ascent, stair_rewards["up_" + name], stair_rewards["down_" + name])
+            return torch.where(stairs, -coefficient * squared_error, original)
+
+        k = torch.where(ascent, stair_rewards["up_orientation"], stair_rewards["down_orientation"])
+        stair_tilt = k * tilt_sq
+        if "pitch_clip_deg" in stair_rewards:
+            # gx² = sin²(pitch). Keep the original roll cap and small-angle response.
+            cap = torch.where(ascent, stair_rewards["up_orientation_clip"], stair_rewards["down_orientation_clip"])
+            knee = k.reciprocal()
+            end = sin(radians(stair_rewards["pitch_clip_deg"])) ** 2
+            extra = (gx.square() - knee).clamp_min(0.0) * (cap - 1.0) / (end - knee)
+            stair_tilt = stair_tilt.clamp_max(1.0) + extra
+            tilt_floor = torch.where(stairs, -cap, tilt_floor)
+        tilt = torch.where(stairs, -stair_tilt, tilt)
+        angular_xy_rate = stair_penalty("angular_xy", angular_xy_sq, angular_xy_rate)
+        vertical_rate = stair_penalty("vertical_velocity", s["velocity"][:, 2].square(), vertical_rate)
+        bonus, cost = stair_velocity_rates(s["velocity"][:, 0], s["vx_cmd"], stair_rewards)
+        vx_bonus = torch.where(stairs, bonus, vx_bonus)
+        vx_cost = torch.where(stairs, cost, vx_cost)
+        yaw_cost = torch.where(stairs, torch.expm1(-(wz / stair_rewards["zero_yaw_sigma_rad_s"]).square()), yaw_cost)
+
     dx = s["wheel_x_b"][:, 0] - s["wheel_x_b"][:, 1]
     leg_contact, other_contact = s["leg_or_guide_contact"], s["other_undesired_contact"]
     contact_rate = torch.where(
         other_contact | (leg_contact & ~rise), -2.0, torch.where(leg_contact, -1.0, torch.zeros_like(vz_w))
     )
 
-    costs = joint_costs(s, p["leg_lower_rad"], p["leg_upper_rad"], dt)
+    if terrain_masks is not None and guide_contact_scale != 1.0:
+        # The entire 10 ms interval must be clear of leg and chassis strikes.
+        guide_only = terrain_masks[1] & drive & leg_contact & ~s["leg_contact"] & ~other_contact
+        contact_rate = torch.where(guide_only, contact_rate * guide_contact_scale, contact_rate)
+
+    costs = joint_costs(s, p["leg_lower_rad"], p["leg_upper_rad"], dt, stairs=stairs, stair_rewards=stair_rewards)
     smooth_scale = torch.where(drop, 0.4, one)
 
     def paid(name, rate, enabled, lower=-1.0, upper=1.0, scale=1.0):
@@ -195,26 +254,20 @@ def shu_reward_terms(
         ):
             diagnostics[name] = (value, value, drive, torch.zeros_like(drive))
     return {
-        "track_lin_vel": paid(
-            "track_lin_vel",
-            motion_bonus(s["vx_cmd"], vx_error, p["vx_tol_max"], p["vx_tol_knee"]) * height_gate,
-            drive & vx_active,
-        ),
-        "lin_vel_error": paid(
-            "lin_vel_error", torch.expm1(-vx_error.square() / p["vx_error_sigma"]), drive & vx_active
-        ),
+        "track_lin_vel": paid("track_lin_vel", vx_bonus, drive & vx_active),
+        "lin_vel_error": paid("lin_vel_error", vx_cost, drive & vx_active),
         "track_ang_vel": paid(
             "track_ang_vel", yaw_motion_bonus(wz_target, wz_error, p) * height_gate, drive & wz_active
         ),
         "ang_vel_error": paid(
             "ang_vel_error", torch.expm1(-wz_error.square() / p["wz_error_sigma"]), drive | rise, scale=steady_scale
         ),
-        "zero_yaw_error": paid("zero_yaw_error", -zero_yaw_cost(wz, p), drive & (wz_target == 0)),
+        "zero_yaw_error": paid("zero_yaw_error", yaw_cost, drive & (wz_target == 0)),
         "stand_still": paid("stand_still", -horizontal_l1, (drive & ~vx_active) | rise, scale=steady_scale),
         "track_height": paid("track_height", height, drive),
         "vertical_velocity": paid("vertical_velocity", vertical_rate, drive | drop),
         "angular_xy": paid("angular_xy", angular_xy_rate, controlled),
-        "orientation": paid("orientation", tilt, controlled, scale=torch.where(rise, 0.6, one)),
+        "orientation": paid("orientation", tilt, controlled, tilt_floor, one, scale=torch.where(rise, 0.6, one)),
         "no_fork_square": paid("no_fork_square", -(5.0 * dx).square(), on_ground_terms),
         "no_fork": paid("no_fork", -(dx.abs() > 0.05).to(dx.dtype), drive & fork_threshold),
         "undesired_contact": paid("undesired_contact", contact_rate, on_ground_terms, -2.0, 0.0),

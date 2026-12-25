@@ -52,6 +52,7 @@ class ShuCommands:
         landing_metadata: dict | None = None,
         _fixed_mixed: bool = False,
         _route_settings: dict | None = None,
+        _crossing: dict | None = None,
     ):
         if sum((flat is not None, landing_metadata is not None, _fixed_mixed)) != 1:
             raise ValueError("pass either flat curriculum or landing_metadata from a fully open p1-flat run")
@@ -121,6 +122,16 @@ class ShuCommands:
         self.route_height_bounds = self.value.new_tensor(p["height_range_m"]).expand(count, 2).clone()
         self._route_open = self.vx_active.clone()
         self._route_settings = _route_settings
+        self._crossing = _crossing
+        self.up_gentle = self.route.clone()
+        self.down_gentle = self.route.clone()
+        self.straight_min_vx = torch.zeros_like(self.height_rate)
+        self._route_ticks = None
+        self.route_yaw_bounds = None if _route_settings is None else _route_settings.get("wz_range_rad_s")
+        if _route_settings is not None:
+            self.route_speed_bounds = self.value.new_tensor(_route_settings["vx_range_m_s"]).expand(count, 2).clone()
+            if "resampling_time_s" in _route_settings:
+                self._route_ticks = round(_route_settings["resampling_time_s"] / _DT)
         self._driving = self.vx_active.clone()
         self._recovering = self.vx_active.clone()
         self._air_limit = self.vx_active.clone()
@@ -140,9 +151,11 @@ class ShuCommands:
         self.free_limits = None  # (N, 2) absolute vx/wz caps looked up at the current world position
 
     @classmethod
-    def for_mixed(cls, settings: dict, count: int, device: str, *, route: dict | None = None) -> "ShuCommands":
+    def for_mixed(
+        cls, settings: dict, count: int, device: str, *, route: dict | None = None, crossing: dict | None = None
+    ) -> "ShuCommands":
         """Fixed full-range free driver, plus independent route settings for route-labelled episodes."""
-        return cls(settings, count, device, _fixed_mixed=True, _route_settings=route)
+        return cls(settings, count, device, _fixed_mixed=True, _route_settings=route, _crossing=crossing)
 
     @property
     def zero_translation(self) -> torch.Tensor:
@@ -187,12 +200,40 @@ class ShuCommands:
         if self._route_settings is not None:
             route_ids = ids[self.route[ids]]
             if route_ids.numel():
-                lo, hi = self._route_settings["vx_range_m_s"]
+                lo, hi = self.route_speed_bounds[route_ids].unbind(-1)
                 self.target[route_ids] = 0
-                speed = lo + (hi - lo) * torch.rand(len(route_ids), device=ids.device)
-                self.target[route_ids, 0] = torch.where(self.reverse_descent[route_ids], -speed, speed)
-                self.kind[route_ids] = STRAIGHT
-                self.remaining[route_ids] = self._duration(route_ids, "segment_duration_s")
+                sample = torch.rand(len(route_ids), device=ids.device)
+                speed = lo + (hi - lo) * sample
+                if self.route_yaw_bounds is None:
+                    self.target[route_ids, 0] = torch.where(self.reverse_descent[route_ids], -speed, speed)
+                    self.kind[route_ids] = STRAIGHT
+                else:
+                    # Keep the chosen sign until a supported exit. Magnitude and height still resample.
+                    floor = self.straight_min_vx[route_ids]
+                    straight = floor != 0
+                    low, high = self.route_yaw_bounds
+                    turn_sample = torch.rand_like(speed)
+                    yaw = low + (high - low) * turn_sample
+                    if self._crossing is not None and "up_gentle_share" in self._crossing:
+                        # The forward-only rows use (0, hi], including after release and during evaluation.
+                        speed = torch.where(lo == 0, hi * (1 - sample), speed)
+                        up = self.up_gentle[route_ids]
+                        up_floor = self._crossing.get("up_min_speed_m_s", self._crossing["min_speed_m_s"])
+                        floor = torch.where(up, up_floor, floor)
+                        turn = 2 * turn_sample - 1
+                        yaw = torch.where(up, turn * self._crossing["up_gentle_wz_max_rad_s"], yaw)
+                        if "down_gentle_share" in self._crossing:
+                            down = self.down_gentle[route_ids]
+                            floor = torch.where(down, self._crossing["min_speed_m_s"], floor)
+                            yaw = torch.where(down, turn * self._crossing["down_gentle_wz_max_rad_s"], yaw)
+                    limit = torch.where(floor < 0, lo, hi)
+                    signed_speed = floor + (limit - floor) * sample
+                    self.target[route_ids, 0] = torch.where(floor != 0, signed_speed, speed)
+                    self.target[route_ids, 2] = torch.where(straight, 0.0, yaw)
+                    self.kind[route_ids] = torch.where(straight, STRAIGHT, COMBINED)
+                self.remaining[route_ids] = (
+                    self._duration(route_ids, "segment_duration_s") if self._route_ticks is None else self._route_ticks
+                )
                 self.steps[route_ids] = 0
                 self._brake_pending[route_ids] = False
             ids = ids[~self.route[ids]]
@@ -238,7 +279,10 @@ class ShuCommands:
         free = mid + self.fraction[ids] * (lo + (hi - lo) * u - mid)
         route_lo, route_hi = self.route_height_bounds[ids].unbind(-1)
         self.height_target[ids, 0] = torch.where(self.route[ids], route_lo + (route_hi - route_lo) * u, free)
-        self.height_remaining[ids] = self._duration(ids, "height_duration_s")
+        duration = self._duration(ids, "height_duration_s")
+        if self._route_ticks is not None:
+            duration = torch.where(self.route[ids], self.remaining[ids], duration)
+        self.height_remaining[ids] = duration
 
     def reset(
         self,
@@ -248,14 +292,23 @@ class ShuCommands:
         reverse_descent: torch.Tensor | None = None,
         upstairs: torch.Tensor | None = None,
         birth_height_bounds: torch.Tensor | None = None,
+        route_speed_bounds: torch.Tensor | None = None,
+        straight_min_vx: torch.Tensor | None = None,
+        up_gentle: torch.Tensor | None = None,
+        down_gentle: torch.Tensor | None = None,
     ) -> None:
         """True resets only. Route labels are set before the first motion sample."""
         if route is not None:
             if self._route_settings is None:
                 raise ValueError("Route-labelled resets require mixed terrain route settings")
             self.route[ids] = self._route_open[ids] = route
+        self.straight_min_vx[ids] = 0.0 if straight_min_vx is None else straight_min_vx
+        self.up_gentle[ids] = False if up_gentle is None else up_gentle
+        self.down_gentle[ids] = False if down_gentle is None else down_gentle
         self.reverse_descent[ids] = False if reverse_descent is None else self.route[ids] & reverse_descent
         self.upstairs[ids] = False if upstairs is None else self.route[ids] & upstairs
+        if route_speed_bounds is not None:
+            self.route_speed_bounds[ids] = route_speed_bounds
         if birth_height_bounds is not None:
             self.route_height_bounds[ids] = birth_height_bounds
         self.value[ids] = 0
@@ -282,7 +335,7 @@ class ShuCommands:
         drive = self._driving[ids]
         route_open = self._route_open[ids] & drive
         self.vx_active[ids] = torch.where(route, route_open, moving) & ~rise
-        self.wz_active[ids] = turning & ~rise & ~route
+        self.wz_active[ids] = turning & ~rise & (~route | route_open)
         prev = self._previous[ids]
         target = self.target[ids]
         cmd = prev + (target - prev).clamp(-self._rates, self._rates)
@@ -294,7 +347,7 @@ class ShuCommands:
         cmd[:, 2] = torch.where(air, cmd[:, 2].clamp(-pi / 2, pi / 2), cmd[:, 2])
         self.clamp_free_motion(cmd, ids)
         # Stair routes track signed body vx, never a world yaw (including in rewards).
-        cmd[:, 1:].masked_fill_(route[:, None], 0.0)
+        cmd[:, 1].masked_fill_(route, 0.0)
         self.value[ids] = torch.where((rise | (route & ~route_open))[:, None], 0.0, cmd)
 
     def prepare_reset_rows(
@@ -339,9 +392,13 @@ class ShuCommands:
         """Before policy execution; recovering=True throughout release/rise; driving=False until handoff."""
         if route_open is not None:
             self._route_open.copy_(route_open)
-        self._motion((self.remaining == 0).nonzero().flatten())
+        motion_due = self.remaining == 0
+        self._motion(motion_due.nonzero().flatten())
         # A new bucket changes the range of the next height draw, not the timing of that draw.
         due = self.height_remaining == 0
+        if self._route_ticks is not None:
+            # A stair segment has one boundary for vx, yaw rate and height. Free driving keeps both clocks.
+            due = torch.where(self.route, motion_due, due)
         self._height_held.copy_(recovering | self.upstairs)
         self._heights((due & ~self._height_held).nonzero().flatten())
         issued_height = torch.where(recovering[:, None], self.height, self.height_target)

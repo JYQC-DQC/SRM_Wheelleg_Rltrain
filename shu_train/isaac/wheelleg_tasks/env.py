@@ -17,7 +17,7 @@ from shu_train.wheelleg.direct_asset import DIRECT_ASSETS
 from shu_train.wheelleg.dynamics import IdentifiedDynamics
 from shu_train.wheelleg.history import HistoryBuffer
 from shu_train.wheelleg.jump import JumpEvent, TrainingJumpButton, collision_bounds_w, tunnel_geometry
-from shu_train.wheelleg.randomization import disturbance_progress, perturb_sensors
+from shu_train.wheelleg.randomization import SensorDelay, disturbance_progress, perturb_sensors
 from shu_train.wheelleg.rewards import compute_rewards
 from shu_train.wheelleg.safety import airborne_enabled, leaky_termination, numerical_failure
 from shu_train.wheelleg.shu_mixed_diagnostics import FORWARD_DOWN, FORWARD_UP, FREE, REVERSE_DOWN, ShuMixedDiagnostics
@@ -134,8 +134,8 @@ class WheelLegEnv(DirectRLEnv):
         self.mixed_curriculum = MixedTerrainRuntime(t.stage["terrain"], n, d) if t.task == "p1-stairs" else None
         self.mixed_diagnostics = None
         if self.mixed_curriculum is not None:
-            if any(t.stage[k] != 0 for k in ("progress_weight", "stuck_weight", "impact_weight")):
-                raise ValueError("P1 mixed route and impact diagnostics are not PPO rewards")
+            if any(t.stage[k] != 0 for k in ("progress_weight", "impact_weight")):
+                raise ValueError("P1 mixed progress and impact diagnostics are not PPO rewards")
             self.replay_origins = self.terrain._compute_env_origins_grid(n, cfg.scene.env_spacing)
             self.replay_origins[:, 2] = _FLAT_REPLAY_Z
             columns = mixed_columns(t.stage["terrain"], production=True)
@@ -151,7 +151,11 @@ class WheelLegEnv(DirectRLEnv):
                 step_dt=self.step_dt,
                 contact_force_n=self.shu.event.p["contact_force_n"],
                 window_s=t.stage["stuck_window_s"],
+                up_window_s=t.stage.get("up_stuck_window_s"),
                 distance_m=t.stage["stuck_distance_m"],
+                terrain=t.stage["terrain"] if self.mixed_curriculum.directional else None,
+                wheel_radius_m=t.shared["wheel_radius_m"],
+                wheel_electrical_limit_nm=self.dynamics.wheel_electrical_limit_nm,
             )
         self.airborne = torch.zeros(n, dtype=torch.bool, device=d)
         self.air_enter = torch.zeros(n, device=d)
@@ -171,20 +175,14 @@ class WheelLegEnv(DirectRLEnv):
         self.stair_tracking_sum = torch.zeros(n, device=d) if self.mixed_curriculum is not None else None
         self.training_iteration_offset = 0
         r = t.shared["randomization"]
-        if self.shu is not None:
-            obs_history = 0
-            act_history = (
-                t.settings["evaluation"]["action_delay_steps"]
-                if cfg.evaluation
-                else t.settings["control_randomization"]["action_delay_steps"][1]
-            )
-        elif cfg.evaluation:
-            obs_history = t.settings["evaluation"]["observation_delay_steps"]
+        if cfg.evaluation:
+            obs_history = 0 if self.shu is not None else t.settings["evaluation"]["observation_delay_steps"]
+            self.obs_delay = DelayBuffer(obs_history, n, d)
             act_history = t.settings["evaluation"]["action_delay_steps"]
         else:
-            obs_history = r["observation_delay_steps"][1]
-            act_history = r["action_delay_steps"][1]
-        self.obs_delay = DelayBuffer(obs_history, n, d)
+            self.obs_delay = SensorDelay(n, d)
+            controls = t.settings["control_randomization"] if self.shu is not None else r
+            act_history = controls["action_delay_steps"][1]
         self.act_delay = DelayBuffer(act_history, n, d)
         self.noise = observation_noise(t.robot, t.policy, t.shared["observation_noise"], d)
         self.delayed_sensor = torch.zeros(n, 18, device=d)
@@ -461,6 +459,7 @@ class WheelLegEnv(DirectRLEnv):
             self.saturation,
             self.no_load_speed,
             self.wheel_channels,
+            diagnostics=self.mixed_diagnostics,
         )
         disabled = self.bad_action
         if self.shu is not None:
@@ -612,12 +611,16 @@ class WheelLegEnv(DirectRLEnv):
             if self.mixed_curriculum is not None:
                 s["map_boundary_timeout"] &= ~terminated
                 s["normal_time_limit"] &= ~terminated
+                # A normal time limit can coincide with the first supported arrival.
+                blocked = terminated | timeout
+                if self.shu.crossing_practice:
+                    blocked = terminated | outside | self.shu.event.unknown_guide
                 self.mixed_curriculum.step(
                     self.terrain,
                     self.previous_position,
                     self.robot.data.root_pos_w,
                     self.commands.value[:, 0] * s["yaw"].cos(),
-                    terminated | timeout,
+                    blocked,
                     wheel_contact=self.contact.data.net_forces_w[:, self.contact_wheels, 2]
                     > t.shared["airborne"]["contact_force_n"],
                 )
@@ -713,9 +716,11 @@ class WheelLegEnv(DirectRLEnv):
                     enabled = torch.where(s["ground_drive"], one, t.stage["jump_smooth_scale"])
                 terms[name] = -cost.clamp_max(1) * enabled * self.step_dt
         if self.mixed_curriculum is not None:
-            # Fudan Upstairs v2: independent of the SHU PPO reward gates.
+            # Only the tight Fudan term grades the entire episode, including travel beyond the tower.
             error = self.commands.value[:, 0] - self.robot.data.root_lin_vel_b[:, 0]
-            rate = (1.3 * torch.exp(-error.square() / 0.25)).clamp_max(1.0)
+            stairs = t.stage.get("stair_rewards")
+            scale, sigma = (stairs["tracking_scale"], stairs["tracking_sigma"]) if stairs else (1.3, 0.25)
+            rate = (scale * torch.exp(-error.square() / sigma)).clamp_max(1.0)
             self.stair_tracking_sum += torch.where(self.numerical_bad, 0.0, rate) * self.step_dt
             mix = self.mixed_curriculum
             self.mixed_diagnostics.step_route(
@@ -723,7 +728,18 @@ class WheelLegEnv(DirectRLEnv):
                 self.commands.value[:, 0],
                 completed=mix.crossed | mix.reverse_completed,
                 invalid_motion=self.numerical_bad,
+                state=s,
+                legs=self.legs,
             )
+            if t.stage.get("stuck_weight", 0.0):
+                # No penalty after the first original distance pass, even if the robot later returns.
+                diag = self.mixed_diagnostics
+                stalled = diag.stuck_now & ~mix.distance_passed
+                # Settle only the uninterrupted stall still active at the normal time limit.
+                timeout = stalled & diag.upstairs & s["normal_time_limit"] & ~self.shu.event.unknown_guide
+                extra = t.stage.get("up_stuck_timeout_multiplier", 1.0) - 1.0
+                ticks = stalled.float() + extra * torch.where(timeout, diag.stuck_steps, 0)
+                terms["stuck"] = -t.stage["stuck_weight"] * self.step_dt * ticks
         self.previous_position.copy_(self.robot.data.root_pos_w)
         for name, value in terms.items():
             # SCUT wheelbipe25_v3/env.py:4007-4018: mask with where, never NaN * 0.
@@ -794,7 +810,8 @@ class WheelLegEnv(DirectRLEnv):
                 component("kp", self.kp),
                 component("kd", self.kd),
                 component("torque", self.torque, t.shared["critic_torque_scale"]),
-                component("delay_steps", self.obs_delay.time_lags[:, None]),
+                # Keep the checkpoint's single privileged lag field. Actor inputs never include lag values.
+                component("delay_steps", self.obs_delay.time_lags.reshape(self.num_envs, -1).float().mean(1, True)),
                 component("delay_steps", self.act_delay.time_lags[:, None]),
                 component("wheel_linear_velocity", s["wheel_velocity_b"].flatten(1)),
                 component(
@@ -898,7 +915,9 @@ class WheelLegEnv(DirectRLEnv):
             self.mixed_curriculum.reset(
                 self.terrain,
                 env_ids,
-                (self.episode_length_buf > 0) & (self.reset_terminated | self.reset_time_outs) & ~self.numerical_bad,
+                (self.episode_length_buf > 0)
+                & (self.reset_terminated | self.reset_time_outs)
+                & ~(self.numerical_bad | self.shu.event.invalid_birth | self.shu.event.unknown_guide),
                 self.reset_terminated,
                 evaluation=self.cfg.evaluation,
                 final_xy=self.robot.data.root_pos_w[:, :2],
@@ -953,6 +972,9 @@ class WheelLegEnv(DirectRLEnv):
                 with_lip=self.mixed_lip_columns[cols],
                 oblique=self.shu.oblique_birth[env_ids],
                 spawn_yaw_rad=yaw,
+                row=self.terrain.terrain_levels[env_ids] if "stair_levels" in t.stage["terrain"] else None,
+                origin_xy=self.terrain.env_origins[env_ids, :2],
+                flat_replay=self.shu.flat_replay[env_ids],
                 tick=self._sim_step_counter,
             )
         # Mixed P1 must issue fixed commands from the realized post-reset pose in observe_commands.
@@ -980,11 +1002,13 @@ class WheelLegEnv(DirectRLEnv):
             value[env_ids] = 0
         self.dynamics.reset(env_ids, q[:, self.joints], randomize=not self.cfg.evaluation)
         self._randomize_controls(env_ids)
-        self.obs_delay.reset(env_ids)
         self.act_delay.reset(env_ids)
-        self.delayed_sensor[env_ids] = perturb_sensors(self._sensors(), self.zero_bias, self.imu_bias, self.legs)[
-            env_ids
-        ]
+        first = perturb_sensors(self._sensors(), self.zero_bias, self.imu_bias, self.legs)[env_ids]
+        self.delayed_sensor[env_ids] = first
+        if self.cfg.evaluation:
+            self.obs_delay.reset(env_ids)
+        else:
+            self.obs_delay.reset(env_ids, first)
 
     def _reset_tunnel(self, ids: torch.Tensor) -> None:
         p = self.training.stage["tunnel"]
@@ -1019,15 +1043,10 @@ class WheelLegEnv(DirectRLEnv):
                 self.obs_delay.set_time_lag(t.settings["evaluation"]["observation_delay_steps"], ids)
             self.act_delay.set_time_lag(t.settings["evaluation"]["action_delay_steps"], ids)
             return
-        if p1_controls is not None:
-            lo, hi = p1_controls["action_delay_steps"]
-            self.act_delay.set_time_lag(torch.randint(lo, hi + 1, (n,), device=d, dtype=torch.int32), ids)
-        else:
-            for buffer, bounds in (
-                (self.obs_delay, r["observation_delay_steps"]),
-                (self.act_delay, r["action_delay_steps"]),
-            ):
-                buffer.set_time_lag(torch.randint(bounds[0], bounds[1] + 1, (n,), device=d, dtype=torch.int32), ids)
+        lo, hi = r["observation_delay_steps"]
+        self.obs_delay.time_lags[ids] = torch.randint(lo, hi + 1, (n, 18), device=d, dtype=torch.int32)
+        lo, hi = (p1_controls if p1_controls is not None else r)["action_delay_steps"]
+        self.act_delay.set_time_lag(torch.randint(lo, hi + 1, (n,), device=d, dtype=torch.int32), ids)
         self.zero_bias[ids] = uniform(r["joint_zero_bias_rad"], (n, 4), d)
         self.imu_bias[ids] = uniform(r["imu_roll_pitch_bias_rad"], (n, 2), d)
         if self.shu is not None:

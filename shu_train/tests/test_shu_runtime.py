@@ -16,6 +16,7 @@ from shu_train.wheelleg.config import load_policy, load_robot
 from shu_train.wheelleg.direct_spawn import DIRECT_JOINT_NAMES
 from shu_train.wheelleg.dynamics import IdentifiedDynamics
 from shu_train.wheelleg.history import HistoryBuffer
+from shu_train.wheelleg.randomization import SensorDelay
 from shu_train.wheelleg.shu_air_clearance import AirBirthClearance
 from shu_train.wheelleg.shu_rewards import AIR, CATCH, DRIVE, RELEASE, RISE
 from shu_train.wheelleg.shu_spawn import AIR as AIR_BIRTH
@@ -174,7 +175,7 @@ class TransportDelay:
     def __init__(self):
         self.time_lags = torch.zeros(N, dtype=torch.int32)  # Isaac Lab 2.3.2 DelayBuffer
 
-    def reset(self, ids):
+    def reset(self, ids, first=None):
         self.time_lags[ids] = 0
 
     def set_time_lag(self, lag, ids):
@@ -421,11 +422,16 @@ def reset(e, seed):
     return e.reset(seed=seed)[0]
 
 
-def test_p1_reset_randomizes_training_latency_but_uses_fixed_eval_delay(runtime):
+@pytest.mark.parametrize("task", ["p1-flat", "p1-landing", "p1-stairs", "p2-spin", "p3-jump", "p3-tunnel"])
+def test_reset_randomizes_per_sensor_training_latency_but_uses_fixed_eval_delay(runtime, task):
     env = make_runtime(runtime, "p1-flat")
-    loaded = load_training("p1-flat", ROOT / "config/robot.yaml", ROOT / "config/policies/p1/policy_meta.yaml")
+    family = task.split("-")[0]
+    loaded = load_training(task, ROOT / "config/robot.yaml", ROOT / f"config/policies/{family}/policy_meta.yaml")
+    if family != "p1":
+        env.shu = None
+    env.obs_delay = SensorDelay(N, "cpu")
     env.training.shared = loaded.shared
-    env.training.settings = dict(loaded.settings, evaluation={"action_delay_steps": 7})
+    env.training.settings = dict(loaded.settings, evaluation={"action_delay_steps": 7, "observation_delay_steps": 5})
     env.training.policy = SimpleNamespace(kp=[3.0] * 6, kd=[0.2] * 6)
     for name in ("collision_remaining", "push_remaining", "push_timer", "collision_timer"):
         setattr(env, name, torch.zeros(N))
@@ -435,17 +441,58 @@ def test_p1_reset_randomizes_training_latency_but_uses_fixed_eval_delay(runtime)
     # Fixture normally bypasses control randomization. Exercise the real base method.
     randomize = runtime[0]._randomize_controls
     ids = torch.arange(N)
-    for _ in range(4):
-        randomize(env, ids)
-        assert not env.obs_delay.time_lags.any()
-        assert ((env.act_delay.time_lags >= 0) & (env.act_delay.time_lags <= 5)).all()
+    torch.manual_seed(73)
+    randomize(env, ids)
+    before = env.obs_delay.time_lags.clone()
+    assert before.shape == (N, 18)
+    assert all(set(col.tolist()) == {0, 1, 2} for col in before.T)
+    assert before.unique(dim=1).shape[1] == 18
+    randomize(env, ids[::2])
+    assert torch.equal(before[1::2], env.obs_delay.time_lags[1::2])
+    assert (before[::2] != env.obs_delay.time_lags[::2]).any()
+    assert ((env.act_delay.time_lags >= 0) & (env.act_delay.time_lags <= 2)).all()
     assert env.act_delay.time_lags.unique().numel() > 1
     env.cfg.evaluation = True
+    env.obs_delay = TransportDelay()
     randomize(env, ids)
     assert (env.act_delay.time_lags == 7).all()  # beyond train range is valid for measured fixed delay
-    assert not env.obs_delay.time_lags.any()
+    assert (env.obs_delay.time_lags == (0 if family == "p1" else 5)).all()
     torch.testing.assert_close(env.kp, torch.tensor(env.training.policy.kp).expand_as(env.kp))
     torch.testing.assert_close(env.kd, torch.tensor(env.training.policy.kd).expand_as(env.kd))
+
+
+def test_sensor_delay_exact_ticks_and_partial_reset(runtime):
+    env = make_runtime(runtime, "p1-flat")
+    env.obs_delay = SensorDelay(N, "cpu")
+    env.obs_delay.time_lags[:] = torch.arange(18) % 3
+    reset(env, 42)
+    frames = [env._sensors().clone()]
+    for tick in range(1, 6):
+        env.robot.data.root_ang_vel_b[:] = tick
+        env.robot.data.projected_gravity_b[:] = tick / 10
+        env.robot.data.joint_pos[:] = tick / 20
+        env.robot.data.joint_vel[:] = tick
+        frames.append(env._sensors().clone())
+        env._sample_sensors(tick)
+        env._sample_sensors(tick)  # physics callback + observation getter on the same tick
+        for lag in (0, 1, 2):
+            torch.testing.assert_close(env.delayed_sensor[:, lag::3], frames[max(0, tick - lag)][:, lag::3])
+    env._sim_step_counter = 5
+    env.robot.data.root_lin_vel_b[:] = 1.25
+    obs = env._get_observations()
+    torch.testing.assert_close(obs["history"][:, -26:], obs["policy"][:, :26])
+    torch.testing.assert_close(obs["estimator_target"], env.robot.data.root_lin_vel_b)
+    scale = env.training.policy.angular_velocity_scale
+    torch.testing.assert_close(obs["policy"][:, 4:7], torch.tensor([5.0, 4.0, 3.0]).expand(N, -1) * scale)
+    torch.testing.assert_close(obs["critic"][:, 4:7], torch.full((N, 3), 5.0 * scale))
+    ids = torch.tensor([1, 5])
+    env._reset_idx(ids)
+    spawn = env._sensors()[ids].clone()
+    torch.testing.assert_close(env.delayed_sensor[ids], spawn)
+    env.robot.data.joint_vel.fill_(17)
+    env._sample_sensors(6)
+    torch.testing.assert_close(env.delayed_sensor[ids, 14::3], spawn[:, 14::3])
+    torch.testing.assert_close(env.delayed_sensor[0, 12:], torch.tensor([17.0, 5.0, 4.0] * 2))
 
 
 @pytest.mark.parametrize("task", ["p1-flat", "p2-spin", "p3-jump"])

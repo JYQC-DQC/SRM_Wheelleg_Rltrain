@@ -507,6 +507,49 @@ def test_pyramid_keeps_episode_direction_and_zero_turn_across_resampling():
     assert c.value[1, 0] > 0 and not c.value[1, 1:].any()
 
 
+def test_stairs_share_one_500_tick_boundary_and_free_driving_keeps_both_clocks():
+    torch.manual_seed(431)
+    c = ShuCommands.for_mixed(
+        settings(
+            TURN,
+            segment_duration_s=(4.0, 4.0),
+            height_duration_s=(2.0, 2.0),
+            linear_slew_m_s2="step",
+            angular_slew_rad_s2="step",
+        ),
+        4,
+        "cpu",
+        route=dict(vx_range_m_s=(1.5, 2.5), resampling_time_s=5.0),
+    )
+    ids = torch.arange(4)
+    route = ids < 3
+    no = ids < 0
+    bounds = torch.tensor([[0.27, 0.31], [0.18, 0.27], [0.24, 0.30], [0.16, 0.36]])
+    c.reset(ids, route=route, reverse_descent=ids == 2, birth_height_bounds=bounds)
+    ordinary(c)
+    birth = observed(c)
+    assert c.remaining.tolist() == [500, 500, 500, 400]
+    assert c.height_remaining.tolist() == [500, 500, 500, 200]
+    assert c.wz_active.tolist() == [False, False, False, True]
+    for tick in range(1, 501):
+        c.finish(observed(c), no, no)
+        ordinary(c)
+        if tick == 200:
+            assert c.height[3, 0] != birth[3, 2] and c.remaining[3] == 200
+        elif tick == 400:
+            assert c.remaining[3] == 400 and c.height_remaining[3] == 200
+        if tick < 500:
+            assert torch.equal(observed(c)[route], birth[route])
+    assert c.remaining.tolist() == [500, 500, 500, 300]
+    assert c.height_remaining.tolist() == [500, 500, 500, 100]
+    assert (c.value[route, 0] != birth[route, 0]).all() and (c.height[route, 0] != birth[route, 2]).all()
+    assert ((c.value[route, 0].abs() >= 1.5) & (c.value[route, 0].abs() <= 2.5)).all()
+    assert ((c.height[route, 0] >= bounds[route, 0]) & (c.height[route, 0] <= bounds[route, 1])).all()
+    assert (c.value[:2, 0] > 0).all() and c.value[2, 0] < 0
+    assert not c.value[route, 1:].any()
+    torch.testing.assert_close(c.value[route], c.target[route])
+
+
 def test_step_velocity_command_jumps_to_target_without_changing_body_state():
     cfg = settings(COMBINED, linear_slew_m_s2="step", angular_slew_rad_s2="step")
     c = ShuCommands.for_mixed(cfg, 1, "cpu")
@@ -540,3 +583,52 @@ def test_brake_and_reverse_grade_last_100_vx_samples_while_stand_uses_all_500():
     assert len(seen) == 1
     torch.testing.assert_close(seen[0][:, 0], torch.tensor([0.125, 0.125, 1.625]))
     torch.testing.assert_close(seen[0][:, 1:], torch.full((3, 2), 0.08))
+
+
+@pytest.mark.parametrize("standalone", [False, True])
+def test_shipped_driver_clocks_and_bidirectional_stair_targets(standalone):
+    raw = yaml.safe_load((Path(__file__).parents[1] / "config/policies/p1/policy_meta.yaml").read_text(encoding="utf8"))
+    params = raw["training"]["commands"]
+    terrain = raw["stages"]["stairs"]["terrain"]
+    n = 128
+    torch.manual_seed(245)
+    ids = torch.arange(n)
+    no = ids < 0
+    if standalone:
+        flat = FlatCommandCurriculum(0.25, 512, "cpu")
+        c = ShuCommands(params, n, "cpu", flat=flat)
+        c.reset(ids)
+    else:
+        c = ShuCommands.for_mixed(params, n, "cpu", route=terrain["route"])
+        bounds = torch.tensor([terrain["stair_levels"]["up" if i % 2 else "down"][6]["height_range_m"] for i in ids])
+        c.reset(ids, route=ids < 64, birth_height_bounds=bounds)
+    ordinary(c)
+    first = observed(c)
+    height_ticks = c.height_remaining.clone()
+    assert (c.remaining == 500).all()
+    free = ~c.route
+    assert height_ticks[free].min() >= 200 and height_ticks[free].max() <= 600
+    assert (height_ticks[free] < 500).any() and (height_ticks[free] > 500).any()
+    for tick in range(1, 501):
+        c.finish(observed(c), no, no, lambda k, e, m: torch.ones_like(k, dtype=torch.bool))
+        ordinary(c)
+        if tick < 500:
+            assert torch.equal(observed(c)[:, :2], first[:, :2])
+            assert torch.equal(observed(c)[c.route], first[c.route])
+        due = free & (height_ticks == tick)
+        if due.any():
+            assert (c.height[due, 0] != first[due, 2]).all()
+    assert (c.remaining == 500).all()
+    assert (observed(c)[free, :2] != first[free, :2]).any()
+    if not standalone:
+        mask = c.route
+        assert (c.height_remaining[mask] == 500).all()
+        assert c.wz_active[mask].all() and c.vx_active[mask].all()
+        assert not c.value[mask, 1].any()
+        torch.testing.assert_close(c.value[mask], c.target[mask])
+        assert (observed(c)[mask] != first[mask]).all()
+        for j, limit in [(0, 2.0), (1, 4.0)]:
+            assert observed(c)[mask, j].abs().max() <= limit
+            assert (first[mask, j] * observed(c)[mask, j] < 0).any()
+        assert (c.height[mask, 0] >= bounds[mask, 0]).all()
+        assert (c.height[mask, 0] <= bounds[mask, 1]).all()

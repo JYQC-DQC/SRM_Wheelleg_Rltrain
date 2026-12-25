@@ -1,6 +1,6 @@
 import re
 from dataclasses import dataclass
-from math import ceil, isclose, isfinite
+from math import ceil, isclose, isfinite, radians, sin
 from pathlib import Path
 from types import MappingProxyType
 
@@ -8,6 +8,7 @@ import yaml
 
 from .config import PolicyConfig, RobotConfig, load_policy, load_robot, missing_parameters
 from .direct_asset import DIRECT_ASSETS, MODEL_1129, bind_direct_files, verify_direct_usd
+from .stair_layout import stair_obstacle_widths
 from .tasks import TASKS
 
 SPIN_SIM_LIMIT_RAD_S = 14.0
@@ -474,6 +475,18 @@ class TrainingConfig:
             )
 
 
+def snapshot_training_robot(cfg: TrainingConfig, destination: Path) -> None:
+    """Keep replay metadata accurate when collecting from a pre-delay P1 checkpoint."""
+    raw = cfg.robot_path.read_bytes()
+    robot = yaml.safe_load(raw)
+    randomization = robot["training"]["randomization"]
+    steps = list(cfg.shared["randomization"]["observation_delay_steps"])
+    if randomization["observation_delay_steps"] != steps:
+        randomization["observation_delay_steps"] = steps
+        raw = yaml.safe_dump(robot, allow_unicode=True, sort_keys=False).encode("utf-8")
+    destination.write_bytes(raw)
+
+
 def load_training(task: str, robot_path: str | Path, policy_path: str | Path) -> TrainingConfig:
     if task not in TASKS:
         raise ValueError(f"Unknown task {task}; choose from {', '.join(TASKS)}")
@@ -489,6 +502,31 @@ def load_training(task: str, robot_path: str | Path, policy_path: str | Path) ->
         if p["policy_family"] != family:
             raise ValueError(f"{policy_path}: policy_family does not match {task}")
         settings = p["training"]
+        # Archived flat/stair encoder datasets use their checkpoint's robot YAML. The old
+        # shared [3, 8] was ignored by P1. Every new training rollout uses the same taps.
+        randomization = r["training"]["randomization"]
+        delay = randomization.get("observation_delay_steps")
+        if delay not in ([0, 2], [3, 8]) or any(type(step) is not int for step in delay):
+            raise ValueError("robot.training.randomization.observation_delay_steps must be [0, 2] at 500 Hz")
+        if delay == [3, 8]:
+            randomization["observation_delay_steps"] = [0, 2]
+        # Validate the shared defaults before applying the task-specific PPO settings.
+        if settings["ppo"]["gamma"] != 0.995 or settings["rollout_steps"] != 48:
+            raise ValueError("Shared PPO defaults require gamma=0.995 and rollout_steps=48")
+        if task == "p1-stairs" and "ppo_overrides" in p["stages"]["stairs"]:
+            overrides = p["stages"]["stairs"]["ppo_overrides"]
+            keys = {"entropy_coef", "desired_kl", "value_loss_coef", "gamma"}
+            if not isinstance(overrides, dict) or set(overrides) != keys:
+                raise ValueError(f"stairs.ppo_overrides requires {sorted(keys)}")
+            for key, value in overrides.items():
+                if (
+                    type(value) not in (int, float)
+                    or not isfinite(value)
+                    or value <= 0
+                    or (key == "gamma" and value > 1)
+                ):
+                    raise ValueError(f"stairs.ppo_overrides.{key} outside valid range")
+            settings["ppo"].update(overrides)
         reward_section = "shu_rewards" if family == "p1" else "reward_parameters"
         # Pre-change run snapshots omit the new reward settings. Do not migrate commands or checkpoint state.
         if settings.get(reward_section) is not None:
@@ -517,8 +555,6 @@ def load_training(task: str, robot_path: str | Path, policy_path: str | Path) ->
         raise ValueError(f"Training configuration missing field {error.args[0]}") from error
     if (robot.control_hz, robot.policy_hz) != (500, 100):
         raise ValueError("Training contract requires 500 Hz physics/PD and 100 Hz policy")
-    if cfg.settings["ppo"]["gamma"] != 0.995 or cfg.settings["rollout_steps"] != 48:
-        raise ValueError("PPO timing contract requires gamma=0.995 and rollout_steps=48")
     legacy = cfg.settings.get("transition_reset")
     if legacy is not None and legacy.get("probability") != 0:
         raise ValueError("transition_reset is retired; remove the legacy state-library configuration")
@@ -921,6 +957,204 @@ def _validate_reset_map(cfg):
         CalibratedResetModel(**raw)
 
 
+def _validate_descent_practice(crossing, n_levels: int) -> None:
+    if "down_lip_level" in crossing:
+        raise ValueError("down_lip_level is only for archived single-level practice")
+    if crossing["down_reverse_share"] + crossing["down_lip_share"] >= crossing["straight_share"]:
+        raise ValueError("down_reverse_share + down_lip_share must leave forward descents within straight_share")
+    if crossing["straight_share"] + crossing["down_gentle_share"] >= 1:
+        raise ValueError("straight_share + down_gentle_share must leave room for random descents")
+    static = crossing.get("down_lip_static_share")
+    if type(static) not in (int, float) or not 0 <= static <= 1:
+        raise ValueError("down_lip_static_share must be in [0, 1]")
+    rows = crossing.get("down_lip_levels")
+    if (
+        not isinstance(rows, tuple)
+        or not rows
+        or any(type(i) is not int or not 0 <= i < n_levels for i in rows)
+        or len(set(rows)) != len(rows)
+    ):
+        raise ValueError("down_lip_levels must contain unique descent table indices")
+    weights = _values(crossing.get("down_lip_weights"), "down_lip_weights", len(rows))
+    if len(weights) != len(rows) or min(weights) <= 0 or not isclose(sum(weights), 1.0):
+        raise ValueError("down_lip_weights must be positive, match down_lip_levels and sum to 1")
+
+
+def _validate_stair_levels(cfg: TrainingConfig) -> None:
+    terrain = cfg.stage["terrain"]
+    route, commands = terrain["route"], cfg.settings["commands"]
+    # Earlier directional checkpoints predate the per-environment clock and rewards.
+    curriculum = terrain.get("curriculum") or {}
+    mode = curriculum.get("mode")
+    if mode != "per_env" and ("mode" in curriculum or "max_init_level" in curriculum or "stair_rewards" in cfg.stage):
+        raise ValueError("terrain.curriculum.mode must be per_env for the new stair course")
+    if mode == "per_env":
+        initial = curriculum.get("max_init_level")
+        if type(initial) is not int or not 0 <= initial < terrain["rows"]:
+            raise ValueError("terrain.curriculum.max_init_level must be a nonnegative integer below rows")
+        if not isinstance(route.get("reverse_descent_lip", True), bool):
+            raise ValueError("terrain.route.reverse_descent_lip must be a boolean")
+        period = route.get("resampling_time_s")
+        if type(period) not in (int, float) or period != 5.0:
+            raise ValueError("terrain.route.resampling_time_s must be 5.0 for synchronized stair commands")
+        rewards = cfg.stage.get("stair_rewards") or {}
+        for key in (
+            "up_orientation",
+            "down_orientation",
+            "up_angular_xy",
+            "down_angular_xy",
+            "up_vertical_velocity",
+            "down_vertical_velocity",
+            "zero_yaw_sigma_rad_s",
+            "tracking_sigma",
+            "tracking_scale",
+        ):
+            x = rewards.get(key)
+            if type(x) not in (int, float) or not isfinite(x) or x <= 0:
+                raise ValueError(f"stairs.stair_rewards.{key} must be finite and positive")
+        # Older snapshots keep their single orientation cap until all three keys are supplied.
+        pitch_keys = ("pitch_clip_deg", "up_orientation_clip", "down_orientation_clip")
+        if any(key in rewards for key in pitch_keys):
+            for key in pitch_keys[1:]:
+                cap = rewards.get(key)
+                if type(cap) not in (int, float) or not isfinite(cap) or cap <= 1:
+                    raise ValueError(f"stairs.stair_rewards.{key} must be finite and greater than 1")
+            angle = rewards.get("pitch_clip_deg")
+            k_min = min(rewards["up_orientation"], rewards["down_orientation"])
+            if type(angle) not in (int, float) or not 0 < angle <= 90 or sin(radians(angle)) ** 2 <= 1 / k_min:
+                raise ValueError("stairs.stair_rewards.pitch_clip_deg must exceed both saturation angles and be <= 90")
+        # Archived stair snapshots predate the per-surface joint penalties.
+        joint_keys = ("leg_joint_vel", "joint_acc", "action_smoothness_leg", "action_smoothness_wheel")
+        if any(key in rewards for key in joint_keys):
+            for key in joint_keys:
+                x = rewards.get(key)
+                if type(x) not in (int, float) or not isfinite(x) or x < 0:
+                    raise ValueError(f"stairs.stair_rewards.{key} must be finite and nonnegative")
+    for key in ("stuck_weight", "stuck_window_s", "stuck_distance_m", "guide_contact_scale"):
+        x = cfg.stage.get(key)
+        if type(x) not in (float, int) or not isfinite(x) or x < 0:
+            raise ValueError(f"stairs.{key} must be finite and nonnegative")
+        if (key == "guide_contact_scale" and x > 1) or (key == "stuck_window_s" and x == 0):
+            raise ValueError(f"stairs.{key} outside valid range")
+    # Older saved policies have a single window and no timeout surcharge.
+    for key in ("up_stuck_window_s", "up_stuck_timeout_multiplier"):
+        if key in cfg.stage:
+            x = cfg.stage[key]
+            if (
+                type(x) not in (int, float)
+                or not isfinite(x)
+                or x <= 0
+                or (key == "up_stuck_timeout_multiplier" and x < 1)
+            ):
+                raise ValueError(f"stairs.{key} outside valid range")
+    margin = route.get("up_height_margin_m")
+    if type(margin) not in (int, float) or not isfinite(margin) or margin <= 0:
+        raise ValueError("terrain.route.up_height_margin_m must be positive and finite")
+    dims = _values(terrain["tile_size_m"], "tile_size_m", 2)
+    if len(dims) != 2 or min(dims) <= 0:
+        raise ValueError("terrain.tile_size_m needs two positive dimensions")
+    speeds = _values(route["vx_range_m_s"], "route.vx_range_m_s", 2)
+    back, forward = commands["vx_range_m_s"]
+    bidirectional = "wz_range_rad_s" in route
+    crossing = curriculum.get("crossing")
+    forward_ascent = False
+    split_descent = False
+    if "crossing" in curriculum:
+        if not bidirectional or mode != "per_env" or not isinstance(crossing, MappingProxyType):
+            raise ValueError("curriculum.crossing requires signed per-environment routes and a settings map")
+        # Archived bidirectional policies have none of the ascent-specific settings.
+        ascent_keys = ("up_straight_share", "up_gentle_share", "up_gentle_wz_max_rad_s")
+        descent_keys = ("up_min_speed_m_s", "down_reverse_share", "down_gentle_share", "down_gentle_wz_max_rad_s")
+        split_descent = any(
+            key in crossing for key in descent_keys + ("down_lip_levels", "down_lip_weights", "down_lip_static_share")
+        )
+        forward_ascent = split_descent or any(key in crossing for key in ascent_keys)
+        keys = ("straight_share", "down_lip_share", "min_speed_m_s")
+        for key in keys + (ascent_keys if forward_ascent else ()) + (descent_keys if split_descent else ()):
+            value = crossing.get(key)
+            if type(value) not in (float, int) or not isfinite(value) or value <= 0:
+                raise ValueError(f"curriculum.crossing.{key} must be finite and positive")
+        if forward_ascent and crossing["up_straight_share"] + crossing["up_gentle_share"] >= 1:
+            raise ValueError("up_straight_share + up_gentle_share must leave room for random ascents")
+        if not crossing["down_lip_share"] < crossing["straight_share"] < 1:
+            raise ValueError("require 0 < down_lip_share < straight_share < 1")
+        n_down = len(terrain["stair_levels"]["down"])
+        if split_descent:
+            _validate_descent_practice(crossing, n_down)
+        else:
+            index = crossing.get("down_lip_level")
+            if type(index) is not int or not 0 <= index < n_down:
+                raise ValueError("down_lip_level must index the descent table")
+    if bidirectional:
+        if mode != "per_env" or route.get("reverse_descent_share_of_stairs") != 0:
+            raise ValueError("signed routes require per_env and reverse_descent_share_of_stairs=0")
+        if len(speeds) != 2 or not back <= speeds[0] < 0 < speeds[1] <= forward:
+            raise ValueError("route.vx_range_m_s must span zero within command limits")
+        if "stuck_min_command_m_s" in route or "stuck_command_fraction" in route:
+            for key, maximum in (
+                ("stuck_min_command_m_s", min(-speeds[0], speeds[1])),
+                ("stuck_command_fraction", 1.0),
+            ):
+                value = route.get(key)
+                if type(value) not in (int, float) or not isfinite(value) or not 0 < value <= maximum:
+                    raise ValueError(f"route.{key} must be in (0, {maximum}]")
+        yaw = _values(route["wz_range_rad_s"], "route.wz_range_rad_s", 2)
+        left, right = commands["wz_range_rad_s"]
+        if len(yaw) != 2 or not left <= yaw[0] < 0 < yaw[1] <= right:
+            raise ValueError("route.wz_range_rad_s must span zero within command limits")
+        if forward_ascent and crossing["up_gentle_wz_max_rad_s"] > min(-yaw[0], yaw[1]):
+            raise ValueError("up_gentle_wz_max_rad_s must fit route.wz_range_rad_s in both directions")
+        if split_descent and crossing["down_gentle_wz_max_rad_s"] > min(-yaw[0], yaw[1]):
+            raise ValueError("down_gentle_wz_max_rad_s must fit route.wz_range_rad_s in both directions")
+        for key in ("initial_linear_speed_abs_m_s", "initial_angular_speed_abs_rad_s"):
+            value = route.get(key)
+            if type(value) not in (int, float) or not isfinite(value) or value < 0:
+                raise ValueError(f"route.{key} must be finite and nonnegative")
+    elif len(speeds) != 2 or not 0 < speeds[0] <= speeds[1] <= min(-back, forward):
+        raise ValueError("terrain.route.vx_range_m_s must fit the forward and reverse command limits")
+    clearance = route["clearance_m"]
+    if type(clearance) not in (int, float) or not 0 < 2 * clearance < min(dims):
+        raise ValueError("terrain.route.clearance_m must leave room within the tile")
+    if mode == "per_env":
+        down = _values(route.get("down_height_range_m"), "down_height_range_m", 2)
+        lo, hi = commands["height_range_m"]
+        if len(down) != 2 or not lo <= down[0] <= down[1] <= hi:
+            raise ValueError("terrain.route.down_height_range_m must fit the free height range")
+    for direction, profile in (("up", "pyramid_down"), ("down", "pyramid_up")):
+        levels = terrain["stair_levels"][direction]
+        if not 1 <= len(levels) <= terrain["rows"] or terrain["profiles"][profile]["row_range"] != (0, len(levels) - 1):
+            raise ValueError(f"terrain.{profile}.row_range must match the {direction} curriculum")
+        for lip in (False, True):
+            stair_obstacle_widths(terrain, profile, lip)
+        for index, level in enumerate(levels):
+            prefix = f"stair_levels.{direction}[{index}]"
+            if mode == "per_env":
+                if not 0.50 <= level["step_width_m"] <= 0.70:
+                    raise ValueError(f"{prefix}.step_width_m must be in [0.50, 0.70]")
+                if level["step_count"] > 6:
+                    raise ValueError(f"{prefix}.step_count exceeds the six-step course")
+            vx = _values(level.get("vx_range_m_s"), f"{prefix}.vx_range_m_s", 2)
+            if len(vx) != 2 or not speeds[0] <= vx[0] <= vx[1] <= speeds[1]:
+                raise ValueError(f"{prefix}.vx_range_m_s must fit the route speed range")
+            ascent = forward_ascent and direction == "up"
+            if ascent:
+                if vx[0] != 0:
+                    raise ValueError(f"{prefix}.vx_range_m_s must start at zero for forward-only ascent")
+            elif bidirectional and not vx[0] < 0 < vx[1]:
+                raise ValueError(f"{prefix}.vx_range_m_s must span zero")
+            speed_key = "up_min_speed_m_s" if split_descent and ascent else "min_speed_m_s"
+            if crossing and crossing[speed_key] > (vx[1] if ascent else min(-vx[0], vx[1])):
+                raise ValueError(f"{speed_key} exceeds {prefix}.vx_range_m_s in at least one direction")
+            height = _values(level.get("height_range_m"), f"{prefix}.height_range_m", 2)
+            lo, hi = commands["height_range_m"]
+            if direction == "up":
+                lo = max(lo, level["step_height_m"] + margin)
+            elif mode == "per_env":
+                lo, hi = down
+            if len(height) != 2 or not lo - 1e-9 <= height[0] <= height[1] <= hi:
+                raise ValueError(f"{prefix}.height_range_m must be ordered and fit [{lo}, {hi}]")
+
+
 def _validate_shu(cfg: TrainingConfig) -> None:
     family = TASKS[cfg.task].policy
     section = "shu_rewards" if family == "p1" else "reward_parameters"
@@ -941,6 +1175,8 @@ def _validate_shu(cfg: TrainingConfig) -> None:
                 if x is not None and (type(x) not in (int, float) or not isfinite(x) or x <= 0):
                     raise ValueError(f"robot.training.{section}.{key}: expected a finite positive value")
     if cfg.task == "p1-stairs":
+        if "stair_levels" in cfg.stage["terrain"]:
+            _validate_stair_levels(cfg)
         route = cfg.stage["terrain"]["route"]
         for key in ("up_height_range_m", "down_height_range_m"):
             bounds = _values(route.get(key), key, 2)

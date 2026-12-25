@@ -17,7 +17,7 @@ def grid_config():
     assert tuple(terrain["tile_size_m"]) == (12.0, 12.0)
     assert terrain["groups"]["grid"] == 0.10
     assert grid["command_mode"] == "free"
-    assert grid["row_range"] == [0, terrain["rows"] - 1] == [0, 9]
+    assert grid["row_range"] == [0, terrain["rows"] - 1] == [0, 16]
     assert [c for c in mixed_columns(terrain, production=True) if c[0] == "grid"] == [("grid", False, False)]
     return SimpleNamespace(size=tuple(terrain["tile_size_m"]), profile="grid", parameters=grid["geometry"])
 
