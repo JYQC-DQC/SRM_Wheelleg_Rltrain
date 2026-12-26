@@ -39,7 +39,9 @@ def calibration_pose(player):
     guides = [g for g in colliders if model.body(bodies[g]).name.startswith("guide_roller_")]
     wheels = [g for g in colliders if bodies[g] in player.wheels]
     r = player.root_q
-    q[r : r + 3] = [*model.geom_pos[tile, :2], 0.3]
+    # The mixed atlas keeps the reference ground plane 32 m below its flat tile.
+    # Solve within mj_geomDistance's 1 m search range, then translate onto the tile.
+    q[r : r + 3] = [*model.geom_pos[tile, :2], model.geom_pos[floor, 2] + 0.3]
 
     def gaps(pitch):
         q[r + 3 : r + 7] = [math.cos(pitch / 2), 0.0, math.sin(pitch / 2), 0.0]

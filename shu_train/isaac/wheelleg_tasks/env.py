@@ -17,6 +17,7 @@ from shu_train.wheelleg.direct_asset import DIRECT_ASSETS
 from shu_train.wheelleg.dynamics import IdentifiedDynamics
 from shu_train.wheelleg.history import HistoryBuffer
 from shu_train.wheelleg.jump import JumpEvent, TrainingJumpButton, collision_bounds_w, tunnel_geometry
+from shu_train.wheelleg.mixed_geometry import FLAT_REPLAY_Z
 from shu_train.wheelleg.randomization import SensorDelay, disturbance_progress, perturb_sensors
 from shu_train.wheelleg.rewards import compute_rewards
 from shu_train.wheelleg.safety import airborne_enabled, leaky_termination, numerical_failure
@@ -37,7 +38,6 @@ from shu_train.wheelleg.tensor_ops import (
 from .shu import ShuP1
 
 # Separate the infinite flat-replay collider from the atlas; not a height command or observation.
-_FLAT_REPLAY_Z = -32.0
 _FLAT_REPLAY_PRIM = "/World/shu_flat_replay"
 
 
@@ -137,7 +137,7 @@ class WheelLegEnv(DirectRLEnv):
             if any(t.stage[k] != 0 for k in ("progress_weight", "impact_weight")):
                 raise ValueError("P1 mixed progress and impact diagnostics are not PPO rewards")
             self.replay_origins = self.terrain._compute_env_origins_grid(n, cfg.scene.env_spacing)
-            self.replay_origins[:, 2] = _FLAT_REPLAY_Z
+            self.replay_origins[:, 2] = FLAT_REPLAY_Z
             columns = mixed_columns(t.stage["terrain"], production=True)
             self.mixed_up_columns = torch.tensor([name == "pyramid_down" for name, _, _ in columns], device=d)
             self.mixed_lip_columns = torch.tensor([lip for _, lip, _ in columns], device=d)
@@ -236,7 +236,7 @@ class WheelLegEnv(DirectRLEnv):
             # Same GroundPlaneCfg and material as TerrainImporter.import_ground_plane for p1-flat.
             # A sibling prim keeps the atlas RayCaster from selecting this plane as its mesh.
             plane = sim_utils.GroundPlaneCfg(physics_material=self.cfg.terrain.physics_material, size=(2e6, 2e6))
-            plane.func(_FLAT_REPLAY_PRIM, plane, translation=(0.0, 0.0, _FLAT_REPLAY_Z))
+            plane.func(_FLAT_REPLAY_PRIM, plane, translation=(0.0, 0.0, FLAT_REPLAY_Z))
         self.obstacle_contacts = {}
         if self.training.task == "p3-tunnel":
             self._spawn_tunnel()

@@ -1,4 +1,4 @@
-"""SHU v4 J001 replay on the SCUT course. NumLock on; use --panel for letter keys."""
+"""SHU v4 J001 replay on the training atlas or archived SCUT course. Use --panel for letter keys."""
 
 import argparse
 import json
@@ -30,6 +30,19 @@ from shu_train.wheelleg.tensor_ops import observation_tensor
 KP = {str(i): 320 + i for i in range(10)}
 DECIMAL, DIVIDE, MULTIPLY, SUBTRACT, ADD, ENTER = range(330, 336)
 SLOW_MOTION = (1.0, 0.5, 0.25, 0.1)
+# The robot starts in the middle and travels outward, so raised centers are descents.
+TRAINING_LABELS = {
+    "flat": "平地",
+    "rough": "粗糙地面",
+    "grid": "井字障碍",
+    "slope": "下坡（中心高）",
+    "slope_inverted": "上坡（中心低）",
+    "pyramid_down": "上楼梯",
+    "pyramid_up": "下楼梯",
+    "pyramid_down_lip": "凸沿上楼梯",
+    "pyramid_up_lip": "凸沿下楼梯",
+    "flat_replay": "独立平地训练层",
+}
 COMMON = {
     KP["8"]: "forward",
     KP["2"]: "backward",
@@ -71,8 +84,8 @@ class CoursePlayer:
         checkpoint: Path,
         params: Path,
         xml: Path | None,
-        profile: str,
-        row: int,
+        profile: str | None,
+        row: int | None,
         reverse: bool,
         controls: str,
         spawn_height: float,
@@ -110,7 +123,23 @@ class CoursePlayer:
         if training_stairs and stair_course is None:
             from shu_train.tools.mj_training_stairs import StairCourse
 
-            self.stair_course = StairCourse(meta)
+            self.stair_course = StairCourse(meta, mixed=True)
+        self.profiles = (
+            self.stair_course.profiles if self.stair_course else tuple(dict.fromkeys(t.profile for t in scut_tiles()))
+        )
+        self.rows = self.stair_course.rows if self.stair_course else tuple(sorted({t.row for t in scut_tiles()}))
+        if profile is None:
+            profile = "flat" if self.stair_course else DEFAULT_PROFILE
+        if profile not in self.profiles:
+            raise ValueError(f"Unknown terrain {profile!r}. Choose from {', '.join(self.profiles)}")
+        if training_stairs:
+            rows = self.valid_rows(profile)
+            if row is None:
+                row = rows[len(rows) // 2]
+            if row not in rows:
+                raise ValueError(f"{profile} requires a row in {rows}")
+        elif row is None:
+            row = DEFAULT_ROW
         self.plant = MJPlant(xml, rp, pp, seed, scut_map=True, training_stairs=self.stair_course)
         self.model, self.data = self.plant.model, self.plant.data
         self.base = self.model.body(asset["base_body_name"]).id
@@ -137,10 +166,6 @@ class CoursePlayer:
         self.height = float(np.mean(self.bounds["height_range_m"]))
         self.cmd, self.previous = torch.zeros(1, 3), torch.zeros(1, 6)
         self.history, self.jump = HistoryBuffer(1, "cpu"), torch.zeros(1, 1)
-        self.profiles = (
-            self.stair_course.profiles if self.stair_course else tuple(dict.fromkeys(t.profile for t in scut_tiles()))
-        )
-        self.rows = self.stair_course.rows if self.stair_course else tuple(sorted({t.row for t in scut_tiles()}))
         self.profile, self.row, self.reverse, self.controls = profile, row, reverse, controls
         self.spawn_height, self.random_spawn = spawn_height, True
         self.tracking, self.camera_request = True, True
@@ -148,6 +173,9 @@ class CoursePlayer:
         self.terrain_mask = np.zeros(6, dtype=np.uint8)
         self.terrain_mask[SCUT_TERRAIN_GROUP] = 1
         self.respawn("tile")
+
+    def valid_rows(self, profile: str) -> tuple[int, ...]:
+        return self.stair_course.valid_rows(profile) if self.stair_course else self.rows
 
     def respawn(self, kind: str) -> None:
         q, v = self.birth_q.copy(), np.zeros(self.model.nv)
@@ -157,8 +185,7 @@ class CoursePlayer:
 
             q = calibration_pose(self)
             self.cmd.zero_()
-            if not self.stair_course:
-                self.profile, self.row, self.reverse = "flat", 1, False
+            self.profile, self.row, self.reverse = "flat", 0 if self.stair_course else 1, False
         elif kind == "tile":
             if self.stair_course:
                 x, y, z = self.stair_course.spawn(self.profile, self.row)
@@ -171,13 +198,16 @@ class CoursePlayer:
             x, y = self.data.qpos[r : r + 2]
             rot = self.data.xmat[self.base].reshape(3, 3)
             yaw = math.atan2(rot[1, 0], rot[0, 0])
-            # Only the world terrain is in this visualization group. Query the surface
-            # where the driver currently is, including raised platforms and hfields.
-            top = self.model.stat.center[2] + self.model.stat.extent + abs(self.data.qpos[r + 2])
-            distance = mj.mj_ray(self.model, self.data, [x, y, top], [0, 0, -1], self.terrain_mask, True, -1, None)
-            if distance < 0:
-                raise ValueError(f"No SCUT terrain below ({x}, {y})")
-            z = top - distance
+            if self.profile == "flat_replay":
+                # A ray from above the atlas would hit the tiles overhead instead of the lower plane.
+                z = self.stair_course.spawn("flat_replay", self.row)[2]
+            else:
+                # Query the current surface, including raised platforms and hfields.
+                top = self.model.stat.center[2] + self.model.stat.extent + abs(self.data.qpos[r + 2])
+                distance = mj.mj_ray(self.model, self.data, [x, y, top], [0, 0, -1], self.terrain_mask, True, -1, None)
+                if distance < 0:
+                    raise ValueError(f"No terrain below ({x}, {y})")
+                z = top - distance
         if kind != "calibration":
             q[r : r + 2] = (x, y)
             q[r + 2] += z
@@ -257,6 +287,7 @@ class CoursePlayer:
             else:
                 ix = self.profiles.index(self.profile) + (1 if action == "next" else -1)
                 self.profile = self.profiles[ix % len(self.profiles)]
+                self.row = min(self.valid_rows(self.profile), key=lambda r: abs(r - self.row))
             self.respawn("tile")
         elif action in ("air", "drop", "tile", "ground", "calibration"):
             self.respawn(action)
@@ -339,7 +370,7 @@ def run_viewer(player: CoursePlayer, letter_keys: bool) -> None:
 
     # The render thread only enqueues input. Physics, Tk and model resets all run on the main thread.
     keys = SimpleQueue()
-    # MuJoCo scales znear by the extent of the 88 tiles. Keep close inspection possible at 1 cm.
+    # MuJoCo scales znear by the full atlas extent. Keep close inspection possible at 1 cm.
     player.model.vis.map.znear = 0.01 / player.model.stat.extent
     with mujoco.viewer.launch_passive(
         player.model, player.data, key_callback=keys.put, show_left_ui=False, show_right_ui=False
@@ -349,40 +380,57 @@ def run_viewer(player: CoursePlayer, letter_keys: bool) -> None:
             viewer.opt.geomgroup[SCUT_TERRAIN_GROUP] = 1
             viewer.opt.flags[mj.mjtVisFlag.mjVIS_STATIC] = 1
         root = tk.Tk()
-        root.title(f"SHU 台阶 sim2sim · {player.checkpoint.stem}")
+        map_name = "混合训练地图" if player.stair_course else "SCUT 地图"
+        root.title(f"SHU sim2sim · {map_name} · {player.checkpoint.stem}")
         root.protocol("WM_DELETE_WINDOW", viewer.close)
         controls = ttk.Frame(root, padding=10)
         controls.pack(fill="x")
         ttk.Label(controls, text="地形").grid(row=0, column=0)
-        profile, row = tk.StringVar(value=player.profile), tk.IntVar(value=player.row)
+        labels = [TRAINING_LABELS[name] for name in player.profiles] if player.stair_course else player.profiles
+        profile = ttk.Combobox(controls, values=labels, state="readonly", width=18)
+        profile.grid(row=0, column=1, padx=6)
+        ttk.Label(controls, text="地形行").grid(row=0, column=2)
+        row = ttk.Combobox(controls, state="readonly", width=5)
+        row.grid(row=0, column=3, padx=6)
         reverse = tk.BooleanVar(value=player.reverse)
-        ttk.Combobox(controls, textvariable=profile, values=player.profiles, state="readonly", width=14).grid(
-            row=0, column=1
-        )
-        ttk.Label(controls, text="难度行").grid(row=0, column=2)
-        ttk.Combobox(controls, textvariable=row, values=player.rows, state="readonly", width=4).grid(row=0, column=3)
-        ttk.Checkbutton(controls, text="倒车接近", variable=reverse).grid(row=1, column=1)
+        ttk.Checkbutton(controls, text="反向出生", variable=reverse).grid(row=0, column=4)
+
+        def select_rows(preferred: int) -> None:
+            rows = player.valid_rows(player.profiles[profile.current()])
+            row.configure(values=rows)
+            row.set(min(rows, key=lambda r: abs(r - preferred)))
+
+        def sync_selection() -> None:
+            profile.current(player.profiles.index(player.profile))
+            select_rows(player.row)
+            reverse.set(player.reverse)
+
+        sync_selection()
+        profile.bind("<<ComboboxSelected>>", lambda event: select_rows(int(row.get())))
 
         def spawn():
             with viewer.lock():
-                player.profile, player.row, player.reverse = profile.get(), row.get(), reverse.get()
+                player.profile = player.profiles[profile.current()]
+                player.row, player.reverse = int(row.get()), reverse.get()
                 player.respawn("tile")
 
-        ttk.Button(controls, text="到所选地形出生点", command=spawn).grid(row=1, column=2, columnspan=2)
+        ttk.Button(controls, text="到所选地形出生点", command=spawn).grid(row=0, column=5, padx=6)
         mode = tk.StringVar(value=player.controls)
-        for i, (label, value) in enumerate((("台阶键位", "course"), ("空生键位", "air"))):
+        for i, (label, value) in enumerate((("地形键位", "course"), ("空生键位", "air"))):
             ttk.Radiobutton(
                 controls,
                 text=label,
                 value=value,
                 variable=mode,
                 command=lambda: setattr(player, "controls", mode.get()),
-            ).grid(row=2, column=1 + i)
+            ).grid(row=1, column=1 + i, pady=(8, 0))
 
         def command(action):
             with viewer.lock():
                 player.command(action)
 
+        ttk.Button(controls, text="上一地形  −", command=lambda: command("prev")).grid(row=1, column=4, pady=(8, 0))
+        ttk.Button(controls, text="下一地形  +", command=lambda: command("next")).grid(row=1, column=5, pady=(8, 0))
         buttons = ttk.Frame(root, padding=6)
         buttons.pack()
         for i, (label, action) in enumerate(
@@ -416,7 +464,39 @@ def run_viewer(player: CoursePlayer, letter_keys: bool) -> None:
                 viewer.opt.flags[mj.mjtVisFlag.mjVIS_STATIC] = 1
             viewer.sync()
 
-        ttk.Button(root, text="恢复地图显示", command=show_map).pack()
+        map_controls = ttk.Frame(root)
+        map_controls.pack()
+        ttk.Button(map_controls, text="恢复地图显示", command=show_map).pack(side="left", padx=3)
+        close_view = None
+
+        def toggle_overview() -> None:
+            nonlocal close_view
+            if close_view is not None:
+                player.recenter = True
+                return
+            with viewer.lock():
+                cam = viewer.cam
+                close_view = cam.distance, cam.elevation, cam.azimuth
+                cam.type = mj.mjtCamera.mjCAMERA_FREE
+                cam.lookat[:] = 0
+                cam.elevation, cam.azimuth = -89.9, 90.0
+                half_fov = math.radians(player.model.vis.global_.fovy) / 2
+                cam.distance = 0.56 * player.stair_course.size[0] * len(player.rows) / math.tan(half_fov)
+                player.tracking = player.camera_request = player.recenter = False
+            overview.configure(text="回到车体")
+
+        if player.stair_course:
+            overview = ttk.Button(map_controls, text="俯视全图", command=toggle_overview)
+            overview.pack(side="left", padx=3)
+        headlight = player.model.vis.headlight
+        ambient = headlight.ambient.copy()
+
+        def brightness(value: str) -> None:
+            with viewer.lock():
+                headlight.ambient[:] = np.clip(ambient + float(value) - 1, 0, 1)
+
+        ttk.Label(map_controls, text="环境亮度").pack(side="left", padx=(16, 4))
+        ttk.Scale(map_controls, from_=0.7, to=1.45, value=1.0, command=brightness, length=155).pack(side="left")
         status = tk.StringVar()
         ttk.Label(root, textvariable=status, justify="left", padding=7).pack()
         ttk.Label(
@@ -425,7 +505,7 @@ def run_viewer(player: CoursePlayer, letter_keys: bool) -> None:
             padding=7,
             text=(
                 "MuJoCo 窗口使用数字小键盘，开启 NumLock。速度按次累加，KP5 停车。\n"
-                "台阶：KP0/. 出生点，KP+/- 地形，KP Enter/* 换向。\n"
+                "地形：KP0/. 出生点，KP+/- 地形，KP Enter/* 换向。\n"
                 "空生：KP0 空生，KP Enter 垂直落下，KP. 地面复位，KP+/- 空生高度，KP* 随机姿态。\n"
                 "鼠标拖动旋转/平移，滚轮缩放；双击选中刚体，再 Ctrl+右键拖动施力。\n"
                 + (
@@ -473,10 +553,13 @@ def run_viewer(player: CoursePlayer, letter_keys: bool) -> None:
                         player.key(keys.get())
                     tile = (player.profile, player.row, player.reverse)
                     if tile != last_tile:
-                        profile.set(tile[0])
-                        row.set(tile[1])
-                        reverse.set(tile[2])
+                        sync_selection()
                         last_tile = tile
+                    if close_view is not None and (player.recenter or player.camera_request):
+                        viewer.cam.distance, viewer.cam.elevation, viewer.cam.azimuth = close_view
+                        close_view = None
+                        overview.configure(text="俯视全图")
+                        player.tracking = player.camera_request = player.recenter = True
                     if player.recenter:
                         viewer.cam.lookat[:] = player.data.xpos[player.base]
                         player.recenter = False
@@ -499,7 +582,7 @@ def run_viewer(player: CoursePlayer, letter_keys: bool) -> None:
                     viewer.set_texts(player.texts())
                     viewer.sync()
                     status.set(
-                        f"{player.profile} · 第 {player.row} 行 · "
+                        f"{labels[player.profiles.index(player.profile)]} · 第 {player.row} 行 · "
                         f"{'跌倒，需复位' if player.failed else '暂停' if player.paused else '运行'} · "
                         f"{SLOW_MOTION[player.slow]} 倍速\n"
                         f"目标 vx {player.cmd[0, 0]:+.2f} m/s · wz {player.cmd[0, 2]:+.2f} rad/s · "
@@ -555,10 +638,8 @@ def main() -> None:
     parser.add_argument(
         "--xml", type=Path, help="J001 robot/demo XML (default: sibling model/demo_J001.xml or repo asset)"
     )
-    parser.add_argument(
-        "--profile", choices=tuple(dict.fromkeys(t.profile for t in scut_tiles())), default=DEFAULT_PROFILE
-    )
-    parser.add_argument("--row", type=int, choices=sorted({t.row for t in scut_tiles()}), default=DEFAULT_ROW)
+    parser.add_argument("--profile", help="initial terrain, e.g. flat, grid, rough, slope, pyramid_down_lip")
+    parser.add_argument("--row", type=int, help="initial terrain row (training starts at 0, SCUT starts at 1)")
     parser.add_argument("--reverse", action="store_true", help="start facing backwards at the selected tile")
     parser.add_argument("--controls", choices=("course", "air"), default="course", help="initial numeric keypad layout")
     parser.add_argument("--panel", action="store_true", help="enable W/S A/D and letter shortcuts in the mouse panel")
@@ -567,9 +648,11 @@ def main() -> None:
     parser.add_argument("--smoke", action="store_true", help="headless drive and reset sequence")
     parser.add_argument("--calibration", action="store_true", help="start paused in the supported long-end pose")
     parser.add_argument(
+        "--training-mixed",
         "--training-stairs",
+        dest="training_stairs",
         action="store_true",
-        help="use the four SHU training pyramid columns, start at row 0 ascent",
+        help="load the SHU mixed training map from saved params, starting on the middle flat tile by default",
     )
     args = parser.parse_args()
     if not 0 <= args.spawn_height <= 1:
@@ -581,8 +664,8 @@ def main() -> None:
         args.checkpoint,
         params,
         args.xml,
-        "pyramid_down" if args.training_stairs else args.profile,
-        0 if args.training_stairs else args.row,
+        args.profile,
+        args.row,
         args.reverse,
         args.controls,
         args.spawn_height,
@@ -591,7 +674,7 @@ def main() -> None:
     )
     print(
         f"MODEL_READY {player.model_id} | checkpoint={args.checkpoint} params={params} | "
-        f"{player.profile} row {player.row}, {len(scut_tiles())} tiles | v4 500/100 Hz",
+        f"{player.profile} row {player.row}, {len(player.profiles)} profiles | v4 500/100 Hz",
         flush=True,
     )
     if args.calibration:

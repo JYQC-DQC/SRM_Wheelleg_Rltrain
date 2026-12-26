@@ -103,3 +103,30 @@ def test_air_modes_preserve_platform_height_and_refill_history(player):
     assert np.count_nonzero(player.data.qvel) == 0
     player.step()
     assert not player.data.warning.number.any()
+
+
+def test_training_player_switches_all_columns_and_resets_on_lower_plane(player):
+    ck = player.checkpoint
+    course = CoursePlayer(ck, ck.parent / "params", None, None, None, False, "course", 0.25, 42, True)
+    assert (course.profile, course.row) == ("flat", 8)
+    assert course.model.vis.headlight.ambient.min() >= 0.4
+    assert course.model.nlight >= 1
+    course.command("calibration")
+    assert course.paused and course.row == 0
+    assert 0 < course.data.qpos[course.root_q + 2] < 0.3
+    course.row = 16
+    course.command("tile")
+    visited = set()
+    for _ in range(len(course.profiles)):
+        visited.add(course.profile)
+        assert course.row in course.valid_rows(course.profile)
+        if course.profile == "flat_replay":
+            z = course.data.qpos[course.root_q + 2]
+            course.command("ground")
+            assert course.data.qpos[course.root_q + 2] == pytest.approx(z)
+            assert z < -31
+        course.step()
+        assert course.data.time == pytest.approx(0.01)
+        course.key(ADD)
+    assert visited == set(course.profiles)
+    assert course.profile == "flat"
