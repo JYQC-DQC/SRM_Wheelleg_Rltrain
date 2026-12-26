@@ -1,4 +1,5 @@
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from math import ceil, isclose, isfinite, radians, sin
 from pathlib import Path
@@ -12,6 +13,28 @@ from .stair_layout import stair_obstacle_widths
 from .tasks import TASKS
 
 SPIN_SIM_LIMIT_RAD_S = 14.0
+FLAT_PROPORTION = 0.30
+
+
+def stair_birth_shares(groups: Mapping[str, float], reverse_share: float) -> tuple[float, float, float]:
+    """Absolute shares of ascent, descent and the legacy dedicated reverse-descent task."""
+    free = {"rough", "grid", "slope"}
+    if (
+        not isinstance(groups, Mapping)
+        or set(groups) not in (free | {"stairs_up", "stairs_down"}, free | {"stairs"})
+        or any(type(v) not in (float, int) or not isfinite(v) or v <= 0 for v in groups.values())
+        or not isclose(sum(groups.values()), 1 - FLAT_PROPORTION)
+    ):
+        raise ValueError("terrain.groups requires positive shares totalling 0.70 and both stairs_up and stairs_down")
+    if "stairs" in groups:
+        # Archived runs split the non-reverse stair share equally.
+        half = groups["stairs"] * (1 - reverse_share) / 2
+        return half, half, groups["stairs"] * reverse_share
+    up, down = groups["stairs_up"], groups["stairs_down"]
+    reverse = (up + down) * reverse_share
+    if reverse > down:
+        raise ValueError("terrain.groups.stairs_down cannot be smaller than the dedicated reverse descent share")
+    return up, down - reverse, reverse
 
 
 def command_rate(commands, key):
@@ -1178,6 +1201,7 @@ def _validate_shu(cfg: TrainingConfig) -> None:
         if "stair_levels" in cfg.stage["terrain"]:
             _validate_stair_levels(cfg)
         route = cfg.stage["terrain"]["route"]
+        stair_birth_shares(cfg.stage["terrain"].get("groups"), route.get("reverse_descent_share_of_stairs", 0.0))
         for key in ("up_height_range_m", "down_height_range_m"):
             bounds = _values(route.get(key), key, 2)
             if any(x <= 0 for x in bounds) or (len(bounds) == 2 and bounds[0] > bounds[1]):

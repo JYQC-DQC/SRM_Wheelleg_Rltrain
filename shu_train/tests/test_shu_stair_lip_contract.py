@@ -56,17 +56,18 @@ def test_shipped_p1_mix_keeps_direction_shares_and_uses_initial_lip_probabilitie
     # Check exact allocation as well as realized samples. No change to the free terrain mix.
     weights = mix.draw_weights.view(3, -1)
     torch.testing.assert_close(weights[0, :4], torch.tensor([0.30, 0.05, 0.10, 0.10]))
-    torch.testing.assert_close(weights[1, 4:6], torch.tensor([0.225, 0.225]))
+    torch.testing.assert_close(weights[1, 4:6], torch.tensor([0.20, 0.25]))
     assert not weights[2].any() and not mix.reverse_descent.any()
     straight = mix.straight_min_vx != 0
     assert not (mix.up_gentle & (~stair | raised | straight)).any()
     assert not (mix.down_gentle & (~raised | straight)).any()
     assert not (mix.lip_static & ~mix.lip_replay).any()
     for task, share, direction in (
-        (stair & ~raised, 0.5, "up"),
-        (raised, 0.5, "down"),
+        (stair & ~raised, 0.25, "up"),
+        (raised, 0.20, "down"),
     ):
-        assert task.sum().item() / stair.sum().item() == pytest.approx(share, abs=0.02)
+        assert task.float().mean().item() == pytest.approx(share, abs=0.015)
+        assert (mix.task_ids[task] == int(direction == "down")).all()
         if direction == "up":
             assert (mix.straight_min_vx[task & straight] == 1.0).all()
             for mask, fraction in ((straight, 0.70), (mix.up_gentle, 0.20), (~(straight | mix.up_gentle), 0.10)):
@@ -94,6 +95,34 @@ def test_shipped_p1_mix_keeps_direction_shares_and_uses_initial_lip_probabilitie
         probs = torch.tensor([row["lip_probability"] for row in p1_terrain["stair_levels"][direction]])
         assert not lip[task][probs[levels] == 0].any()
         assert lip[task].float().mean().item() == pytest.approx(probs[levels].mean().item(), abs=0.035)
+
+
+def test_archived_combined_stair_share_keeps_even_split(p1_terrain):
+    p1_terrain["groups"] = dict(rough=0.05, grid=0.10, slope=0.10, stairs=0.45)
+    weights = MixedTerrainRuntime(p1_terrain, 8, "cpu").draw_weights.view(3, -1)
+    torch.testing.assert_close(weights[1, 4:6], torch.tensor([0.225, 0.225]))
+
+
+@pytest.mark.parametrize(
+    "shares",
+    [
+        {"stairs_up": 0.45},
+        {"stairs_up": 0.25, "stairs_down": 0.25},
+        {"stairs_up": 0.45, "stairs_down": 0.0},
+        {"stairs_up": 0.25, "stairs_down": None},
+        {"stairs_up": 0.25, "stairs_down": 0.10, "stairs": 0.10},
+    ],
+)
+def test_reject_invalid_direction_shares_before_sim_launch(tmp_path, shares):
+    from shu_train.wheelleg.training import load_training
+
+    config = Path(__file__).resolve().parents[1] / "config"
+    policy = yaml.safe_load((config / "policies/p1/policy_meta.yaml").read_text(encoding="utf-8"))
+    policy["stages"]["stairs"]["terrain"]["groups"] = dict(rough=0.05, grid=0.10, slope=0.10, **shares)
+    path = tmp_path / "policy.yaml"
+    path.write_text(yaml.safe_dump(policy), encoding="utf-8")
+    with pytest.raises(ValueError, match="terrain.groups"):
+        load_training("p1-stairs", config / "robot.yaml", path)
 
 
 def test_shipped_p1_tower_grid_keeps_every_raised_ring(terrain_module, p1_terrain):  # noqa: F811 (shared fixture)

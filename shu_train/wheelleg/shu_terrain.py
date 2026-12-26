@@ -1,6 +1,6 @@
 """P1 mixed-terrain sampling and stair progression."""
 
-from math import isclose, isfinite
+from math import isfinite
 
 import torch
 
@@ -12,8 +12,8 @@ from .stair_layout import (  # noqa: F401 - keep the original public geometry im
     stair_obstacle_widths,
 )
 from .stair_rows import DirectionalStairCurriculum, PerEnvStairCurriculum, StairRowCurriculum
+from .training import FLAT_PROPORTION, stair_birth_shares
 
-FLAT_PROPORTION = 0.30
 FREE_PROFILES = ("flat", "rough", "grid", "slope")
 STAIR_PROFILES = ("pyramid_up", "pyramid_down")
 MIXED_PROFILES = FREE_PROFILES + STAIR_PROFILES
@@ -184,12 +184,7 @@ class MixedTerrainRuntime:
 
     def _distribution(self, device):
         groups = self.settings["groups"]
-        if (
-            set(groups) != {"rough", "grid", "slope", "stairs"}
-            or not isclose(sum(groups.values()), 0.70)
-            or any(not isfinite(v) or v <= 0 for v in groups.values())
-        ):
-            raise ValueError("non-flat groups must have positive shares totalling 0.70")
+        up, down, reverse = stair_birth_shares(groups, self.reverse_share)
         draw = torch.zeros(3 if self.natural_pyramids else 1, len(self.profile_names), device=device)
         draw[0, : len(FREE_PROFILES)] = draw.new_tensor(
             [FLAT_PROPORTION, groups["rough"], groups["grid"], groups["slope"]]
@@ -197,16 +192,18 @@ class MixedTerrainRuntime:
         if self.natural_pyramids:
             raised = self.profile_names.index("pyramid_up")
             inverted = self.profile_names.index("pyramid_down")
-            draw[1, [raised, inverted]] = groups["stairs"] * (1 - self.reverse_share) / 2
-            draw[2, raised] = groups["stairs"] * self.reverse_share
+            # Travel begins at the center: the inverted pyramid is the ascent.
+            draw[1, inverted] = up
+            draw[1, raised] = down
+            draw[2, raised] = reverse
         else:
-            for direction in ("up", "down"):
+            for direction, share in (("up", up), ("down", down)):
                 names = [f"{steps}_{direction}" for steps in LEGACY_STEP_COUNTS]
                 values = [self.settings["stair_weights"][name] for name in names]
                 if any(v is None or not isfinite(v) or v <= 0 for v in values):
                     raise ValueError("stair weights must be positive and finite")
-                draw[0, [self.profile_names.index(name) for name in names]] = draw.new_tensor(values) * (
-                    groups["stairs"] / (2 * sum(values))
+                draw[0, [self.profile_names.index(name) for name in names]] = (
+                    draw.new_tensor(values) * share / sum(values)
                 )
         return draw.flatten()
 

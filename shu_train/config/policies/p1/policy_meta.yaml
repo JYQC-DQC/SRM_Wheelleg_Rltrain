@@ -236,7 +236,7 @@ stages:
         max_spawn_yaw_offset_rad: 0.4363323129985824  # +/-25 degrees around forward or backward
         clearance_m: 0.50  # footprint safety margin for certifying platform entry/exit, NOT a map boundary
       # Absolute shares of all resets. Flat is fixed at 0.30; these must sum to 0.70.
-      groups: {rough: 0.05, grid: 0.10, slope: 0.10, stairs: 0.45}
+      groups: {rough: 0.05, grid: 0.10, slope: 0.10, stairs_up: 0.25, stairs_down: 0.20}
       stair_lip: {height_m: 0.05, width_m: 0.10}  # depth along travel
       free_map:
         edge_margin_m: 0.5
