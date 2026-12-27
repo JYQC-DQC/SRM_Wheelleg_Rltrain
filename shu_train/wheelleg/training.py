@@ -328,6 +328,11 @@ class TrainingConfig:
             asset.pop(_P1_MASS_LEGS, None)
         shared["randomization"] = randomization
         if self.task == "p2-spin":
+            randomization.pop("external_wrench_duration_s", None)  # Only P1 holds the load between events.
+            if not evaluation and stage.get("disturbance_phase") == 1:
+                stage.setdefault("push_duration_s", None)
+            else:
+                stage.pop("push_duration_s", None)
             stage.pop("hardware_spin_limit_rad_s", None)  # Deployment sign-off, not a simulation limit.
             stage.pop("center_drift_tolerance_m", None)  # Optional threshold for the displacement report.
             settings["commands"] = dict(settings["commands"])
@@ -728,11 +733,18 @@ def _validate_training(cfg: TrainingConfig) -> None:
         interval = _values(randomization.get("push_interval_s"), "push_interval_s", 2)
         if len(interval) != 2 or not 0 < interval[0] <= interval[1]:
             raise ValueError("push_interval_s must be a positive ordered interval")
+        duration = cfg.stage.get("push_duration_s")
+        if duration is not None:
+            if type(duration) not in (int, float) or not 0 < duration < interval[0]:
+                raise ValueError("spin.push_duration_s must be positive and shorter than the minimum push interval")
+            ticks = duration * cfg.robot.control_hz
+            if ticks < 1 or not isclose(ticks, round(ticks)):
+                raise ValueError("spin.push_duration_s must be a whole number of physics steps")
         for key in ("push_velocity_m_s", "external_force_n", "external_torque_nm"):
             value = randomization.get(key)
             if type(value) not in (int, float) or not isfinite(value) or value < 0:
                 raise ValueError(f"robot.training.randomization.{key} must be finite and nonnegative")
-    if TASKS[cfg.task].policy == "p1" or (cfg.task == "p2-spin" and "disturbance_phase" in cfg.stage):
+    if TASKS[cfg.task].policy == "p1":
         duration = cfg.shared["randomization"].get("external_wrench_duration_s")
         if type(duration) not in (float, int) or not isfinite(duration) or duration <= 0:
             raise ValueError("external_wrench_duration_s must be finite and positive")

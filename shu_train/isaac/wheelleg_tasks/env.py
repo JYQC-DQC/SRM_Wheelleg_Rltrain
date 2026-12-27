@@ -375,7 +375,7 @@ class WheelLegEnv(DirectRLEnv):
         return self.training.task == "p2-spin" and self.training.stage.get("disturbance_phase") == 1
 
     def _push_spin(self) -> None:
-        # As on P1 flat, kick and sustained load share an event clock. Sample their
+        # As on P1 flat, kick and external load share an event clock. Sample their
         # directions independently in world XY so yaw cannot select a stronger push.
         self.push_timer -= self.step_dt
         ids = (self.push_timer <= 0).nonzero().flatten()
@@ -393,7 +393,7 @@ class WheelLegEnv(DirectRLEnv):
         loads_w = torch.cat((xy[:, 1:], z), dim=-1)
         self.push_force[ids, 0] = loads_w[:, 0] * r["external_force_n"]
         self.push_torque[ids, 0] = loads_w[:, 1] * r["external_torque_nm"]
-        self.push_remaining[ids] = r["external_wrench_duration_s"]
+        self.push_remaining[ids] = self.training.stage["push_duration_s"]
         self.push_timer[ids] = uniform(r["push_interval_s"], (n,), self.device)
 
     def _push(self) -> None:
@@ -449,12 +449,19 @@ class WheelLegEnv(DirectRLEnv):
     def _apply_wrench(self) -> None:
         # 改自 SCUT manager/mdp/isaaclab/events.py:438-488: local-frame force/torque sampling.
         # Isaac 2.3.2 events.py:1038-1043 and wrench_composer.py:221 verify the new API.
-        # Scale the last partial physics step to preserve the configured impulse.
-        push_fraction = (self.push_remaining / self.physics_dt).clamp(0, 1)[:, None, None]
+        spin_push = not self.cfg.evaluation and self._spin_push_enabled
+        steps = self.push_remaining / self.physics_dt
+        if spin_push:
+            # P2 uses whole ticks. Avoid a residual force on tick 51 from float32 subtraction.
+            steps = steps.round()
+            self.push_remaining = (steps - 1).clamp_min(0) * self.physics_dt
+        else:
+            self.push_remaining = (self.push_remaining - self.physics_dt).clamp_min(0)
+        push_fraction = steps.clamp(0, 1)[:, None, None]
         collision_fraction = (self.collision_remaining / self.physics_dt).clamp(0, 1)[:, None, None]
         force = self.push_force * push_fraction + self.collision_force * collision_fraction
         torque = self.push_torque * push_fraction
-        if not self.cfg.evaluation and self._spin_push_enabled:
+        if spin_push:
             # Isaac Lab 2.3.2 wrench_composer.py:291-297 caches link poses until reset.
             # Reproject the world load every physics tick even when the sample is held.
             q = self.robot.data.body_link_quat_w[:, self.base[0]]
@@ -466,7 +473,6 @@ class WheelLegEnv(DirectRLEnv):
             body_ids=self.base,
             is_global=False,
         )
-        self.push_remaining = (self.push_remaining - self.physics_dt).clamp_min(0)
         self.collision_remaining = (self.collision_remaining - self.physics_dt).clamp_min(0)
 
     def _apply_action(self) -> None:

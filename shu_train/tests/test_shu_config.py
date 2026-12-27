@@ -281,6 +281,7 @@ def test_p2_pilot_checks_training_and_evaluation_but_leaves_hardware_and_accepta
     assert cfg.missing() == cfg.missing(evaluation=True) == []
     assert cfg.stage["hardware_spin_limit_rad_s"] is cfg.stage["center_drift_tolerance_m"] is None
     assert cfg.stage["disturbance_phase"] == 1
+    assert cfg.stage["push_duration_s"] == 0.10
     assert cfg.settings["rewards"]["stand_still_lin_vel"] == -2.0
     assert cfg.settings["rewards"]["wheel_torque_smooth"] == 0.5
     assert all(value == 0 for name, value in cfg.settings["rewards"].items() if name.startswith("spin_"))
@@ -330,7 +331,10 @@ def test_p2_checks_variable_spin_timing_probability_and_absolute_rates(tmp_path,
         ("rewards", "stand_still", -1.25),
         ("reward_parameters", "wheel_torque_smooth_sigma", 0),
         ("randomization", "push_interval_s", [8, 5]),
-        ("randomization", "external_wrench_duration_s", 4),
+        ("spin", "push_duration_s", 0),
+        ("spin", "push_duration_s", 0.101),
+        ("spin", "push_duration_s", 5.0),
+        ("spin", "push_duration_s", float("nan")),
         ("randomization", "external_force_n", -1),
         ("randomization", "external_torque_nm", float("nan")),
         ("randomization", "push_velocity_m_s", float("inf")),
@@ -346,6 +350,20 @@ def test_p2_rejects_invalid_base_push_and_duplicate_or_invalid_costs(tmp_path, s
         p["training"][section][field] = value
     with pytest.raises(ValueError, match=field):
         load_training("p2-spin", write(tmp_path / "r.yaml", r), write(tmp_path / "p.yaml", p))
+
+
+def test_spin_pulse_duration_is_independent_of_flat_and_not_needed_for_fixed_evaluation(tmp_path):
+    p = read(policy("p2"))
+    p["stages"]["spin"].pop("push_duration_s")
+    cfg = load_training("p2-spin", ROBOT, write(tmp_path / "legacy.yaml", p))
+    assert cfg.missing() == ["policy.stages.spin.push_duration_s"]
+    assert cfg.missing(evaluation=True) == []
+    r = read(ROBOT)
+    r["training"]["randomization"]["external_wrench_duration_s"] = 0.1
+    short = write(tmp_path / "r.yaml", r)
+    assert load_training("p2-spin", short, policy("p2")).missing() == []
+    with pytest.raises(ValueError, match="external_wrench_duration_s"):
+        load_training("p1-flat", short, policy("p1"))
 
 
 def test_p2_rejects_an_empty_measurement_window_or_subtick_segment(tmp_path):

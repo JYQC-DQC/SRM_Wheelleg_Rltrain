@@ -104,6 +104,7 @@ training:
 stages:
   spin:
     disturbance_phase: 1  # baseline velocity kick and world-frame force/torque, no collision ramp
+    push_duration_s: 0.10  # 50 physics steps for force and torque; velocity is kicked only once
     # The zero-weight endpoints are fixed evaluation cases only in the first pilot.
     spin_rates_rad_s: [0, -6, 6, -8, 8, -10, 10, -12, 12, -14, 14]
     spin_probabilities: [0.20, 0.10, 0.10, 0.10, 0.10, 0.15, 0.15, 0.05, 0.05, 0.0, 0.0]

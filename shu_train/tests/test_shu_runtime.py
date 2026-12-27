@@ -491,7 +491,8 @@ def test_spin_push_uses_world_frame_and_independent_directions(runtime):
     delta = env.robot.data.root_vel_w - 0.5
     assert not delta[:, 2:].any() and not delta[-1].any()
     assert not env.collision_remaining.any() and not env.push_remaining[-1]
-    assert (env.push_remaining[:-1] == r["external_wrench_duration_s"]).all()
+    assert (env.push_remaining[:-1] == cfg.stage["push_duration_s"]).all()
+    assert cfg.stage["push_duration_s"] == 50 * env.physics_dt
     assert ((lo <= env.push_timer[:-1]) & (env.push_timer[:-1] <= hi)).all()
     force, torque = env.push_force.clone(), env.push_torque.clone()
     directions = []
@@ -509,7 +510,7 @@ def test_spin_push_uses_world_frame_and_independent_directions(runtime):
             assert -1 <= z.min() < 0 < z.max() <= 1
     for a, b in ((0, 1), (0, 2), (1, 2)):
         assert (directions[a] * directions[b]).sum(-1).mean().abs() < 0.5
-    # A continuous load keeps its world direction across both yaw and tilt changes.
+    # The push keeps its world direction across both yaw and tilt changes.
     for rotation in ([1.0, 0.0, 0.0, 0.0], [0.5, 0.5, 0.5, 0.5]):
         env.robot.data.root_quat_w[:] = torch.tensor(rotation)
         apply(env)
@@ -520,6 +521,18 @@ def test_spin_push_uses_world_frame_and_independent_directions(runtime):
     assert not env.push_remaining[::2].any() and not env.push_force[::2].any() and not env.push_torque[::2].any()
     torch.testing.assert_close(env.push_force[1::2], force[1::2])
     torch.testing.assert_close(env.push_torque[1::2], torque[1::2])
+    # Two physics ticks elapsed. Reset rows must stay quiet while the other pulses finish.
+    force[::2] = 0
+    torque[::2] = 0
+    for _ in range(48):
+        apply(env)
+        for name, target in (("forces", force), ("torques", torque)):
+            torch.testing.assert_close(quat_apply(env.robot.data.body_link_quat_w, written[name]), target)
+    assert not env.push_remaining.any()
+    for _ in range(2):
+        apply(env)
+        assert not written["forces"].any() and not written["torques"].any()
+    torch.testing.assert_close(env.robot.data.root_vel_w - 0.5, delta)
     # Evaluation and archived P2 runs without the explicit phase keep all pushes off.
     for evaluation in (True, False):
         env.cfg.evaluation = evaluation
