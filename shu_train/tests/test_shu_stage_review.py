@@ -497,6 +497,35 @@ def test_p2_variable_spin_holds_direction_and_resamples_every_50_actions_across_
     assert (commands.value[kept, 2] * sign[kept] >= 7).all()
 
 
+def test_p2_rolling_recovery_restores_both_optimizers_and_next_action(tmp_path, monkeypatch):
+    pytest.importorskip("rsl_rl.runners")
+    from rsl_rl.runners import OnPolicyRunner
+    from test_shu_velocity_ppo import make_runner, ppo_update
+
+    t = cfg("p2-spin")
+    runner, resumed = (make_runner(t.policy, t.task) for _ in range(2))
+    for instance in (runner, resumed):
+        env = instance.env.unwrapped
+        env.shu = env.mixed_diagnostics = env.command_curriculum = None
+        env.commands = Commands(t, env.num_envs, "cpu")
+        env.device = "cpu"
+        env.iteration_raw_action_max = torch.tensor(0.0)
+        env.iteration_numerical_terminations = torch.tensor(0)
+    monkeypatch.setattr(OnPolicyRunner, "log", lambda *args: None)
+    runner.log_dir = str(tmp_path)
+    runner.writer = Mock()
+    for step in (17, 18):
+        ppo_update(runner)
+        runner.current_learning_iteration = step
+        runner.log({"it": step})
+    assert not (tmp_path / "recovery.pt.tmp").exists()
+    resumed.load(str(tmp_path / "recovery.pt"))
+    assert resumed.current_learning_iteration == 18
+    assert resumed.alg.optimizer.state and resumed.alg.encoder_optimizer.state
+    obs = runner.env.obs
+    torch.testing.assert_close(resumed.alg.policy.act_inference(obs), runner.alg.policy.act_inference(obs))
+
+
 def test_p2_numerical_failure_counts_without_corrupting_case_averages():
     errors = torch.tensor([[[0.2, -0.5, 0.01], [torch.nan, torch.inf, 9.0]]]).numpy()
     failed = torch.tensor([False, True]).numpy()

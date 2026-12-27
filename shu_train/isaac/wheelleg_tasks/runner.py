@@ -194,8 +194,10 @@ class WheelLegRunner(OnPolicyRunner):
         super().log(locs, width, pad)
         env = self.env.unwrapped
         iteration = locs["it"]
-        if self.log_dir and env.mixed_curriculum is not None and env.mixed_curriculum.per_env:
-            # The guard must never observe a partially written optimizer or per-environment level table.
+        if self.log_dir and (
+            env.training.task == "p2-spin" or (env.mixed_curriculum is not None and env.mixed_curriculum.per_env)
+        ):
+            # The guard must never observe a partially written optimizer or curriculum.
             last = Path(self.log_dir) / "recovery.pt"
             temp = last.with_suffix(".pt.tmp")
             self.save(str(temp))
