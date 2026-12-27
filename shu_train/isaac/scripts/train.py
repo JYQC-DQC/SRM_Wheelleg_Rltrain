@@ -87,6 +87,8 @@ def main() -> None:
             cfg.policy,
             source_task="p1-stairs" if args.resume else ("p1-flat" if args.stairs_from_flat else "p1-landing"),
         )
+    elif args.task == "p2-spin" and args.initialize_from:
+        load_actor(args.initialize_from, cfg.policy, source_task=TASKS[args.task].initialize_from)
     if args.task == "p3-tunnel" and args.initialize_from:
         load_actor(args.initialize_from, cfg.policy, source_task="p3-jump")
     num_envs = cfg.settings["num_envs"] if args.num_envs is None else args.num_envs
@@ -115,6 +117,8 @@ def main() -> None:
         guide_names.extend(("P1_MIXED_TERRAIN.md", "P1_MIXED_REWARDS_REVIEW.md", "P1_STAIRS_20261222.md"))
         if "stair_rewards" in cfg.stage:
             guide_names.append("P1_STAIRS_PER_ENV.md")
+    if args.task == "p2-spin":
+        guide_names.append("P2_SPIN_THREE_WAY.md")
     guide_paths = [guide_root / name for name in guide_names]
     guide_payload = b"\0".join(p.read_bytes() for p in guide_paths)
     from shu_train.wheelleg.actor import VELOCITY_TARGET_SCALE

@@ -12,7 +12,7 @@ import torch
 import yaml
 
 from shu_train.wheelleg.commands import Commands
-from shu_train.wheelleg.evaluation import evaluation_cases
+from shu_train.wheelleg.evaluation import evaluation_cases, metrics, spin_drift_metrics
 from shu_train.wheelleg.jump import JumpEvent, TrainingJumpButton
 from shu_train.wheelleg.rewards import compute_rewards
 from shu_train.wheelleg.safety import airborne_enabled, leaky_termination, numerical_failure
@@ -232,7 +232,8 @@ def test_p2_tiny_spin_uses_real_target_and_only_active_bonus_gets_wider(env_meth
         env_methods._get_rewards(e)
         assert e.reward_sums["track_ang_vel"].item() == pytest.approx(bonus * e.step_dt)
         assert e.reward_sums["ang_vel_error"].item() == pytest.approx(expm1(-(width**2) / 2.5) * e.step_dt)
-        assert "zero_yaw_error" not in e.reward_sums
+        stop_cost = expm1(-1) if target == 0 else 0.0
+        assert e.reward_sums["zero_yaw_error"].item() == pytest.approx(stop_cost * e.step_dt)
 
 
 @pytest.mark.parametrize("task", ["p3-jump", "p3-tunnel"])
@@ -292,6 +293,23 @@ def test_p2_action_interval_uses_command_that_policy_observed(env_methods):
     env._sim_step_counter += 5
     env_methods._prepare_stage_command(env)
     assert env.commands.value[0, 2].item() == pytest.approx(0.02)
+
+
+def test_p2_uses_the_full_last_interval_and_horizontal_slip_only_once(env_methods):
+    env = fake_env("p2-spin")
+    bind_jump_samples(env_methods, env)
+    env.commands.value[0, 2] = -8
+    env.robot.data.root_lin_vel_w[0, :2] = torch.tensor([0.3, -0.1])
+    env.episode_length_buf.fill_(env.max_episode_length - 1)
+    terminated, timeout = env_methods._get_dones(env)
+    assert not terminated.item() and not timeout.item()
+    env_methods._get_rewards(env)
+    assert env.reward_sums["stand_still"].item() == pytest.approx(-1.25 * 0.4 * env.step_dt)
+    assert not any(name.startswith("spin_") for name in env.reward_sums)
+    assert env.extras["evaluation"]["errors"][0, 0].item() == pytest.approx(0.1**0.5)
+    env.episode_length_buf += 1
+    terminated, timeout = env_methods._get_dones(env)
+    assert not terminated.item() and timeout.item()
 
 
 def test_p3_training_does_not_schedule_disturbance_on_press(env_methods):
@@ -374,6 +392,54 @@ def test_shared_p2_cases_follow_signed_yaw_only_contract():
     cases = evaluation_cases(env.training)
     assert {case.command for case in cases} == {(0.0, 0.0, x) for x in (-14, 0, 14)}
     assert all(case.translation == (0.0, 0.0) for case in cases)
+
+
+def test_p2_pilot_counts_issued_ticks_and_stops_before_direction_change():
+    t = cfg("p2-spin")
+    torch.manual_seed(42)
+    n = 4096
+    commands = Commands(t, n, "cpu")
+    commands.reset(torch.arange(n))
+    free = torch.zeros(n, dtype=torch.bool)
+    commands.step(0.01, free)
+    initial = commands.value[:, 2].clone()
+    assert set(initial.tolist()) == {0, -6, 6, -8, 8, -10, 10, -12, 12}
+    assert (initial == 0).float().mean().item() == pytest.approx(0.2, abs=0.02)
+    assert set(case.command[2] for case in evaluation_cases(t)) == set(initial.tolist()) | {-14, 14}
+    assert (commands.remaining == 499).all()
+    commands.remaining.fill_(1)
+    commands.step(0.01, free)
+    assert torch.equal(initial, commands.value[:, 2])
+    commands.step(0.01, free)
+    after = commands.value[:, 2]
+    assert (after * initial >= 0).all() and not commands.value[:, :2].any()
+    assert (after[initial == 0] < 0).any() and (after[initial == 0] > 0).any()
+    assert ((initial.abs() == 6) & (after.abs() == 10)).any()
+    assert ((initial != 0) & (after == 0)).any()
+    assert (commands.remaining == 499).all()
+
+
+def test_p2_numerical_failure_counts_without_corrupting_case_averages():
+    errors = torch.tensor([[[0.2, -0.5, 0.01], [torch.nan, torch.inf, 9.0]]]).numpy()
+    failed = torch.tensor([False, True]).numpy()
+    valid = torch.tensor([[True, True]]).numpy()
+    result = metrics(errors, valid, failed)
+    assert result["failures"] == 1 and result["episodes"] == 2
+    assert result["mean_abs_velocity_error"] == pytest.approx(0.2)
+    assert result["mean_abs_yaw_rate_error"] == pytest.approx(0.5)
+    assert result["mean_abs_height_error"] == pytest.approx(0.01)
+    assert metrics(errors, valid & failed, failed)["mean_abs_velocity_error"] is None
+
+
+def test_p2_peak_drift_excludes_partial_episodes_from_quantiles_and_counts_them_as_misses():
+    peaks = torch.tensor([0.01, 0.1, 0.3, 0.0]).numpy()
+    complete = torch.tensor([False, True, True, False]).numpy()
+    report = spin_drift_metrics(peaks, complete, 0.1)
+    assert report["completed_peak_drift_p50_m"] == pytest.approx(0.2)
+    assert report["completed_peak_drift_p95_m"] == pytest.approx(0.29)
+    assert report["completed_within_drift_fraction"] == 0.25
+    assert spin_drift_metrics(peaks, complete, None)["completed_within_drift_fraction"] is None
+    assert spin_drift_metrics(peaks, complete & False, 0.1)["completed_peak_drift_p95_m"] is None
 
 
 @pytest.mark.parametrize(

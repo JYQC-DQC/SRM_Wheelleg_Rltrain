@@ -650,8 +650,8 @@ class WheelLegEnv(DirectRLEnv):
             self.fall_counter, tilt_fail | body_hit, dt, term["duration_s"], term["decay_s"]
         )
         terminated = fell | self.bad_action | self.numerical_bad
-        timeout_at = self.max_episode_length if self.jump is not None else self.max_episode_length - 1
-        timeout = self.episode_length_buf >= timeout_at
+        # DirectRLEnv increments this buffer before _get_dones. Include the last P2 policy interval.
+        timeout = self.episode_length_buf >= self.max_episode_length
         if self.jump is not None:
             if t.task == "p3-tunnel":
                 terminated |= self.obstacle_hit | self.jump_blocked

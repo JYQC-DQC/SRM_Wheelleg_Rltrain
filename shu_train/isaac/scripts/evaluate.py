@@ -46,7 +46,7 @@ def main() -> None:
     parser.add_argument("--task", choices=TASKS, required=True)
     parser.add_argument("--robot", type=Path, required=True)
     parser.add_argument("--policy", type=Path, required=True)
-    parser.add_argument("--checkpoint", type=Path, required=True, help="Explicitly selected SHU obs_v3 checkpoint")
+    parser.add_argument("--checkpoint", type=Path, required=True, help="Explicitly selected SHU obs_v4 checkpoint")
     parser.add_argument(
         "--from-p3-jump", action="store_true", help="Use a same-contract p3-jump checkpoint in p3-tunnel"
     )
@@ -85,7 +85,7 @@ def main() -> None:
 
         from shu_train.isaac.wheelleg_tasks.env import WheelLegEnv
         from shu_train.isaac.wheelleg_tasks.env_cfg import make_env_cfg
-        from shu_train.wheelleg.evaluation import EvaluationCase, evaluation_cases, metrics
+        from shu_train.wheelleg.evaluation import EvaluationCase, evaluation_cases, metrics, spin_drift_metrics
         from shu_train.wheelleg.history import HISTORY_DIM
 
         settings = cfg.settings["evaluation"]
@@ -116,17 +116,25 @@ def main() -> None:
             actor = actor.to(args.device)
             report, observations, histories = [], [], []
             raw.commands_fixed = True
+            spin = args.task == "p2-spin"
+            if spin:
+                wheels = list(cfg.robot.wheel_indices)
+                scales = torch.tensor(cfg.policy.action_scales, device=args.device)[wheels]
             for case in cases:
                 raw.fixed_command = (torch.tensor(case.command, device=args.device), case.height)
-                obs, _ = env.reset(seed=settings["seed"])
                 alive = torch.ones(count, dtype=torch.bool, device=args.device)
                 failed = torch.zeros_like(alive)
                 press_sent = False
                 button_down = False
                 errors, valid = [], []
-                start_position = raw.robot.data.root_pos_w.clone()
-                max_displacement = torch.zeros((), device=args.device)
+                max_displacement = torch.full((count,), -torch.inf, device=args.device)
+                if spin:
+                    clipped = torch.zeros((), dtype=torch.long, device=args.device)
+                    samples = torch.zeros_like(clipped)
                 with torch.inference_mode():
+                    # Reset mutates counters and reward buffers allocated by the preceding case.
+                    obs, _ = env.reset(seed=settings["seed"])
+                    start_position = raw.robot.data.root_pos_w.clone()
                     for step in range(steps):
                         if press is not None:
                             enabled, threshold = press
@@ -150,17 +158,35 @@ def main() -> None:
                             errors.append(info["errors"].cpu().numpy())
                             valid.append((alive & (step * raw.step_dt >= settings["settling_s"])).cpu().numpy())
                             distance = (info["position"] - start_position)[:, :2].norm(dim=-1)
-                            max_displacement = torch.maximum(max_displacement, distance[alive].max())
+                            max_displacement = torch.where(
+                                alive & torch.isfinite(distance),
+                                torch.maximum(max_displacement, distance),
+                                max_displacement,
+                            )
+                            if spin:
+                                over = (actions[:, wheels] * scales).abs() > cfg.shared["wheel_speed_limit_rad_s"]
+                                clipped += (over.any(-1) & alive).sum()
+                                samples += alive.sum()
                         alive &= ~(terminated | timeout)
                         if not alive.any():
                             break
                 if press is None:
                     result = metrics(np.stack(errors), np.stack(valid), failed.cpu().numpy())
+                    peak = max_displacement.max().item()
                     result.update(
                         case=case.name,
                         completed_duration=int(alive.sum()),
-                        maximum_displacement_m=max_displacement.item(),
+                        maximum_displacement_m=peak if isfinite(peak) else None,
                     )
+                    if spin:
+                        result.update(
+                            spin_drift_metrics(
+                                max_displacement.cpu().numpy(),
+                                alive.cpu().numpy(),
+                                cfg.stage.get("center_drift_tolerance_m"),
+                            ),
+                            wheel_target_clip_fraction=(clipped / samples).item(),
+                        )
                     report.append(result)
             np.savez(
                 args.output / "rollout.npz",
@@ -170,9 +196,12 @@ def main() -> None:
             if press is not None:
                 print("Saved a manual P3 rollout, not a jump evaluation or acceptance result.")
                 return
-            (args.output / "evaluation.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+            (args.output / "evaluation.json").write_text(
+                json.dumps(report, indent=2, allow_nan=False), encoding="utf-8"
+            )
+            velocity_label = "Mean horizontal speed (m/s)" if spin else "Mean abs vx error"
             lines = [
-                "| Case | Episodes | Failures | Mean abs vx error | Mean abs wz error | Mean abs height error |",
+                f"| Case | Episodes | Failures | {velocity_label} | Mean abs wz error | Mean abs height error |",
                 "|---|---:|---:|---:|---:|---:|",
             ]
             for row in report:
@@ -181,6 +210,20 @@ def main() -> None:
                     f"{row['mean_abs_velocity_error']} | {row['mean_abs_yaw_rate_error']} | "
                     f"{row['mean_abs_height_error']} |"
                 )
+            if spin:
+                lines.extend(
+                    [
+                        "",
+                        "| Case | Completed | Peak drift p50 (m) | Peak drift p95 (m) | Within / all | Clip rate |",
+                        "|---|---:|---:|---:|---:|---:|",
+                    ]
+                )
+                for row in report:
+                    lines.append(
+                        f"| {row['case']} | {row['completed_duration']} | {row['completed_peak_drift_p50_m']} | "
+                        f"{row['completed_peak_drift_p95_m']} | {row['completed_within_drift_fraction']} | "
+                        f"{row['wheel_target_clip_fraction']} |"
+                    )
             (args.output / "evaluation.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
             print(json.dumps(report, indent=2))
         finally:

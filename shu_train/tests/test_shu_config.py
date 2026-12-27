@@ -130,9 +130,9 @@ def test_shu_stage_scope(tmp_path):
 
 @pytest.mark.parametrize(
     "task,required",
-    [("p2-spin", "spin_rates_rad_s"), ("p3-jump", "event_duration_s"), ("p3-tunnel", "tunnel.collision_bounds_m")],
+    [("p3-jump", "event_duration_s"), ("p3-tunnel", "tunnel.collision_bounds_m")],
 )
-def test_real_p2_p3_templates_block_unmeasured(task, required):
+def test_real_p3_templates_block_unmeasured(task, required):
     spec = TASKS[task]
     cfg = load_training(task, ROBOT, policy(spec.policy))
     missing = cfg.missing()
@@ -217,6 +217,8 @@ def test_shared_wheel_target_cap(family):
         ("p1-landing", "air_wheel_height_max_m", 0),
         ("p2-spin", "spin_rates_rad_s", [-14.01]),
         ("p2-spin", "spin_rates_rad_s", [14.01]),
+        ("p2-spin", "center_drift_tolerance_m", 0.0),
+        ("p2-spin", "center_drift_tolerance_m", float("inf")),
     ],
 )
 def test_reject_invalid_stage_calibration(tmp_path, task, key, bad):
@@ -272,6 +274,41 @@ def test_mixed_inherits_only_flat_recovery_probability(tmp_path):
         p["stages"]["flat"]["recovery_probability"] = bad
         with pytest.raises(ValueError, match="flat.recovery_probability"):
             load_training("p1-stairs", ROBOT, write(path, p))
+
+
+def test_p2_pilot_checks_training_and_evaluation_but_leaves_hardware_and_acceptance_open(tmp_path):
+    cfg = load_training("p2-spin", ROBOT, policy("p2"))
+    assert cfg.missing() == cfg.missing(evaluation=True) == []
+    assert cfg.stage["hardware_spin_limit_rad_s"] is cfg.stage["center_drift_tolerance_m"] is None
+    assert cfg.settings["rewards"]["stand_still"] == -1.25
+    assert all(value == 0 for name, value in cfg.settings["rewards"].items() if name.startswith("spin_"))
+    for key in ("spin_rates_rad_s", "spin_probabilities"):
+        data = read(policy("p2"))
+        data["stages"]["spin"].pop(key)
+        partial = load_training("p2-spin", ROBOT, write(tmp_path / "p.yaml", data))
+        assert f"policy.stages.spin.{key}" in partial.missing()
+
+
+@pytest.mark.parametrize(
+    "rates,probabilities",
+    [([-6, 6], [0.5, 0.5]), ([0, 6], [0.5, 0.5]), ([-6, 0, 6], [0.1, 0.5, 0.4]), ([0, 0], [0.5, 0.5])],
+)
+def test_p2_stop_before_reverse_requires_symmetric_motion_and_stops(tmp_path, rates, probabilities):
+    p = read(policy("p2"))
+    p["stages"]["spin"].update(spin_rates_rad_s=rates, spin_probabilities=probabilities)
+    with pytest.raises(ValueError, match="stop_before_reverse"):
+        load_training("p2-spin", ROBOT, write(tmp_path / "p.yaml", p))
+
+
+def test_p2_rejects_an_empty_measurement_window_or_subtick_segment(tmp_path):
+    p = read(policy("p2"))
+    p["training"]["evaluation"]["settling_s"] = p["training"]["evaluation"]["duration_s"]
+    cfg = load_training("p2-spin", ROBOT, write(tmp_path / "p.yaml", p))
+    with pytest.raises(ValueError, match="settling_s"):
+        cfg.require_ready(evaluation=True)
+    p["training"]["commands"]["segment_duration_s"] = [0.001, 0.009]
+    with pytest.raises(ValueError, match="segment_duration_s"):
+        load_training("p2-spin", ROBOT, write(tmp_path / "p.yaml", p))
 
 
 def test_p2_partial_calibration_is_not_hardware_signoff(tmp_path):

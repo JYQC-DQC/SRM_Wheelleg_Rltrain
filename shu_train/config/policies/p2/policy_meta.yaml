@@ -1,4 +1,4 @@
-# Runtime-only SHU template. null means pending; explicit zero disables a reward term.
+# 1127 P2 simulation pilot. Hardware limits and acceptance criteria remain unapproved.
 name: p2_spin
 obs_version: 4
 hidden_dims:
@@ -51,9 +51,9 @@ training:
     desired_kl: 0.01
     max_grad_norm: 1.0
   commands:
-    segment_duration_s: [3.0, 15.0]
+    segment_duration_s: [5.0, 5.0]
     height_duration_s: [2.0, 6.0]
-    height_range_m: null
+    height_range_m: [0.16, 0.26]  # P1 MuJoCo probe heights, inside the flat training range
     linear_slew_m_s2: step
     angular_slew_rad_s2: step
   reward_parameters:
@@ -61,18 +61,18 @@ training:
     vx_tol_knee: 0.625
     wz_tol_max: 0.50
     wz_tol_knee: 0.625
-    wz_tol_reference_rad_s: 0.20  # active spin bonus only; no ordinary-drive zero-yaw term
+    wz_tol_reference_rad_s: 0.20  # active bonus floor and the tight stop penalty
     vx_error_sigma: 2.5
     wz_error_sigma: 2.5
     height_gate_shape: 2.0
     height_sigma: 0.001
     fork_deadzone_m: 0.05  # threshold term only, never deducted from squared offset
     contact_force_n: 3.0
-    spin_velocity_sigma: null
     fork_square_scale: 5.0
   rewards:
     track_ang_vel: 1.0
     ang_vel_error: -1.0
+    zero_yaw_error: -1.0  # only when the issued yaw rate is exactly zero
     track_height: 1.0
     orientation: -1.0
     vertical_velocity: -1.0
@@ -82,26 +82,29 @@ training:
     undesired_contact: -2.0
     stand_still: -1.25
     termination: -4.0
-    spin_velocity: null
-    spin_speed: null
-    spin_velocity_error: null
-    spin_speed_error: null
+    # For zero translation the vector and speed kernels coincide. Only stand_still charges slip.
+    spin_velocity: 0.0
+    spin_speed: 0.0
+    spin_velocity_error: 0.0
+    spin_speed_error: 0.0
     leg_symmetry: 0.0
   evaluation:
-    observation_delay_steps: null
-    action_delay_steps: null
+    observation_delay_steps: 0  # fixed simulation baseline, not measured end-to-end latency
+    action_delay_steps: 1
     duration_s: 30.0
     settling_s: 1.0
     episodes_per_case: 16
     seed: 123
-    height_m: null
+    height_m: 0.20
     vx_values_m_s: null
     wz_values_rad_s: null
     combined_commands: null
 stages:
   spin:
-    spin_rates_rad_s: null  # signed training rates in [-14, 14]; schedule pending
-    spin_probabilities: null
+    # The zero-weight endpoints are fixed evaluation cases only in the first pilot.
+    spin_rates_rad_s: [0, -6, 6, -8, 8, -10, 10, -12, 12, -14, 14]
+    spin_probabilities: [0.20, 0.10, 0.10, 0.10, 0.10, 0.15, 0.15, 0.05, 0.05, 0.0, 0.0]
+    stop_before_reverse: true
     hardware_spin_limit_rad_s: null
-    center_drift_tolerance_m: null
+    center_drift_tolerance_m: null  # report raw displacement until a tolerance is approved
 guide_version: '2.1'

@@ -42,12 +42,27 @@ def evaluation_cases(cfg: TrainingConfig) -> list[EvaluationCase]:
 
 def metrics(errors: np.ndarray, valid: np.ndarray, failed: np.ndarray) -> dict:
     """errors=(T,N,3), valid=(T,N), failed=(N,); exclude post-reset samples."""
-    values = np.abs(errors[valid])
-    mean = values.mean(0).tolist() if len(values) else [None, None, None]
+    # Numerical faults still count as failures. Do not average their corrupt terminal frame.
+    values = np.abs(errors[valid & np.isfinite(errors).all(axis=-1)])
+    mean = values.mean(0, dtype=np.float64).tolist() if len(values) else [None, None, None]
     return dict(
         episodes=int(len(failed)),
         failures=int(failed.sum()),
         mean_abs_velocity_error=mean[0],
         mean_abs_yaw_rate_error=mean[1],
         mean_abs_height_error=mean[2],
+    )
+
+
+def spin_drift_metrics(peak_m: np.ndarray, completed: np.ndarray, tolerance_m: float | None) -> dict:
+    """World XY peak since reset. Short episodes cannot count as holding the center."""
+    valid = completed & np.isfinite(peak_m)
+    peaks = peak_m[valid]
+    return dict(
+        completed_peak_drift_p50_m=float(np.median(peaks)) if peaks.size else None,
+        completed_peak_drift_p95_m=float(np.percentile(peaks, 95)) if peaks.size else None,
+        center_drift_tolerance_m=tolerance_m,
+        completed_within_drift_fraction=float(np.mean(valid & (peak_m <= tolerance_m)))
+        if tolerance_m is not None
+        else None,
     )

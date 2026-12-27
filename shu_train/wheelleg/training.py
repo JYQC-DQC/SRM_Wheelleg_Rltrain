@@ -1,7 +1,7 @@
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from math import ceil, isclose, isfinite, radians, sin
+from math import ceil, floor, isclose, isfinite, radians, sin
 from pathlib import Path
 from types import MappingProxyType
 
@@ -160,7 +160,7 @@ _SHU_STAGE = {
         "brake_vx_error_floor_m_s",
     ),
     "p1-landing": ("height_edges_m", "air_wheel_height_bias_m", "air_wheel_height_max_m"),
-    "p2-spin": ("spin_rates_rad_s", "spin_probabilities", "center_drift_tolerance_m"),
+    "p2-spin": ("spin_rates_rad_s", "spin_probabilities"),
     "p3-jump": (
         "height_range_m",
         "event_duration_s",
@@ -329,6 +329,11 @@ class TrainingConfig:
         shared["randomization"] = randomization
         if self.task == "p2-spin":
             stage.pop("hardware_spin_limit_rad_s", None)  # Deployment sign-off, not a simulation limit.
+            stage.pop("center_drift_tolerance_m", None)  # Optional threshold for the displacement report.
+            settings["commands"] = dict(settings["commands"])
+            settings["commands"].update(
+                _required(self.settings["commands"], ("segment_duration_s", "height_duration_s", "height_range_m"))
+            )
         stage.update(_required(self.stage, _SHU_STAGE.get(self.task, ())))
         if direct and evaluation and self.task == "p1-flat":
             stage.pop("recovery_probability", None)
@@ -340,6 +345,9 @@ class TrainingConfig:
             settings.pop("air_rewards", None)
         if evaluation:
             evaluation_settings = dict(settings.get("evaluation") or {})
+            if self.task == "p2-spin":
+                for key in ("height_m", "duration_s", "settling_s", "episodes_per_case", "seed"):
+                    evaluation_settings.setdefault(key, None)
             for key in ("observation_delay_steps", "action_delay_steps"):
                 if family == "p1" and key == "observation_delay_steps":
                     evaluation_settings.pop(key, None)
@@ -445,11 +453,11 @@ class TrainingConfig:
         missing = self.missing(evaluation=evaluation, simulate_jump_button=simulate_jump_button)
         if missing:
             raise ValueError("Training is not ready; fill measured/verified values:\n- " + "\n- ".join(missing))
-        if TASKS[self.task].policy == "p3":
-            if evaluation:
-                _validate_p3_rollout(self)
-            elif simulate_jump_button:
-                _validate_p3_button_schedule(self)
+        family = TASKS[self.task].policy
+        if evaluation and family in ("p2", "p3"):
+            _validate_rollout(self)
+        elif family == "p3" and simulate_jump_button:
+            _validate_p3_button_schedule(self)
         usd = Path(self.asset["usd_path"])
         if not usd.is_file():
             raise ValueError(f"robot.asset.usd_path: file does not exist: {usd}")
@@ -772,6 +780,23 @@ def _validate_training(cfg: TrainingConfig) -> None:
             if key == "dash_speed_abs_m_s" and any(v <= 0 for v in bounds):
                 raise ValueError(f"commands.{key}: expected positive magnitudes")
     if cfg.task == "p2-spin":
+        for key in ("segment_duration_s", "height_duration_s"):
+            bounds = commands.get(key)
+            if bounds is not None and None not in bounds:
+                lo, hi = bounds
+                if lo <= 0 or ceil(lo * cfg.robot.policy_hz) > floor(hi * cfg.robot.policy_hz):
+                    raise ValueError(f"commands.{key} must admit a positive policy tick count")
+        tolerance = cfg.stage.get("center_drift_tolerance_m")
+        if tolerance is not None and (type(tolerance) not in (float, int) or not isfinite(tolerance) or tolerance <= 0):
+            raise ValueError("spin.center_drift_tolerance_m must be finite and positive or null")
+        stop_first = cfg.stage.get("stop_before_reverse", False)
+        if type(stop_first) is not bool:
+            raise ValueError("spin.stop_before_reverse must be a boolean")
+        rewards = cfg.settings["rewards"]
+        if rewards.get("spin_velocity") or rewards.get("spin_speed"):
+            sigma = cfg.settings["reward_parameters"].get("spin_velocity_sigma")
+            if type(sigma) not in (float, int) or not isfinite(sigma) or sigma <= 0:
+                raise ValueError("spin_velocity_sigma must be finite and positive for translation bonuses")
         rates, weights = cfg.stage.get("spin_rates_rad_s"), cfg.stage.get("spin_probabilities")
         for key, seq in (("spin_rates_rad_s", rates), ("spin_probabilities", weights)):
             if seq is None:
@@ -787,6 +812,12 @@ def _validate_training(cfg: TrainingConfig) -> None:
                 raise ValueError("spin_probabilities must be nonnegative and sum to one")
         if rates is not None and weights is not None and len(rates) != len(weights):
             raise ValueError("spin_probabilities must match spin_rates_rad_s")
+        if stop_first and rates and weights and None not in rates and None not in weights:
+            distribution = dict(zip(rates, weights, strict=True))
+            if len(distribution) != len(rates) or not 0 < distribution.get(0, 0) < 1:
+                raise ValueError("stop_before_reverse requires distinct spin rates and both stop and motion samples")
+            if any(distribution.get(-rate) != weight for rate, weight in distribution.items()):
+                raise ValueError("stop_before_reverse requires symmetric signed spin rates and probabilities")
     if family == "p3":
         stage = cfg.stage
         heights = stage.get("height_range_m")
@@ -862,7 +893,7 @@ def _validate_p3_button_schedule(cfg: TrainingConfig) -> None:
         raise ValueError("latest press must leave at least one actionable policy interval")
 
 
-def _validate_p3_rollout(cfg: TrainingConfig) -> None:
+def _validate_rollout(cfg: TrainingConfig) -> None:
     p = cfg.settings["evaluation"]
     if type(p["seed"]) is not int or p["seed"] < 0:
         raise ValueError("evaluation.seed must be a nonnegative integer")
@@ -872,8 +903,15 @@ def _validate_p3_rollout(cfg: TrainingConfig) -> None:
         value = p[key]
         if type(value) not in (int, float) or not isfinite(value) or value <= 0:
             raise ValueError(f"evaluation.{key} must be finite and positive")
-    if round(p["duration_s"] * cfg.robot.policy_hz) < 1:
+    steps = round(p["duration_s"] * cfg.robot.policy_hz)
+    if steps < 1:
         raise ValueError("evaluation.duration_s must cover at least one policy interval")
+    if cfg.task == "p2-spin":
+        settling = p["settling_s"]
+        if type(settling) not in (int, float) or not 0 <= settling <= (steps - 1) / cfg.robot.policy_hz:
+            raise ValueError("evaluation.settling_s must leave at least one spin measurement")
+        if steps >= ceil(cfg.settings["episode_length_s"] * cfg.robot.policy_hz):
+            raise ValueError("P2 evaluation must finish before the episode timeout")
 
 
 def _values(value, key, length):

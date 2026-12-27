@@ -1,3 +1,5 @@
+from math import ceil, floor
+
 import torch
 
 from .tasks import TASKS
@@ -31,6 +33,7 @@ class Commands:
         self.command_fraction = cfg.settings["command_curriculum"]["initial_fraction"] if self.family == "p1" else 1.0
         if self.family == "p2":
             stage = cfg.stage
+            self.stop_before_reverse = stage.get("stop_before_reverse", False)
             self.spin_rates = self.value.new_tensor(stage["spin_rates_rad_s"])
             self.spin_probabilities = self.value.new_tensor(stage["spin_probabilities"])
             if self.spin_rates.ndim != 1 or not (self.spin_rates.abs() <= SPIN_SIM_LIMIT_RAD_S).all():
@@ -55,6 +58,15 @@ class Commands:
         self.height[ids] = self.target_height[ids]
         self.height_rate[ids] = 0
 
+    def _duration(self, key: str, count: int) -> torch.Tensor:
+        bounds = self.settings[key]
+        if self.family != "p2":
+            return uniform(bounds, (count,), self.device)
+        # Count issued policy ticks. Float seconds can add a tick to a 5 s segment.
+        hz = self.cfg.robot.policy_hz
+        lo, hi = ceil(bounds[0] * hz), floor(bounds[1] * hz)
+        return torch.randint(lo, hi + 1, (count,), device=self.device, dtype=self.remaining.dtype)
+
     def _resample(self, ids: torch.Tensor) -> None:
         n = len(ids)
         if not n:
@@ -71,10 +83,15 @@ class Commands:
             self.target[ids, 0] = speed
             self.remaining[ids] = torch.inf
             return
-        self.remaining[ids] = uniform(self.settings["segment_duration_s"], (n,), self.device)
+        self.remaining[ids] = self._duration("segment_duration_s", n)
         if self.family == "p2":
             kinds = torch.multinomial(self.spin_probabilities, n, replacement=True)
-            self.target[ids, 2] = self.spin_rates[kinds]
+            rate = self.spin_rates[kinds]
+            if self.stop_before_reverse:
+                # Preserve the sampled magnitude. Only a start from zero picks a fresh direction.
+                previous = self.value[ids, 2]
+                rate = torch.where(previous == 0, rate, previous.sign() * rate.abs())
+            self.target[ids, 2] = rate
             return
         kinds = torch.multinomial(self.value.new_tensor(self.settings["segment_probabilities"]), n, replacement=True)
         vx = uniform(self.settings["vx_range_m_s"], (n,), self.device) * self.command_fraction
@@ -90,15 +107,18 @@ class Commands:
 
     def _resample_height(self, ids: torch.Tensor) -> None:
         self.target_height[ids, 0] = uniform(self.settings["height_range_m"], (len(ids),), self.device)
-        self.height_remaining[ids] = uniform(self.settings["height_duration_s"], (len(ids),), self.device)
+        self.height_remaining[ids] = self._duration("height_duration_s", len(ids))
 
     def step(self, dt: float, frozen: torch.Tensor) -> None:
-        self.remaining -= dt
-        self.height_remaining -= dt
+        if self.family != "p2":
+            self.remaining -= dt
+            self.height_remaining -= dt
         self._resample(((self.remaining <= 0) & ~frozen).nonzero().flatten())
         self._resample_height(((self.height_remaining <= 0) & ~frozen).nonzero().flatten())
         motion = slew(self.value, self.target, self.rates, dt)
         if self.family == "p2":
+            self.remaining -= 1
+            self.height_remaining -= 1
             motion[:, 2] = slew_yaw_rate(self.value[:, 2], self.target[:, 2], self.rates[2] * dt)
         # P3 keeps one motion target per episode, but issued speed must keep slewing during the jump.
         self.value = motion if self.family == "p3" else torch.where(frozen[:, None], self.value, motion)
