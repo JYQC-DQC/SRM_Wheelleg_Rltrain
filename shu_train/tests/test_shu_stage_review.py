@@ -85,6 +85,7 @@ def fake_env(task):
     stage.update(height_range_m=(0.2, 0.2), event_duration_s=0.8, landing_stable_s=0.02, landing_tilt_rad=0.1)
     if task == "p2-spin":
         settings["evaluation"]["height_m"] = 0.3
+        stage.pop("variable_spin")  # Exercise the earlier regular-only saved configuration.
         stage.update(spin_rates_rad_s=(-14, 0, 14), spin_probabilities=(0.3, 0.4, 0.3))
     elif task == "p3-tunnel":
         stage["tunnel"].update(vx_range_m_s=(2.0, 2.0), ground_tolerance_m=0.01)
@@ -394,7 +395,7 @@ def test_shared_p2_cases_follow_signed_yaw_only_contract():
     assert all(case.translation == (0.0, 0.0) for case in cases)
 
 
-def test_p2_pilot_counts_issued_ticks_and_stops_before_direction_change():
+def test_p2_regular_spin_counts_issued_ticks_and_stops_before_direction_change():
     t = cfg("p2-spin")
     torch.manual_seed(42)
     n = 4096
@@ -402,21 +403,62 @@ def test_p2_pilot_counts_issued_ticks_and_stops_before_direction_change():
     commands.reset(torch.arange(n))
     free = torch.zeros(n, dtype=torch.bool)
     commands.step(0.01, free)
-    initial = commands.value[:, 2].clone()
+    regular = commands.variable_sign == 0
+    initial = commands.value[regular, 2].clone()
     assert set(initial.tolist()) == {0, -6, 6, -8, 8, -10, 10, -12, 12}
     assert (initial == 0).float().mean().item() == pytest.approx(0.2, abs=0.02)
     assert set(case.command[2] for case in evaluation_cases(t)) == set(initial.tolist()) | {-14, 14}
-    assert (commands.remaining == 499).all()
-    commands.remaining.fill_(1)
+    assert (commands.remaining[regular] + 1).min() >= 300
+    assert (commands.remaining[regular] + 1).max() <= 800
+    assert (commands.remaining[regular] + 1).mean().item() == pytest.approx(550, abs=15)
+    commands.remaining[regular] = 1
     commands.step(0.01, free)
-    assert torch.equal(initial, commands.value[:, 2])
+    assert torch.equal(initial, commands.value[regular, 2])
     commands.step(0.01, free)
-    after = commands.value[:, 2]
+    after = commands.value[regular, 2]
     assert (after * initial >= 0).all() and not commands.value[:, :2].any()
     assert (after[initial == 0] < 0).any() and (after[initial == 0] > 0).any()
     assert ((initial.abs() == 6) & (after.abs() == 10)).any()
     assert ((initial != 0) & (after == 0)).any()
-    assert (commands.remaining == 499).all()
+    assert (commands.remaining[regular] + 1).min() >= 300
+    assert (commands.remaining[regular] + 1).max() <= 800
+
+
+def test_p2_variable_spin_holds_direction_and_resamples_every_50_actions_across_rollouts():
+    torch.manual_seed(42)
+    n = 4096
+    commands = Commands(cfg("p2-spin"), n, "cpu")
+    commands.reset(torch.arange(n))
+    sign = commands.variable_sign.clone()
+    variable = sign != 0
+    assert variable.float().mean().item() == pytest.approx(0.5, abs=0.025)
+    assert (sign > 0).float().mean().item() == pytest.approx(0.25, abs=0.025)
+    free = torch.zeros(n, dtype=torch.bool)
+    previous = None
+    for _ in range(3):
+        commands.step(0.01, free)
+        issued = commands.value[variable, 2].clone()
+        magnitude = issued * sign[variable]
+        assert (magnitude >= 9).all() and (magnitude <= 12).all()
+        assert magnitude.mean().item() == pytest.approx(10.5, abs=0.08)
+        assert magnitude.std().item() == pytest.approx(3 / 12**0.5, abs=0.04)
+        if previous is not None:
+            assert (issued != previous).float().mean() > 0.99
+        assert (commands.remaining[variable] == 49).all()
+        commands.height_remaining.zero_()
+        for _ in range(49):
+            commands.step(0.01, free)
+            assert torch.equal(commands.value[variable, 2], issued)
+        assert not commands.remaining[variable].any() and not commands.value[:, :2].any()
+        previous = issued
+    reset = torch.arange(0, n, 2)
+    kept = variable & (torch.arange(n) % 2 == 1)
+    commands.reset(reset)
+    assert torch.equal(commands.variable_sign[kept], sign[kept])
+    assert not commands.remaining[kept].any()
+    assert (commands.variable_sign[reset] != sign[reset]).any()
+    commands.step(0.01, free)
+    assert (commands.value[kept, 2] * sign[kept] >= 9).all()
 
 
 def test_p2_numerical_failure_counts_without_corrupting_case_averages():

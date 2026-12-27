@@ -300,6 +300,26 @@ def test_p2_stop_before_reverse_requires_symmetric_motion_and_stops(tmp_path, ra
         load_training("p2-spin", ROBOT, write(tmp_path / "p.yaml", p))
 
 
+@pytest.mark.parametrize(
+    "key,bad",
+    [
+        ("episode_probability", -0.1),
+        ("episode_probability", 1.1),
+        ("resample_s", 0.005),
+        ("resample_s", 0.501),
+        ("magnitude_rad_s", [0, 12]),
+        ("magnitude_rad_s", [12, 9]),
+        ("magnitude_rad_s", [9, 14.01]),
+        ("magnitude_rad_s", [9, None]),
+    ],
+)
+def test_p2_checks_variable_spin_timing_probability_and_absolute_rates(tmp_path, key, bad):
+    p = read(policy("p2"))
+    p["stages"]["spin"]["variable_spin"][key] = bad
+    with pytest.raises(ValueError, match=f"variable_spin.{key}"):
+        load_training("p2-spin", ROBOT, write(tmp_path / "p.yaml", p))
+
+
 def test_p2_rejects_an_empty_measurement_window_or_subtick_segment(tmp_path):
     p = read(policy("p2"))
     p["training"]["evaluation"]["settling_s"] = p["training"]["evaluation"]["duration_s"]

@@ -33,6 +33,11 @@ class Commands:
         self.command_fraction = cfg.settings["command_curriculum"]["initial_fraction"] if self.family == "p1" else 1.0
         if self.family == "p2":
             stage = cfg.stage
+            self.variable_spin = stage.get("variable_spin")  # Absent in regular-only pilots.
+            if self.variable_spin is not None:
+                self.variable_ticks = round(self.variable_spin["resample_s"] * cfg.robot.policy_hz)
+                # Zero selects regular commands. A signed value locks the direction until reset.
+                self.variable_sign = torch.zeros_like(self.remaining)
             self.stop_before_reverse = stage.get("stop_before_reverse", False)
             self.spin_rates = self.value.new_tensor(stage["spin_rates_rad_s"])
             self.spin_probabilities = self.value.new_tensor(stage["spin_probabilities"])
@@ -53,6 +58,11 @@ class Commands:
         self.remaining[ids] = 0
         self.height_remaining[ids] = 0
         self.translation[ids] = 0
+        if self.family == "p2" and self.variable_spin is not None:
+            draw = torch.rand(len(ids), device=self.device)
+            probability = self.variable_spin["episode_probability"]
+            sign = torch.where(draw < probability / 2, -1.0, 1.0)
+            self.variable_sign[ids] = torch.where(draw < probability, sign, 0.0)
         self._resample(ids)
         self._resample_height(ids)
         self.height[ids] = self.target_height[ids]
@@ -62,7 +72,7 @@ class Commands:
         bounds = self.settings[key]
         if self.family != "p2":
             return uniform(bounds, (count,), self.device)
-        # Count issued policy ticks. Float seconds can add a tick to a 5 s segment.
+        # Count issued policy ticks to avoid rounding drift across segments.
         hz = self.cfg.robot.policy_hz
         lo, hi = ceil(bounds[0] * hz), floor(bounds[1] * hz)
         return torch.randint(lo, hi + 1, (count,), device=self.device, dtype=self.remaining.dtype)
@@ -91,6 +101,11 @@ class Commands:
                 # Preserve the sampled magnitude. Only a start from zero picks a fresh direction.
                 previous = self.value[ids, 2]
                 rate = torch.where(previous == 0, rate, previous.sign() * rate.abs())
+            if self.variable_spin is not None:
+                sign = self.variable_sign[ids]
+                magnitude = uniform(self.variable_spin["magnitude_rad_s"], (n,), self.device)
+                rate = torch.where(sign != 0, sign * magnitude, rate)
+                self.remaining[ids] = torch.where(sign != 0, self.variable_ticks, self.remaining[ids])
             self.target[ids, 2] = rate
             return
         kinds = torch.multinomial(self.value.new_tensor(self.settings["segment_probabilities"]), n, replacement=True)

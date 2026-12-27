@@ -780,6 +780,24 @@ def _validate_training(cfg: TrainingConfig) -> None:
             if key == "dash_speed_abs_m_s" and any(v <= 0 for v in bounds):
                 raise ValueError(f"commands.{key}: expected positive magnitudes")
     if cfg.task == "p2-spin":
+        if "variable_spin" in cfg.stage:
+            variable = cfg.stage["variable_spin"]
+            if not isinstance(variable, Mapping):
+                raise ValueError("spin.variable_spin must be a mapping")
+            probability = variable.get("episode_probability")
+            if type(probability) not in (int, float) or not 0 <= probability <= 1:
+                raise ValueError("spin.variable_spin.episode_probability must be in [0, 1]")
+            period = variable.get("resample_s")
+            if type(period) not in (int, float) or not isfinite(period) or period <= 0:
+                raise ValueError("spin.variable_spin.resample_s must be finite and positive")
+            ticks = period * cfg.robot.policy_hz
+            if ticks < 1 or not isclose(ticks, round(ticks)):
+                raise ValueError("spin.variable_spin.resample_s must be a whole number of policy ticks")
+            speeds = _values(variable.get("magnitude_rad_s"), "spin.variable_spin.magnitude_rad_s", 2)
+            if len(speeds) != 2 or not 0 < speeds[0] < speeds[1] <= SPIN_SIM_LIMIT_RAD_S:
+                raise ValueError(
+                    f"spin.variable_spin.magnitude_rad_s must satisfy 0 < min < max <= {SPIN_SIM_LIMIT_RAD_S:g}"
+                )
         for key in ("segment_duration_s", "height_duration_s"):
             bounds = commands.get(key)
             if bounds is not None and None not in bounds:
