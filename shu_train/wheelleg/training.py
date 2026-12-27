@@ -376,7 +376,8 @@ class TrainingConfig:
                     settings["evaluation"].pop(key, None)
         if family in ("p2", "p3"):
             settings.pop("disturbance", None)
-            stage.pop("disturbance_phase", None)
+            if family == "p3":
+                stage.pop("disturbance_phase", None)
         if family == "p3":
             settings.pop("air_rewards", None)
             button_keys = ("press_time_range_s", "no_press_probability", "moving_probability")
@@ -716,14 +717,27 @@ def _validate_training(cfg: TrainingConfig) -> None:
             raise ValueError(
                 "policy.training.control_randomization.action_delay_steps: expected two ordered step counts"
             )
-        duration = cfg.shared["randomization"]["external_wrench_duration_s"]
+        collision_duration = cfg.settings["disturbance"]["collision_duration_s"]
+        if type(collision_duration) not in (float, int) or not isfinite(collision_duration) or collision_duration <= 0:
+            raise ValueError("collision_duration_s must be finite and positive")
+    if cfg.task == "p2-spin" and "disturbance_phase" in cfg.stage:
+        phase = cfg.stage["disturbance_phase"]
+        if type(phase) is not int or phase != 1:
+            raise ValueError("spin.disturbance_phase supports only baseline phase 1")
+        randomization = cfg.shared["randomization"]
+        interval = _values(randomization.get("push_interval_s"), "push_interval_s", 2)
+        if len(interval) != 2 or not 0 < interval[0] <= interval[1]:
+            raise ValueError("push_interval_s must be a positive ordered interval")
+        for key in ("push_velocity_m_s", "external_force_n", "external_torque_nm"):
+            value = randomization.get(key)
+            if type(value) not in (int, float) or not isfinite(value) or value < 0:
+                raise ValueError(f"robot.training.randomization.{key} must be finite and nonnegative")
+    if TASKS[cfg.task].policy == "p1" or (cfg.task == "p2-spin" and "disturbance_phase" in cfg.stage):
+        duration = cfg.shared["randomization"].get("external_wrench_duration_s")
         if type(duration) not in (float, int) or not isfinite(duration) or duration <= 0:
             raise ValueError("external_wrench_duration_s must be finite and positive")
         if duration < cfg.shared["randomization"]["push_interval_s"][1]:
             raise ValueError("external_wrench_duration_s must be >= the upper bound of push_interval_s")
-        collision_duration = cfg.settings["disturbance"]["collision_duration_s"]
-        if type(collision_duration) not in (float, int) or not isfinite(collision_duration) or collision_duration <= 0:
-            raise ValueError("collision_duration_s must be finite and positive")
     if cfg.policy.action_clip is not None:
         raise ValueError("Guide v2.1 requires action_clip: null; only converted targets are clipped")
     for key in (
@@ -811,6 +825,13 @@ def _validate_training(cfg: TrainingConfig) -> None:
         if type(stop_first) is not bool:
             raise ValueError("spin.stop_before_reverse must be a boolean")
         rewards = cfg.settings["rewards"]
+        if rewards.get("wheel_torque_smooth"):
+            sigma = cfg.settings["reward_parameters"].get("wheel_torque_smooth_sigma")
+            if type(sigma) not in (float, int) or not isfinite(sigma) or sigma <= 0:
+                raise ValueError("wheel_torque_smooth_sigma must be finite and positive")
+        for old, new in (("stand_still", "stand_still_lin_vel"), ("angular_xy", "flat_angular_xy")):
+            if rewards.get(old) and rewards.get(new):
+                raise ValueError(f"P2 cannot charge both {old} and {new}")
         if rewards.get("spin_velocity") or rewards.get("spin_speed"):
             sigma = cfg.settings["reward_parameters"].get("spin_velocity_sigma")
             if type(sigma) not in (float, int) or not isfinite(sigma) or sigma <= 0:

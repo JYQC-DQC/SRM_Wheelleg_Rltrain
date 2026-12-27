@@ -280,7 +280,9 @@ def test_p2_pilot_checks_training_and_evaluation_but_leaves_hardware_and_accepta
     cfg = load_training("p2-spin", ROBOT, policy("p2"))
     assert cfg.missing() == cfg.missing(evaluation=True) == []
     assert cfg.stage["hardware_spin_limit_rad_s"] is cfg.stage["center_drift_tolerance_m"] is None
-    assert cfg.settings["rewards"]["stand_still"] == -1.25
+    assert cfg.stage["disturbance_phase"] == 1
+    assert cfg.settings["rewards"]["stand_still_lin_vel"] == -2.0
+    assert cfg.settings["rewards"]["wheel_torque_smooth"] == 0.5
     assert all(value == 0 for name, value in cfg.settings["rewards"].items() if name.startswith("spin_"))
     for key in ("spin_rates_rad_s", "spin_probabilities"):
         data = read(policy("p2"))
@@ -318,6 +320,32 @@ def test_p2_checks_variable_spin_timing_probability_and_absolute_rates(tmp_path,
     p["stages"]["spin"]["variable_spin"][key] = bad
     with pytest.raises(ValueError, match=f"variable_spin.{key}"):
         load_training("p2-spin", ROBOT, write(tmp_path / "p.yaml", p))
+
+
+@pytest.mark.parametrize(
+    "section,field,value",
+    [
+        ("spin", "disturbance_phase", 2),
+        ("rewards", "angular_xy", -0.2),
+        ("rewards", "stand_still", -1.25),
+        ("reward_parameters", "wheel_torque_smooth_sigma", 0),
+        ("randomization", "push_interval_s", [8, 5]),
+        ("randomization", "external_wrench_duration_s", 4),
+        ("randomization", "external_force_n", -1),
+        ("randomization", "external_torque_nm", float("nan")),
+        ("randomization", "push_velocity_m_s", float("inf")),
+    ],
+)
+def test_p2_rejects_invalid_base_push_and_duplicate_or_invalid_costs(tmp_path, section, field, value):
+    p, r = read(policy("p2")), read(ROBOT)
+    if section == "spin":
+        p["stages"]["spin"][field] = value
+    elif section == "randomization":
+        r["training"][section][field] = value
+    else:
+        p["training"][section][field] = value
+    with pytest.raises(ValueError, match=field):
+        load_training("p2-spin", write(tmp_path / "r.yaml", r), write(tmp_path / "p.yaml", p))
 
 
 def test_p2_rejects_an_empty_measurement_window_or_subtick_segment(tmp_path):

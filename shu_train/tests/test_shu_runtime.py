@@ -461,6 +461,80 @@ def test_reset_randomizes_per_sensor_training_latency_but_uses_fixed_eval_delay(
     torch.testing.assert_close(env.kd, torch.tensor(env.training.policy.kd).expand_as(env.kd))
 
 
+def test_spin_push_uses_world_frame_and_independent_directions(runtime):
+    env = make_runtime(runtime, "p1-flat")
+    cfg = load_training("p2-spin", ROOT / "config/robot.yaml", ROOT / "config/policies/p2/policy_meta.yaml")
+    env.training = replace(cfg, stage=dict(cfg.stage))
+    env.shu = None
+    env.base = [0]
+    env.prev_qd = torch.zeros_like(env.raw_action)
+    env.second_action = torch.zeros_like(env.raw_action)
+    env.obs_delay = SensorDelay(N, "cpu")
+    env.robot.data.root_vel_w = env.robot.root[:, 7:]
+    env.robot.data.body_link_quat_w = env.robot.data.root_quat_w[:, None]
+    written = {}
+    env.robot.permanent_wrench_composer = SimpleNamespace(set_forces_and_torques=written.update)
+    for name in ("collision_remaining", "push_remaining", "push_timer"):
+        setattr(env, name, torch.zeros(N))
+    for name in ("collision_force", "push_force", "push_torque"):
+        setattr(env, name, torch.zeros(N, 1, 3))
+    randomize, apply = runtime[0]._randomize_controls, runtime[0]._apply_wrench
+    torch.manual_seed(42)
+    ids = torch.arange(N)
+    randomize(env, ids)
+    r = cfg.shared["randomization"]
+    lo, hi = r["push_interval_s"]
+    assert ((lo <= env.push_timer) & (env.push_timer <= hi)).all()
+    env.push_timer[:-1] = 0
+    env.robot.data.root_vel_w.fill_(0.5)
+    env._pre_physics_step(torch.zeros_like(env.raw_action))
+    delta = env.robot.data.root_vel_w - 0.5
+    assert not delta[:, 2:].any() and not delta[-1].any()
+    assert not env.collision_remaining.any() and not env.push_remaining[-1]
+    assert (env.push_remaining[:-1] == r["external_wrench_duration_s"]).all()
+    assert ((lo <= env.push_timer[:-1]) & (env.push_timer[:-1] <= hi)).all()
+    force, torque = env.push_force.clone(), env.push_torque.clone()
+    directions = []
+    for vector, key in (
+        (delta, "push_velocity_m_s"),
+        (force[:, 0], "external_force_n"),
+        (torque[:, 0], "external_torque_nm"),
+    ):
+        xy = vector[:-1, :2] / r[key]
+        radii = xy.norm(dim=-1)
+        assert (radii <= 1).all() and radii.mean().item() == pytest.approx(0.5, abs=0.18)
+        directions.append(xy / radii[:, None])
+        z = vector[:-1, 2] / r[key]
+        if key != "push_velocity_m_s":
+            assert -1 <= z.min() < 0 < z.max() <= 1
+    for a, b in ((0, 1), (0, 2), (1, 2)):
+        assert (directions[a] * directions[b]).sum(-1).mean().abs() < 0.5
+    # A continuous load keeps its world direction across both yaw and tilt changes.
+    for rotation in ([1.0, 0.0, 0.0, 0.0], [0.5, 0.5, 0.5, 0.5]):
+        env.robot.data.root_quat_w[:] = torch.tensor(rotation)
+        apply(env)
+        assert not written["is_global"]
+        for name, target in (("forces", force), ("torques", torque)):
+            torch.testing.assert_close(quat_apply(env.robot.data.body_link_quat_w, written[name]), target)
+    randomize(env, ids[::2])
+    assert not env.push_remaining[::2].any() and not env.push_force[::2].any() and not env.push_torque[::2].any()
+    torch.testing.assert_close(env.push_force[1::2], force[1::2])
+    torch.testing.assert_close(env.push_torque[1::2], torque[1::2])
+    # Evaluation and archived P2 runs without the explicit phase keep all pushes off.
+    for evaluation in (True, False):
+        env.cfg.evaluation = evaluation
+        if evaluation:
+            env.obs_delay = TransportDelay()
+        else:
+            env.training.stage.pop("disturbance_phase")
+            env.obs_delay = SensorDelay(N, "cpu")
+        env.push_timer.zero_()
+        randomize(env, ids)
+        env._pre_physics_step(torch.zeros_like(env.raw_action))
+        assert not env.push_timer.any() and not env.push_remaining.any()
+        torch.testing.assert_close(env.robot.data.root_vel_w - 0.5, delta)
+
+
 def test_sensor_delay_exact_ticks_and_partial_reset(runtime):
     env = make_runtime(runtime, "p1-flat")
     env.obs_delay = SensorDelay(N, "cpu")

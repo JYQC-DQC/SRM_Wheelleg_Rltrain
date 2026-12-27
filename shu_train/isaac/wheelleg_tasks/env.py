@@ -98,6 +98,8 @@ class WheelLegEnv(DirectRLEnv):
         self.kp = torch.tensor(t.policy.kp, device=d).expand(n, -1).clone()
         self.kd = torch.tensor(t.policy.kd, device=d).expand(n, -1).clone()
         self.torque_limit = torch.tensor(t.policy.torque_limit_nm, dtype=torch.float32, device=d)
+        if self.family == "p2":
+            self.wheel_torque_limits = self.torque_limit[self.wheel_channels].clamp_min(1.0)
         self.saturation = torch.tensor(t.shared["wheel_saturation_torque_nm"], device=d)
         self.no_load_speed = torch.tensor(t.shared["wheel_no_load_speed_rad_s"], device=d)
         self.power_scale = torch.ones(n, 1, device=d)
@@ -300,6 +302,9 @@ class WheelLegEnv(DirectRLEnv):
         else:
             self.second_action.copy_(self.previous_action)
             self.prev_qd.copy_(self.robot.data.joint_vel[:, self.joints])
+            if self.training.task == "p2-spin":
+                # List indexing snapshots the last motor torque before the next five PD updates.
+                self.previous_wheel_torque = self.torque[:, self.wheel_channels]
         self.previous_action.copy_(self.raw_action)
         self.bad_action = ~torch.isfinite(actions).all(-1)
         self.raw_action.copy_(torch.where(self.bad_action[:, None], 0.0, actions))
@@ -311,8 +316,11 @@ class WheelLegEnv(DirectRLEnv):
             self.jump_blocked.zero_()
             # _apply_action can see the previous interval's last sensor sample before stepping.
             self._jump_sample_tick = self._sim_step_counter
-        elif self.shu is not None and not self.cfg.evaluation:
-            self._push()
+        elif not self.cfg.evaluation:
+            if self.shu is not None:
+                self._push()
+            elif self._spin_push_enabled:
+                self._push_spin()
 
     def set_jump_button(
         self, button_down: torch.Tensor, *, target_height_m: float | None = None
@@ -361,6 +369,32 @@ class WheelLegEnv(DirectRLEnv):
             self.commands.step(self.step_dt, self.jump.command_m > 0)
         elif not self.commands_fixed:
             self.commands.step(self.step_dt, torch.zeros_like(self.airborne))
+
+    @property
+    def _spin_push_enabled(self) -> bool:
+        return self.training.task == "p2-spin" and self.training.stage.get("disturbance_phase") == 1
+
+    def _push_spin(self) -> None:
+        # As on P1 flat, kick and sustained load share an event clock. Sample their
+        # directions independently in world XY so yaw cannot select a stronger push.
+        self.push_timer -= self.step_dt
+        ids = (self.push_timer <= 0).nonzero().flatten()
+        n = len(ids)
+        if not n:
+            return
+        r = self.training.shared["randomization"]
+        angles = uniform((-torch.pi, torch.pi), (n, 3), self.device)
+        radii = torch.rand(n, 3, 1, device=self.device)
+        xy = radii * torch.stack((angles.cos(), angles.sin()), dim=-1)
+        velocity = self.robot.data.root_vel_w[ids].clone()
+        velocity[:, :2] += xy[:, 0] * r["push_velocity_m_s"]
+        self.robot.write_root_velocity_to_sim(velocity, ids)
+        z = uniform((-1.0, 1.0), (n, 2, 1), self.device)
+        loads_w = torch.cat((xy[:, 1:], z), dim=-1)
+        self.push_force[ids, 0] = loads_w[:, 0] * r["external_force_n"]
+        self.push_torque[ids, 0] = loads_w[:, 1] * r["external_torque_nm"]
+        self.push_remaining[ids] = r["external_wrench_duration_s"]
+        self.push_timer[ids] = uniform(r["push_interval_s"], (n,), self.device)
 
     def _push(self) -> None:
         r = self.training.shared["randomization"]
@@ -418,9 +452,17 @@ class WheelLegEnv(DirectRLEnv):
         # Scale the last partial physics step to preserve the configured impulse.
         push_fraction = (self.push_remaining / self.physics_dt).clamp(0, 1)[:, None, None]
         collision_fraction = (self.collision_remaining / self.physics_dt).clamp(0, 1)[:, None, None]
+        force = self.push_force * push_fraction + self.collision_force * collision_fraction
+        torque = self.push_torque * push_fraction
+        if not self.cfg.evaluation and self._spin_push_enabled:
+            # Isaac Lab 2.3.2 wrench_composer.py:291-297 caches link poses until reset.
+            # Reproject the world load every physics tick even when the sample is held.
+            q = self.robot.data.body_link_quat_w[:, self.base[0]]
+            force = quat_apply_inverse(q, force[:, 0])[:, None]
+            torque = quat_apply_inverse(q, torque[:, 0])[:, None]
         self.robot.permanent_wrench_composer.set_forces_and_torques(
-            forces=self.push_force * push_fraction + self.collision_force * collision_fraction,
-            torques=self.push_torque * push_fraction,
+            forces=force,
+            torques=torque,
             body_ids=self.base,
             is_global=False,
         )
@@ -683,6 +725,11 @@ class WheelLegEnv(DirectRLEnv):
                 termination_multiplier=torch.where(self.airborne, 6.0, 1.0),
             )
             if self.family == "p2":
+                s.update(
+                    previous_wheel_torque=self.previous_wheel_torque,
+                    wheel_torque_limits=self.wheel_torque_limits,
+                    first_action=self.episode_length_buf <= 1,
+                )
                 actual = rotate_xy(s["velocity_w"][:, :2], -self.commands.reference_yaw)
                 target = self.commands.translation
                 s["translation_error"] = actual - target
@@ -1054,3 +1101,5 @@ class WheelLegEnv(DirectRLEnv):
             self.push_timer[ids] = uniform(r["push_interval_s"], (n,), d)
             if self.map_wrench_timer is not None:
                 self.map_wrench_timer[ids] = uniform(r["push_interval_s"], (n,), d)
+        elif self._spin_push_enabled:
+            self.push_timer[ids] = uniform(r["push_interval_s"], (n,), d)

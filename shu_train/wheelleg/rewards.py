@@ -2,7 +2,7 @@
 
 import torch
 
-from .shu_rewards import motion_bonus, motion_height_factor, yaw_motion_bonus, zero_yaw_cost
+from .shu_rewards import flat_angular_xy_cost, motion_bonus, motion_height_factor, yaw_motion_bonus, zero_yaw_cost
 
 
 def track_lin_vel(s, p):
@@ -61,6 +61,17 @@ def angular_xy(s, p):
     return s["angular_velocity"][:, :2].square().sum(-1)
 
 
+def flat_angular_xy(s: dict, p: dict) -> torch.Tensor:
+    return flat_angular_xy_cost(s["angular_velocity"][:, 0], s["angular_velocity"][:, 1])
+
+
+def wheel_torque_smooth(s: dict, p: dict) -> torch.Tensor:
+    # Fudan 25_20_1.0_0.2_angz+++_zengjiajiangli/legged_robot.py:1969-1980.
+    delta = (s["wheel_torque"] - s["previous_wheel_torque"]) / s["wheel_torque_limits"]
+    score = torch.exp(-delta.square().sum(-1) / p["wheel_torque_smooth_sigma"])
+    return torch.where(s["first_action"], 1.0, score)
+
+
 def no_fork(s, p):
     dx = (s["wheel_position_b"][:, 0, 0] - s["wheel_position_b"][:, 1, 0]).abs()
     return (dx > p["fork_deadzone_m"]).float()
@@ -86,6 +97,11 @@ def stand_still(s, p):
     vx, vy = s["velocity_w"][:, :2].unbind(-1)
     slip = (vx * yaw.cos() + vy * yaw.sin()).abs() + (vy * yaw.cos() - vx * yaw.sin()).abs()
     return slip * (s["requested_speed"] == 0) * s["ground_drive"]
+
+
+def stand_still_lin_vel(s: dict, p: dict) -> torch.Tensor:
+    # SCUT wheelbipe25_v3/env.py:3748-3751. P2 requests exactly zero translation even at high yaw rates.
+    return s["velocity"][:, :2].abs().sum(-1) * (s["requested_speed"] == 0) * s["ground_drive"]
 
 
 def joint_torque(s, p):
@@ -145,10 +161,13 @@ TERMS = {
         vertical_velocity,
         orientation,
         angular_xy,
+        flat_angular_xy,
+        wheel_torque_smooth,
         no_fork,
         no_fork_square,
         undesired_contact,
         stand_still,
+        stand_still_lin_vel,
         joint_torque,
         wheel_power,
         action_rate,
@@ -175,10 +194,15 @@ def compute_rewards(state: dict, parameters: dict, weights: dict, dt: float, cli
     if "tracking_mask" in state:
         gate = motion_height_factor(state["height_error"], parameters["height_gate_shape"])
         state["motion_bonus_mask"] = state["tracking_mask"] * torch.where(state["ground_drive"], gate, 1.0)
-    return {
-        name: TERMS[name](state, parameters) * weight
-        if name in EVENT_TERMS
-        else (TERMS[name](state, parameters) * weight).clamp(-2 if name == "undesired_contact" else -clip, clip) * dt
-        for name, weight in weights.items()
-        if weight != 0
-    }
+    terms = {}
+    for name, weight in weights.items():
+        if weight == 0:
+            continue
+        value = TERMS[name](state, parameters) * weight
+        if name not in EVENT_TERMS:
+            # Preserve SCUT's slip gradient even above 0.5 m/s. All other continuous terms retain SHU clips.
+            if name != "stand_still_lin_vel":
+                value = value.clamp(-2 if name == "undesired_contact" else -clip, clip)
+            value = value * dt
+        terms[name] = value
+    return terms

@@ -52,6 +52,11 @@ def motion_height_factor(h_error, shape):
     return torch.where(h_error.abs() >= 0.08, 0.0, factor)
 
 
+def flat_angular_xy_cost(roll_rate: torch.Tensor, pitch_rate: torch.Tensor) -> torch.Tensor:
+    """P1 flat and P2 share a single clip after combining both body rates (rad/s)."""
+    return 0.20 * roll_rate.square() + 0.05 * pitch_rate.square()
+
+
 def joint_costs(s, lo, hi, dt, *, stairs=None, stair_rewards=None):
     q = s["joint_pos"][:, _LEGS]
     margin = 0.015 * (hi - lo)
@@ -176,7 +181,7 @@ def shu_reward_terms(
     tilt = -100.0 * tilt_sq
     tilt_floor = -one
     angular_xy_sq = wx.square() + wy.square()
-    angular_xy_rate = -0.20 * wx.square() - 0.05 * wy.square()
+    angular_xy_rate = -flat_angular_xy_cost(wx, wy)
     # Only driving follows the height target derivative; AIR/CATCH penalize raw world vz.
     vz_error = vz_w - torch.where(drive, s["height_target_rate"], 0.0)
     vertical_rate = -vz_error.square()

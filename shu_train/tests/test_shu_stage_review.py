@@ -115,8 +115,8 @@ def fake_env(task):
                 root_pos_w=root,
                 root_quat_w=torch.tensor([[1.0, 0.0, 0.0, 0.0]]),
                 root_lin_vel_w=vel,
-                root_lin_vel_b=vel,
-                root_ang_vel_b=vel,
+                root_lin_vel_b=vel.clone(),
+                root_ang_vel_b=vel.clone(),
                 body_pos_w=torch.tensor([[[0.0, 0.0, 0.1], [0.0, 0.0, 0.1]]]),
                 body_lin_vel_w=torch.zeros(1, 2, 3),
                 projected_gravity_b=vel,
@@ -158,6 +158,8 @@ def fake_env(task):
         second_action=act.clone(),
         prev_qd=act.clone(),
         torque=act.clone(),
+        previous_wheel_torque=torch.zeros(1, 2),
+        wheel_torque_limits=torch.tensor(t.policy.torque_limit_nm)[[2, 5]],
         numerical_bad=zero.clone(),
         bad_action=zero.clone(),
         airborne=zero.clone(),
@@ -301,16 +303,50 @@ def test_p2_uses_the_full_last_interval_and_horizontal_slip_only_once(env_method
     bind_jump_samples(env_methods, env)
     env.commands.value[0, 2] = -8
     env.robot.data.root_lin_vel_w[0, :2] = torch.tensor([0.3, -0.1])
+    env.robot.data.root_lin_vel_b[0] = torch.tensor([0.6, -0.2, 0.9])
     env.episode_length_buf.fill_(env.max_episode_length - 1)
     terminated, timeout = env_methods._get_dones(env)
     assert not terminated.item() and not timeout.item()
     env_methods._get_rewards(env)
-    assert env.reward_sums["stand_still"].item() == pytest.approx(-1.25 * 0.4 * env.step_dt)
+    assert env.reward_sums["stand_still_lin_vel"].item() == pytest.approx(-2 * 0.8 * env.step_dt)
+    assert "stand_still" not in env.reward_sums
     assert not any(name.startswith("spin_") for name in env.reward_sums)
     assert env.extras["evaluation"]["errors"][0, 0].item() == pytest.approx(0.1**0.5)
     env.episode_length_buf += 1
     terminated, timeout = env_methods._get_dones(env)
     assert not terminated.item() and timeout.item()
+
+
+@pytest.mark.parametrize("wx,wy,cost", [(1, 0, 0.2), (0, 1, 0.05), (1, 2, 0.4), (2, 3, 1.0)])
+def test_p2_flat_roll_and_pitch_share_one_clip(env_methods, wx, wy, cost):
+    env = fake_env("p2-spin")
+    env.robot.data.root_ang_vel_b[0] = torch.tensor([wx, wy, 10.0])
+    env.state = env_methods._measure(env)
+    env.state["terminated"] = torch.tensor([False])
+    env_methods._get_rewards(env)
+    assert env.reward_sums["flat_angular_xy"].item() == pytest.approx(-cost * env.step_dt)
+    assert "angular_xy" not in env.reward_sums
+
+
+def test_p2_wheel_smoothing_uses_signed_last_substep_torque_across_speed_changes(env_methods):
+    env = fake_env("p2-spin")
+    env.wheel_torque_limits = torch.tensor([5.0, 4.0])
+    for step, wz, torque, score in (
+        (1, 7, [1.0, -1.0], 0.5),
+        (2, 11, [-1.0, 0.0], 0.5 * exp(-((2 / 5) ** 2 + (1 / 4) ** 2) / 0.25)),
+        (3, 11, [-1.0, 0.0], 0.5),
+        (1, -9, [3.0, -4.0], 0.5),
+    ):
+        env.commands.value[0, 2] = wz
+        env_methods._pre_physics_step(env, env.raw_action)
+        env.torque.fill_(4.5)  # intermediate motor effort must not replace the preceding policy tick
+        env.torque[0, env.wheel_channels] = torch.tensor(torque)
+        env.episode_length_buf.fill_(step)
+        env.state = env_methods._measure(env)
+        env.state["terminated"] = torch.tensor([False])
+        env.reward_sums.clear()
+        env_methods._get_rewards(env)
+        assert env.reward_sums["wheel_torque_smooth"].item() == pytest.approx(score * env.step_dt)
 
 
 def test_p3_training_does_not_schedule_disturbance_on_press(env_methods):
@@ -439,9 +475,9 @@ def test_p2_variable_spin_holds_direction_and_resamples_every_50_actions_across_
         commands.step(0.01, free)
         issued = commands.value[variable, 2].clone()
         magnitude = issued * sign[variable]
-        assert (magnitude >= 9).all() and (magnitude <= 12).all()
-        assert magnitude.mean().item() == pytest.approx(10.5, abs=0.08)
-        assert magnitude.std().item() == pytest.approx(3 / 12**0.5, abs=0.04)
+        assert (magnitude >= 7).all() and (magnitude <= 11).all()
+        assert magnitude.mean().item() == pytest.approx(9, abs=0.08)
+        assert magnitude.std().item() == pytest.approx(4 / 12**0.5, abs=0.04)
         if previous is not None:
             assert (issued != previous).float().mean() > 0.99
         assert (commands.remaining[variable] == 49).all()
@@ -458,7 +494,7 @@ def test_p2_variable_spin_holds_direction_and_resamples_every_50_actions_across_
     assert not commands.remaining[kept].any()
     assert (commands.variable_sign[reset] != sign[reset]).any()
     commands.step(0.01, free)
-    assert (commands.value[kept, 2] * sign[kept] >= 9).all()
+    assert (commands.value[kept, 2] * sign[kept] >= 7).all()
 
 
 def test_p2_numerical_failure_counts_without_corrupting_case_averages():

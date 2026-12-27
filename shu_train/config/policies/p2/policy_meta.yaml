@@ -36,7 +36,7 @@ training:
   save_interval: 500
   episode_length_s: 40.0
   init_noise_std: 1.0
-  reward_clip: 1.0  # per second; contacts have their own -2/s floor
+  reward_clip: 1.0  # per second; contact floor -2/s, SCUT body-XY slip charged in full
   ppo:
     value_loss_coef: 2.0
     use_clipped_value_loss: true
@@ -68,6 +68,7 @@ training:
     height_sigma: 0.001
     fork_deadzone_m: 0.05  # threshold term only, never deducted from squared offset
     contact_force_n: 3.0
+    wheel_torque_smooth_sigma: 0.25  # Fudan normalized squared torque difference
     fork_square_scale: 5.0
   rewards:
     track_ang_vel: 1.0
@@ -76,13 +77,14 @@ training:
     track_height: 1.0
     orientation: -1.0
     vertical_velocity: -1.0
-    angular_xy: -0.2
+    flat_angular_xy: -1.0  # same combined cost as P1 flat: 0.20 roll + 0.05 pitch (rates squared)
+    wheel_torque_smooth: 0.5
     no_fork: -1.0
     no_fork_square: -1.0
     undesired_contact: -2.0
-    stand_still: -1.25
+    stand_still_lin_vel: -2.0  # SCUT: |vx_body| + |vy_body| for zero translation
     termination: -4.0
-    # For zero translation the vector and speed kernels coincide. Only stand_still charges slip.
+    # For zero translation the vector and speed kernels coincide. Charge slip only once.
     spin_velocity: 0.0
     spin_speed: 0.0
     spin_velocity_error: 0.0
@@ -101,6 +103,7 @@ training:
     combined_commands: null
 stages:
   spin:
+    disturbance_phase: 1  # baseline velocity kick and world-frame force/torque, no collision ramp
     # The zero-weight endpoints are fixed evaluation cases only in the first pilot.
     spin_rates_rad_s: [0, -6, 6, -8, 8, -10, 10, -12, 12, -14, 14]
     spin_probabilities: [0.20, 0.10, 0.10, 0.10, 0.10, 0.15, 0.15, 0.05, 0.05, 0.0, 0.0]
@@ -108,7 +111,7 @@ stages:
     variable_spin:
       episode_probability: 0.50
       resample_s: 0.50
-      magnitude_rad_s: [9.0, 12.0]  # uniform, one direction per episode
+      magnitude_rad_s: [7.0, 11.0]  # uniform, one direction per episode
     hardware_spin_limit_rad_s: null
     center_drift_tolerance_m: null  # report raw displacement until a tolerance is approved
 guide_version: '2.1'
