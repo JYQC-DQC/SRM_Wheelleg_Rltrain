@@ -94,6 +94,7 @@ def _table(robot_id: str, n: int, seed: int) -> tuple[torch.Tensor, ...]:
 
 
 def prepare(env) -> None:
+    env.upright_ticks = torch.zeros_like(env.ep_step)
     env.rising = torch.zeros_like(env.ep_step, dtype=torch.bool)
     if not env.rise_prob or env.eval_mode:
         return
@@ -103,6 +104,13 @@ def prepare(env) -> None:
     hold = env.cmd.cmd[env.rise_start + torch.arange(501, device=env.device)]
     if not torch.allclose(hold, hold.new_tensor([0, 0, 0, env._nom_z, 0]).expand_as(hold)):
         raise ValueError("Rise training needs the nominal hold in stationary.stop_library")
+    if env.mdp.guide:
+        # A dedicated frame range ties replay rows to their initial hip angles without
+        # adding anything to the observed command, state or deployable policy.
+        env.mdp.release_actions = (
+            env.rise_table[4][:, env.mdp.act_leg_idx] - env.mdp.q_default_leg
+        ) / env.mdp.leg_act_scale
+        env.mdp.short = (env._reset_q_table[0, env.mdp.act_leg_idx] - env.mdp.q_default_leg) / env.mdp.leg_act_scale
     env.rise_modes = torch.tensor([0, 0, 0, 0, 1, 2, 2, 3, 3], device=env.device)
 
 
@@ -119,6 +127,7 @@ def _place(env, mask: torch.Tensor, table: tuple[torch.Tensor, ...], index: torc
 
 
 def reset(env, mask: torch.Tensor) -> None:
+    env.upright_ticks.masked_fill_(mask, 0)
     env.rising.masked_fill_(mask, False)
     if not env.rise_prob or env.eval_mode:
         return
@@ -126,7 +135,8 @@ def reset(env, mask: torch.Tensor) -> None:
     mode = env.rise_modes[torch.randint(len(env.rise_modes), (env.N,), device=env.device)]
     index = torch.randint(len(env.rise_table[0]) // 4, (env.N,), device=env.device) * 4 + mode
     _place(env, selected, env.rise_table, index)
-    env.f.copy_(torch.where(selected, env.rise_start, env.f))
+    start = env.cmd.clip_start[-64:][index] if env.mdp.guide else env.rise_start
+    env.f.copy_(torch.where(selected, start, env.f))
     env.start_bin.copy_(torch.where(selected, env.cmd.frame_bin[env.f], env.start_bin))
     env._push_countdown.masked_fill_(selected, _GRACE_STEPS + 1)
 
@@ -149,15 +159,53 @@ def protect(env, state, reward, failed, hit) -> tuple[torch.Tensor, torch.Tensor
     safe = (rot[:, 2, 2] >= env.mdp.term_tilt_cos) & (v.norm(dim=1) <= env.mdp.term_speed) & (p[:, 2] >= 0)
     for field in (p, v, w, q, qd):
         safe &= torch.isfinite(field).all(dim=1)
-    # End the exception permanently as soon as the base clears the low start.
-    env.rising.logical_and_(safe & (env.ep_step < _GRACE_STEPS) & (p[:, 2] < env.robot_cfg.commands.height_range[0]))
+    # A single height crossing can precede clearance of the pitched chassis. Hand back after
+    # 100 ms with the normal tests passing. Never restart the grace period within an episode.
+    ready = (p[:, 2] >= env.robot_cfg.commands.height_range[0]) & ~hit & ~failed
+    env.upright_ticks.copy_(torch.where(env.rising & ready, env.upright_ticks + 1, 0))
+    env.rising.logical_and_(safe & (env.ep_step < _GRACE_STEPS) & (env.upright_ticks < 10))
     # Undo only the built-in termination charge for initial low/support states.
     reward = reward - (failed & env.rising).float() * env.mdp.rw.w_termination * env.mdp.control_dt
     return reward, failed & ~env.rising, hit & ~env.rising
 
 
-def install(trainer) -> None:
+def install(trainer, guide: float = 0.0) -> None:
+    if guide:
+        original = trainer._build_cmd_and_terrain
+
+        def build(*args):
+            cmd, terrain, path = original(*args)
+            hold = cmd.cmd[cmd.clip_start[4] + torch.arange(299, 1299, device=cmd.device)]
+            names = cmd.names + [f"release{i}" for i in range(64)]
+            joined = type(cmd)(
+                torch.cat((cmd.cmd, hold.repeat(64, 1))),
+                cmd.clip_len.tolist() + [1000] * 64,
+                device=cmd.device,
+                names=names,
+            )
+            joined.stair_prob, joined.stair_start, joined.lanes = cmd.stair_prob, cmd.stair_start, cmd.lanes
+            return joined, terrain, path
+
+        trainer._build_cmd_and_terrain = build
+
     class RiseMDP(trainer.UniversalMDP):
+        def reward(self, S, f, a, a_prev, terms=False, include_term=True, a_prev2=None):
+            out = super().reward(S, f, a, a_prev, terms=terms, include_term=include_term, a_prev2=a_prev2)
+            if not guide:
+                return out
+            # Encourage a short-leg PD reference during initial ground support only. No forced
+            # action or extra actor input, and no reference shaping on jumping or stair episodes.
+            clip = self.cmd.clip_id[f]
+            age = f - self.cmd.clip_start[clip]
+            row = clip - (len(self.cmd.names) - 64)
+            initial = self.release_actions[row.clamp_min(0)]
+            ref_action = torch.lerp(initial, self.short, (age.float() / 25).clamp_max(1).unsqueeze(-1))
+            early = ((35 - age.float()) / 10).clamp(0, 1) * (row >= 0).float()
+            cost = self.control_dt * guide * early * (a[..., :4] - ref_action).square().mean(-1)
+            if terms:
+                return out[0] - cost, dict(out[1], release_cost=cost)
+            return out - cost
+
         def soft_termination(self, S, tz=0.008, tt=0.025):
             normal = super().soft_termination(S, tz, tt)
             # The actor's imagined rollout has no episode clock. Only in the isolated recovery
@@ -165,4 +213,5 @@ def install(trainer) -> None:
             tilt = torch.sigmoid((max(self.term_tilt_cos, 0.788) - S[1][..., 2, 2]) / tt)
             return torch.where((S[0][..., 0] - _X_M).abs() < 4, tilt, normal)
 
+    RiseMDP.guide = guide
     trainer.UniversalMDP = RiseMDP
