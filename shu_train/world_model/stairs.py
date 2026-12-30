@@ -162,6 +162,23 @@ def sample(env, batch: tuple) -> tuple:
     )
 
 
+def ascent_cost(mdp, state: tuple) -> torch.Tensor:
+    """Reward wheel lift at the riser and upward body velocity just before impact."""
+    p, R, v, _, q, _ = state
+    wheels, _ = mdp.diff_fk(p, R, q)
+    x, y, z = wheels.unbind(-1)
+    height = mdp.terrain.ground_height
+    below = height(x - 0.06, y)
+    next_h = height(x + 0.18, y)
+    rise = (next_h - below).clamp(0, 0.24)
+    # The signed deficit keeps its gradient even before take-off, unlike clamped clearance.
+    deficit = torch.nn.functional.softplus(next_h + mdp.robot_cfg.wheel_radius + 0.025 - z, beta=32)
+    near = (rise / 0.06).clamp_max(1)
+    preload = (height(x + 0.39, y) - height(x + 0.14, y)).clamp(0, 0.12) / 0.12
+    vz_err = torch.nn.functional.softplus(1.35 - v[..., 2], beta=4).clamp_max(3)
+    return (near * 60 * deficit).mean(-1) + 4 * preload.mean(-1) * vz_err
+
+
 def install(trainer, prob: float, profile: str) -> dict[str, float]:
     from functools import partial
 
@@ -204,9 +221,13 @@ def install(trainer, prob: float, profile: str) -> dict[str, float]:
             pitch_rate = (w * R[..., :, 1]).sum(-1)
             down = torch.nn.functional.softplus(-v[..., 2] - 0.9, beta=6)
             cost = self.control_dt * gate * (0.05 * pitch_rate.square() + 0.35 * down.square())
+            ascent = torch.zeros_like(cost)
+            if profile == "lift":
+                climb = (p[..., 1] > 49) & (R[..., 0, 0] > 0) & (direction > 0)
+                ascent = self.control_dt * climb.float() * ascent_cost(self, S)
             if terms:
-                return out[0] - cost, dict(out[1], descent_cost=cost)
-            return out - cost
+                return out[0] - cost - ascent, dict(out[1], descent_cost=cost, ascent_cost=ascent)
+            return out - cost - ascent
 
     trainer.UniversalMDP = EdgeMDP
     return weights

@@ -90,7 +90,7 @@ def main() -> None:
         extra.add_argument("--rise_guide", type=float, default=0.0)
         extra.add_argument("--rise_prob", type=float, default=0.0)
         extra.add_argument("--stair_prob", type=float, default=0.0)
-        extra.add_argument("--stair_profile", choices=("coverage", "native", "edge"), default="coverage")
+        extra.add_argument("--stair_profile", choices=("coverage", "native", "edge", "lift"), default="coverage")
         study, rest = extra.parse_known_args(sys.argv[2:])
         args = trainer.parse_args(DEFAULTS + rest)
         vars(args).update(vars(study))
