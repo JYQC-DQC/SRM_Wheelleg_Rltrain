@@ -111,13 +111,14 @@ class J001Warp(DriveSteps, warp.WarpWheelEnv):
         self.losses[:, self.act_v_adr[:4]] = self.drive.hip_friction
 
 
-def train_clips(original, **kwargs):
+def train_clips(original, *, online_goals: bool = False, **kwargs):
     # The upstream jump and switch times are indexed at 50 Hz. Repeat each target for two 100 Hz actions.
     if kwargs.pop("control_dt") != 0.01:
         raise ValueError("Expected 100 Hz J001 policy")
     device = kwargs.pop("device")
     src = original(device="cpu", control_dt=0.02, **kwargs)
-    return ref.command.CommandLib(
+    library = OnlineCommands if online_goals else ref.command.CommandLib
+    return library(
         src.cmd.repeat_interleave(2, dim=0), (src.clip_len * 2).tolist(), device=device, names=src.names
     )
 
@@ -155,7 +156,7 @@ class OnlineCommands(ref.command.CommandLib):
         return held.flatten(1)
 
 
-def install(trainer, evaluation) -> None:
+def install(trainer, evaluation, *, online_goals: bool = False) -> None:
     # CLI-only binding. Leave the original checkout, PPO and reference entry points intact.
     trainer.load_robot_config = asset.load_robot
     trainer.calibrate_reset_table = evaluation.calibrate_reset_table = asset.make_reset_table
@@ -164,4 +165,4 @@ def install(trainer, evaluation) -> None:
     warp.WarpWheelEnv = J001Warp
     ref.command.BIN_FRAMES = 100
     lib = ref.command.CommandLib
-    lib.random_all_in_one = staticmethod(partial(train_clips, lib.random_all_in_one))
+    lib.random_all_in_one = staticmethod(partial(train_clips, lib.random_all_in_one, online_goals=online_goals))

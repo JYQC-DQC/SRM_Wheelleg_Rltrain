@@ -82,13 +82,16 @@ def main() -> None:
         extra = argparse.ArgumentParser(add_help=False)
         extra.add_argument("--idle_weight", type=float, default=0.0)
         extra.add_argument("--stop_clips", type=int, default=0)
+        extra.add_argument("--jump_vz", type=float, help="Override RapidWM's jump velocity weight")
+        extra.add_argument("--air_clear", type=float, help="Override RapidWM's wheel clearance weight")
+        extra.add_argument("--online_goals", action="store_true", help="Hide future joystick and button edges")
         study, rest = extra.parse_known_args(sys.argv[2:])
         args = trainer.parse_args(DEFAULTS + rest)
-        args.idle_weight, args.stop_clips = study.idle_weight, study.stop_clips
+        vars(args).update(vars(study))
         if args.robot in ("shu_j001", "shu_j001_1129"):
             from . import j001
 
-            j001.install(trainer, evaluation)
+            j001.install(trainer, evaluation, online_goals=args.online_goals)
             if args.idle_weight or args.stop_clips:
                 from .stationary import install
 
@@ -96,8 +99,16 @@ def main() -> None:
             if "--log_dir" not in sys.argv[2:]:
                 args.log_dir = f"runs/shu_train/wm_{args.robot}"
         else:
+            if args.online_goals or args.stop_clips or args.idle_weight:
+                parser.error("J001 online/stop experiments require --robot shu_j001 or shu_j001_1129")
             trainer.load_robot_config = ref.reference_robot
-        trainer.load_task_config = ref.reference_task
+        overrides = {}
+        for name, weight in (("w_jump_vz", args.jump_vz), ("w_air_clear", args.air_clear)):
+            if weight is not None:
+                if not 0 <= weight < float("inf"):
+                    parser.error(f"{name} must be finite and nonnegative")
+                overrides[name] = weight
+        trainer.load_task_config = lambda name: ref.reference_task(name).with_overrides(overrides)
         ref.command._AIO_MODE_FNS = ref.training_modes()
         trainer.train(args)
         return
