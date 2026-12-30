@@ -86,6 +86,7 @@ def main() -> None:
         extra.add_argument("--air_clear", type=float, help="Override RapidWM's wheel clearance weight")
         extra.add_argument("--online_goals", action="store_true", help="Hide future joystick and button edges")
         extra.add_argument("--freeze_pi_norm", action="store_true")
+        extra.add_argument("--full_flight", action="store_true", help="Prioritize entries and subsequent steps")
         extra.add_argument("--focus", type=float, default=0.0)
         extra.add_argument("--rise_guide", type=float, default=0.0)
         extra.add_argument("--rise_prob", type=float, default=0.0)
@@ -109,6 +110,8 @@ def main() -> None:
                 parser.error("J001 online/stop experiments require --robot shu_j001 or shu_j001_1129")
             trainer.load_robot_config = ref.reference_robot
         overrides = {}
+        if args.full_flight and not (args.focus and args.stair_prob):
+            parser.error("--full_flight requires --focus and --stair_prob")
         if args.freeze_pi_norm or args.focus:
             if args.robot != "shu_j001_1129" or not args.resume or not 0 <= args.focus <= 0.5:
                 parser.error("Focus trials require a 1129 warm start and 0 <= --focus <= 0.5")
@@ -117,7 +120,7 @@ def main() -> None:
             if args.freeze_pi_norm:
                 focus.freeze_norm(trainer)
             if args.focus:
-                focus.install(trainer, args.focus)
+                focus.install(trainer, args.focus, flight=args.full_flight)
         if args.rise_guide and (not args.rise_prob or not args.stair_prob or not 0 < args.rise_guide < float("inf")):
             parser.error("A positive finite rise guide requires --rise_prob and --stair_prob")
         if args.rise_prob:
