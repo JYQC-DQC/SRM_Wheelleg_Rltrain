@@ -1,0 +1,190 @@
+# 轮腿机器人 | 扫频辨识、RL 训练与电机控制参数
+# 读法：训练用 training；移植控制器查 firmware_equivalent；其余是对照与验证，不叠加。
+# 这是一份独立参数表，不是可覆盖现有 robot.yaml 的补丁。未改模型、固件或旧策略。
+version: "2026-12-06"
+status: offline_candidate
+profiles: {no_spring: limited, spring: shared, wheel: experiment_15}
+order:
+  # 6 元向量：左前髋、左后髋、左轮、右前髋、右后髋、右轮
+  joint: [left_front, left_rear, left_wheel, right_front, right_rear, right_wheel]
+  hip: [left_front, left_rear, right_front, right_rear]
+  side: [left, right]                     # 双侧向量、矩阵的行
+  direction_columns: [positive, negative] # 轮端方向按扫频速度坐标，不是原始 CAN 码的符号
+
+# 1 | 新策略训练候选。名义回放先关闭随机化；所有机械量折算到输出轴。
+training:
+  timing:
+    physics_dt_s: 0.002
+    control_hz: 500
+    policy_hz: 100
+    control_ticks_per_action: 5
+  policy:
+    # 髋：位置增量 rad；轮：目标角速度 rad/s。沿用原动作尺度，不沿用旧 USD 的零点。
+    action_scales: [0.5, 0.5, 10.0, 0.5, 0.5, 10.0]
+    # 髋 τ = Kp*(q_ref-q) - Kd*dq；轮 τ = Kd*(ω_ref-ω)，轮不控位置。
+    # Kp 单位 N·m/rad，Kd 单位 N·m·s/rad。均无积分项。
+    kp: [68, 68, 0, 68, 68, 0]
+    kd: [2.75, 2.75, 0.19702589807852966, 2.75, 2.75, 0.19702589807852966]
+    torque_limit_nm: [40, 40, 5, 40, 40, 5]  # 接口上限；轮电流限幅更紧，见 wheel
+
+  # 无簧 limited：在低速换向精度与关节速度误差之间折中。
+  # 库仑摩擦上限 Fc(v) = Fc + ΔF*exp(-(v/Vs)^2)。运动阻力与速度反向，另计 -B*v。
+  # 零速由静摩擦约束处理。求解器已计入的摩擦、阻尼不可再按全量施加。
+  hip:
+    hip_coulomb_nm:          [0.5729844163, 0.3439151206, 0.6551246716, 0.4550083712]
+    hip_stribeck_delta_nm:   [0.0,          0.4433286144, 0.0345842875, 0.3900525861]
+    hip_stribeck_speed_rad_s: [0.5074364596, 0.5074364596, 0.5849637745, 0.5849637745]
+    hip_viscous_nm_s_rad:    [0.1429209666, 0.4872129916, 0.3526853957, 0.5303438187]
+    # 闭环等效附加惯量，替换相应数值项，不是裸转子惯量，也不是整个腿的刚体惯量。
+    hip_armature_kg_m2: [0.04256836763, 0.03111685321, 0.02770961744, 0.02383699642]
+    # 延迟保持指令后过一阶环节。τ 是时间常数，delay 从反馈采样算起，已含发布延迟。
+    hip_tau_s:   [0.00539813652, 0.00725941916, 0.00485411070, 0.00806451104]
+    hip_delay_s: [0.00106624084, 0.00094581108, 0.00174008774, 0.00122076810]
+    torque_gain: [1, 1, 1, 1]           # 固定假设
+    torque_bias_nm: [0, 0, 0, 0]
+  passive:
+    knee_coulomb_nm: [0.2590856053, 0.3538735923]
+    knee_viscous_nm_s_rad: [0.2313681098, 0.2454416282]
+    link_viscous_nm_s_rad: 0.005         # 台架模型固定值，不是独立辨识值
+
+  # 带簧 shared：左右各自拟合推力、刚度、方向偏置及幅值，仅共用过渡宽度。
+  # x 是滑杆伸出量（m），不是腿长；伸出为正。F = F20 - k*(x-0.020) - c*dx/dt。
+  # 轴向力只施加一次：有滑动副时直接施加；无滑动副时用雅可比转为关节力矩。
+  spring:
+    reference_extension_m: 0.020
+    f20_n: [438.7160409, 438.4136179]
+    stiffness_n_m: [3355.986651, 3834.038414]
+    damping_n_s_m: [0, 0]                # 额外黏性项不能稳定分离，暂不加；不表示实物无阻尼
+    # 固件角坐标 d = q前 - q后。复位 z=0，d_prev=d；每步先算变化再更新 d_prev。
+    # z = clip(z + wrap_to_pi(d-d_prev)/width, -1, 1)；u = bias + amplitude*z。
+    # 额外被动力矩 [前,后] = [-u,+u]，按轴向映射到仿真。只算静态中心线时不加。
+    # 此项含安装后摩擦与迟滞，不再加旧方向项、静态半差或第二套轴向迟滞。
+    direction_bias_nm: [-0.3965239323, -0.4537375294]
+    direction_amplitude_nm: [1.3364389183, 0.9106283757]
+    direction_width_rad: 0.01345449033
+
+  # 轮.csv，试验 15。以指令电流拟合；K 是假设的轮端转矩常数，不是测力标定。
+  # 轮端速度 P 和 policy.kd 中的轮系数是同一控制律的两种单位，二选一。
+  wheel:
+    wheel_torque_nm_per_a: 0.24628237259816207
+    wheel_speed_kp_a_per_rad_s: 0.80
+    wheel_current_limit_a: 20.0
+    current_limited_torque_nm: 4.925647451963241  # K*20，非高速持续能力或实测堵转力矩
+    # 目标是轮端总惯量；仅补足 J_total - 新资产已包含的等效轴向惯量。若差为负先复核。
+    wheel_total_inertia_kg_m2: [0.004841963957421422, 0.004760164254493747]
+    # 行：左、右；列：正转、反转的阻力矩绝对值。运动时 τ_loss=-sign(ω)*Fc(dir)-B*ω。
+    wheel_coulomb_pos_neg_nm:
+      - [0.06982930400902206, 0.09520025119308553]
+      - [0.07459099181814960, 0.09250503748415083]
+    wheel_viscous_nm_s_rad: [0.00936922388025514, 0.008674193403095113]
+    # 下列 null = 尚未确认，不等于零。不可把试验最高速度当成带载转速上限。
+    validated_current_tau_s: null
+    validated_delay_s: null
+    loaded_torque_speed_curve: null
+
+  # 可选域随机化：区间为名义值的乘数，不是置信区间。先用上面的名义值验收。
+  randomization:
+    hip_friction_scale: [0.85, 1.15]     # 每髋一个倍率，同一髋 Fc 与 ΔF 共用
+    hip_viscous_scale: [0.80, 1.20]
+    hip_stribeck_speed_scale: [0.80, 1.20] # 每腿一个倍率，前后髋共用
+    hip_armature_scale: [0.90, 1.10]
+    hip_tau_scale: [0.80, 1.20]         # 不再叠加旧 hip_tau_range_s
+    f20_scale: [0.95, 1.05]
+    stiffness_scale: [0.90, 1.10]
+    # 每车整套选 shared 或同装配 joint，禁止单独混抽右腿旧场景。
+    direction_probabilities: {shared: 0.5, joint: 0.5}
+    alternate_direction:
+      bias_nm: [-0.4369520615, -0.5030699141]
+      amplitude_nm: [1.5788083762, 1.0585058128]
+      width_rad: [0.01996877228, 0.01238672798]
+    # 轮端采用本轮拟合的左右名义值；不将旧轮端场景表叠加到新结果。
+    wheel_profile: nominal_only
+
+# 2 | 新 PD 的固件等效写法，非当前已烧录值。两个比例环串级，不再外加一次微分。
+firmware_equivalent:
+  hip_all:
+    # 外环 Kp=68/2.75，输出 rad/s；内环 Kp=2.75，输出 N·m。目标速度前馈为零。
+    angle_PID: {Kp: 24.727272727272727, Ki: 0, Kd: 0, MaxOut: 100}
+    speed_PID: {Kp: 2.75, Ki: 0, Kd: 0, MaxOut: 40}
+  wheel_both:
+    # 速度环 P=0.80 A/(rad/s)，I=D=0。下行字段用于电机轴 deg/s → C620 电流码。
+    # Kp_raw = 0.80*(16384/20)/((268/17)*180/π)，不是仿真 Kd。
+    reduction_ratio: 15.764705882352942
+    speed_PID: {Kp: 0.7255568, Ki: 0, Kd: 0, MaxOut: 16384}
+
+# 3 | 仅用于复现、对照。以下都不是额外的训练参数。
+reference_only:
+  old_policy_hip_pd:
+    kp: [52, 52, 48, 48]
+    kd: [2.5, 2.5, 3.0, 3.0]
+  acquisition_hip_pd:
+    no_spring: {kp: 40, kd: 1.2, torque_limit_nm: 10}
+    spring: {kp: 76, kd: 3.4}
+  # 若从实际发包时刻而非反馈时刻回放，用下面一行替代 hip_delay_s，不能相加。
+  hip_extra_delay_after_tx_s: [0.00042224084, 0.00041981108, 0.00109608774, 0.00069476810]
+  vertical_no_spring:
+    # 竖放固定基座：两种重力矩倍率为替代方案。不得改整车世界重力、质量或力矩增益。
+    static_multiplier: [1.2512214820988758, 1.1882972577101276]
+    dynamic_multiplier: [1.265, 1.183]
+    static_pairs: [13, 103]
+    cad_static_rmse_nm: [0.443735, 0.299105]
+    corrected_leave_length_out_rmse_nm: [0.219429, 0.161201]
+  wheel_identification:
+    # 不依赖假设 K 的电流域拟合量；如 K 更新，应同步换算轮端惯量、阻力、Kd 和限幅。
+    inertia_over_k_a_s2_per_rad: [0.019660213219245055, 0.01932807534813099]
+    coulomb_pos_neg_a:
+      - [0.28353350372727070, 0.38654918818902095]
+      - [0.30286776528604165, 0.37560559656895703]
+    viscous_over_k_a_s_per_rad: [0.03804260849615130, 0.03522052070388348]
+    # 正、反向起动指令有离散，不能当作恒定静摩擦力矩，也不作为前馈。
+    onset_pos_neg_a: [[0.7361, -0.3064], [0.4309, -0.8936]]
+    repeat_onset_pos_neg_a: [[0.7129, -0.7446], [0.2563, -0.8923]]
+    target_range_rad_s: [-83, 83]
+    observed_min_max_rad_s: [[-61.5045, 62.0824], [-61.4580, 61.2255]]
+    # 这组瞬态拟合的延迟碰到搜索上界，不作已验证驱动常数。
+    exploratory_lag_ms: [0.94359323, 0.63012313]
+    exploratory_delay_ms: [2.0, 2.0]
+
+# 4 | 验证边界，以下双侧结果均按 [左, 右]。架空固定台架不等于整车接地验证。
+validation:
+  no_spring_horizontal_limited:
+    p6_p9_wheel_center_rmse_mm: [1.5374, 1.6050]
+    p6_p9_low_speed_reversal_rmse_mm: [1.9095, 1.7187]
+  spring_shared:
+    static_pairs: [108, 106]
+    leg_length_coverage_approx_mm: [200, 300]
+    slider_extension_min_max_m: [[0.006975536, 0.032418957], [0.007199245, 0.032387867]]
+    centerline_force_rmse_n: [6.53503, 13.49870]
+    leave_length_out_force_rmse_n: [7.11488, 13.76061]
+    # 以下回放复现带簧采集控制器，不是对新 PD 或新 USD 的验收。
+    p6_p9_length_rmse_1ms_mm: [1.560, 1.392]
+    p6_p9_length_rmse_2ms_mm: [1.61536, 1.38253]
+  hip_pd_mujoco:
+    # 1 ms 物理、500 Hz PD、100 Hz 目标，q_ref=q0+平衡力矩/Kp+增量。
+    # 只评价平衡点附近响应，不代表同一零偏直接支撑整车。大阶跃在 260 mm 工作点。
+    operating_lengths_mm: [210, 260, 290]
+    small_step_rad: 0.10
+    small_step_mean_rise_ms: [64.15625, 61.65625]
+    large_step_diff_rad: 0.20
+    large_step_other_rad: 0.25
+    large_step_peak_command_nm: [37.01959, 37.80493]
+  wheel_measured:
+    step_0_to_20_rise_10_90_ms: [39.19535, 41.41430] # 以实际稳态变化量计算
+    step_0_to_20_final_rad_s: [18.74722, 18.78050]
+  new_usd_verified: false
+  whole_robot_ground_contact_verified: false
+  new_pd_hardware_verified: false
+
+# 5 | 换新 USD 时先核对轴向、零点、滑杆读数、惯量和闭链，再做架空及触地短测。
+# 仅供追溯，路径相对本文件；读取参数无需加载任何外部文件。
+sources:
+  no_spring: new_sweep/stribeck/balanced/profiles.json
+  gravity: new_sweep/parameters.json
+  spring: gas_spring/parameters.json
+  training_baseline: gas_spring/training_candidate/dynamics_only.yaml
+  replay_2ms: gas_spring/training_candidate/validation/full_2ms.json
+  wheel_raw: "C:/Users/Dai/Desktop/新扫频/轮.csv"
+  wheel_fit: pd_sweep/wheel_fit.json
+  wheel_transient: pd_sweep/wheel_drive.json
+  wheel_steps: pd_sweep/wheel_steps.csv
+  hip_pd: pd_sweep/comparison.csv
