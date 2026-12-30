@@ -71,16 +71,30 @@ def rank(folder: Path) -> list[dict]:
             or s["press_s"] is not None
             or s.get("physical", False)
             or s.get("teacher", False)
-            or s["duration_s"] != 5
+            or s.get("approaches", False)
+            or s.get("sweep") is not None
+            or s["duration_s"] not in range(5, 11)
         ):
             raise ValueError(f"Mismatched checkpoint or evaluation mode for {name}")
         # Pre-contact-rule reports used instantaneous stops and did not write the flag.
         stair_contact = s.get("stair_contact", False)
-        stair_modes.add(stair_contact)
+        # Standard reports before speed overrides always used 1.8 m/s for ascents.
+        up_speed = s.get("up_speed_m_s")
+        if up_speed is None:
+            up_speed = 1.8
+        if not 1.0 <= up_speed <= 2.0:
+            raise ValueError(f"Invalid ascent speed for {name}")
+        stair_modes.add((stair_contact, s["duration_s"], up_speed))
         if len(stair_modes) != 1:
-            raise ValueError(f"Mixed stair termination rules in {folder}. Re-evaluate all models with the same rule")
+            raise ValueError(f"Mixed stair termination rules, durations or ascent speeds in {folder}")
         rows.append(
-            dict(name=name, stair_contact=stair_contact, **score(m["summary"], s["summary"], r["summary"], o, t))
+            dict(
+                name=name,
+                stair_contact=stair_contact,
+                stair_duration_s=s["duration_s"],
+                up_speed_m_s=up_speed,
+                **score(m["summary"], s["summary"], r["summary"], o, t),
+            )
         )
     if not rows:
         raise ValueError(f"No metrics in {folder}")

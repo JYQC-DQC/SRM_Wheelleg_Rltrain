@@ -70,3 +70,16 @@ def test_rank_requires_uniform_stair_termination(tmp_path, ideal_reports):
     old.write_text(json.dumps(dict(reports["stair_eval"], ckpt="old")), encoding="utf-8")
     result = rank.rank(tmp_path)
     assert len(result) == 2 and all(row["stair_contact"] and row["total"] == 100 for row in result)
+    reports["stair_eval"]["duration_s"] = 10.0
+    old.write_text(json.dumps(dict(reports["stair_eval"], ckpt="old")), encoding="utf-8")
+    with pytest.raises(ValueError, match="durations"):
+        rank.rank(tmp_path)
+    new = tmp_path / "candidate_stair_eval.json"
+    new.write_text(json.dumps(dict(reports["stair_eval"], ckpt="candidate")), encoding="utf-8")
+    assert all(row["stair_duration_s"] == 10 for row in rank.rank(tmp_path))
+    new.write_text(json.dumps(dict(reports["stair_eval"], ckpt="candidate", up_speed_m_s=1.0)), encoding="utf-8")
+    with pytest.raises(ValueError, match="speeds"):
+        rank.rank(tmp_path)
+    new.write_text(json.dumps(dict(reports["stair_eval"], ckpt="candidate", approaches=True)), encoding="utf-8")
+    with pytest.raises(ValueError, match="evaluation mode"):
+        rank.rank(tmp_path)
