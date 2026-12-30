@@ -70,7 +70,7 @@ class Teacher:
         return self.previous[:, self.order]
 
 
-def _cases() -> list[dict]:
+def _cases(high: bool = False) -> list[dict]:
     # Exclude the exact screening and holdout combinations. No scripted button or future terrain hint.
     variants = (
         (0.85, 1.35, 0.29, 0),
@@ -82,7 +82,19 @@ def _cases() -> list[dict]:
     )
     cases = []
     for c in stairs.COURSES:
-        for distance, speed, height, yaw in variants:
+        rows = variants
+        if high and c.rise >= 0.20:
+            rows = variants + (
+                (0.90, 1.40, 0.31, 0),
+                (0.95, 1.65, 0.305, -4),
+                (1.12, 1.7, 0.30, 4),
+                (1.18, 1.90, 0.30, 0),
+                (1.28, 2.0, 0.31, -3),
+                (1.4, 1.95, 0.30, 3),
+                (1.5, 1.85, 0.305, 0),
+                (1.55, 1.5, 0.31, 0),
+            )
+        for distance, speed, height, yaw in rows:
             cases.append(
                 dict(
                     course=c.name,
@@ -105,7 +117,7 @@ class DemoCPU(stair_eval.StairCPU):
     sample_steps = STEPS
 
 
-def _environment(cases: list[dict]) -> DemoCPU:
+def _environment(cases: list[dict], steps: int = STEPS) -> DemoCPU:
     ev = import_module(f"{reference.PACKAGE}.eval")
     j001.cpu.prepare_mj_model = j001.prepare
     cfg = j001.asset.load_robot("shu_j001_1129")
@@ -113,7 +125,7 @@ def _environment(cases: list[dict]) -> DemoCPU:
     topo = ev.RobotTopology.from_mj_model(model, cfg)
     table = j001.asset.make_reset_table(model, cfg, topo)
     terrain, path = stairs.arena(cfg, topo, table)
-    clips = torch.zeros(len(cases), STEPS + 1 + GOALS, 5)
+    clips = torch.zeros(len(cases), steps + 1 + GOALS, 5)
     clips[..., 0] = torch.tensor([c["vx_m_s"] for c in cases])[:, None]
     clips[..., 3] = torch.tensor([c["height_m"] for c in cases])[:, None]
     cmd = j001.OnlineCommands(clips.flatten(0, 1), [clips.shape[1]] * len(cases))
@@ -125,7 +137,11 @@ def _environment(cases: list[dict]) -> DemoCPU:
         tree.find("compiler").set("discardvisual", "true")
         xml = Path(temp) / "demonstrations.xml"
         tree.write(xml, encoding="utf-8")
-        return DemoCPU(
+
+        class SizedDemo(DemoCPU):
+            sample_steps = steps
+
+        return SizedDemo(
             len(cases),
             cfg,
             str(xml),
@@ -152,14 +168,15 @@ def _validate(data: dict[str, torch.Tensor]) -> None:
 
 
 @torch.inference_mode()
-def collect(teacher_path: Path, out: Path) -> dict:
-    cases = _cases()
+def collect(teacher_path: Path, out: Path, high: bool = False) -> dict:
+    cases = _cases(high)
+    steps = 800 if high else STEPS
     teacher = Teacher(teacher_path, len(cases))
-    env = _environment(cases)
-    env.max_episode_steps = STEPS + 1
+    env = _environment(cases, steps)
+    env.max_episode_steps = steps + 1
     history = {key: [] for key in ("s", "s1", "a", "a_prev", "xi", "obs", "goal")}
     failed = torch.zeros(env.N, dtype=torch.bool)
-    for _ in range(STEPS):
+    for _ in range(steps):
         obs = env.observe()
         goal = env.cmd.goal(env.f, GOALS)
         # Preserve the action actually passed to the identified drive, including RapidWM's clipping.
@@ -181,10 +198,10 @@ def collect(teacher_path: Path, out: Path) -> dict:
     report = dict(
         teacher=str(teacher_path),
         robot=env.robot_cfg.id,
-        steps=STEPS,
+        steps=steps,
         scenarios=rows,
         retained=keep,
-        summary=dict(cases=len(cases), passed=len(keep), transitions=len(keep) * STEPS),
+        summary=dict(cases=len(cases), passed=len(keep), transitions=len(keep) * steps),
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.with_suffix(".json").write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
@@ -200,9 +217,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--teacher", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--high", action="store_true", help="8 s with extra 20 and 21 cm attempts")
     args = parser.parse_args()
     torch.set_num_threads(1)
-    print(json.dumps(collect(args.teacher, args.out)["summary"]))
+    print(json.dumps(collect(args.teacher, args.out, args.high)["summary"]))
 
 
 if __name__ == "__main__":

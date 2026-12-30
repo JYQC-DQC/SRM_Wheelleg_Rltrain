@@ -61,6 +61,9 @@ def test_demo_approaches_do_not_copy_screening_or_holdout():
 
     examples = keys(demo._cases())
     assert len(examples) == 6 * len(demo.stairs.COURSES)
+    extended = keys(demo._cases(high=True))
+    assert len(extended) == 84 and examples < extended
+    examples = extended
     approaches = keys(demo.stair_eval._approaches())
     assert len(approaches) == 30 and approaches.isdisjoint(examples)
     assert all(approaches.isdisjoint(keys(demo.stair_eval._cases(h, False))) for h in (True, False))
