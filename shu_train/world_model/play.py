@@ -17,7 +17,11 @@ from .j001_actuator import IdentifiedDrive, configure_losses
 from .play_map import TUNNEL, TUNNEL_X, PlayMap
 
 MODEL = asset.ROOT.parent / "runs/shu_train/remote_j001_1230/runs/j001_quality/export1500/policy.onnx"
-MODEL_1129 = asset.ROOT.parent / "runs/shu_train/remote_1129/selected/policy.onnx"
+GIMBAL_RUNS = asset.ROOT.parent / "runs/shu_train/remote_1129"
+MODEL_1129 = GIMBAL_RUNS / "selected/policy.onnx"
+BALANCED = GIMBAL_RUNS / "sweep_v2/exports/balance_450/policy.onnx"
+KEYS = {key: key for key in "wsadqefjzxrpcmt"}
+KEYS.update({"k": " ", " ": " ", "u": "-", "i": "+"})
 
 
 def policy_frames(session: ort.InferenceSession) -> tuple[int, int]:
@@ -39,6 +43,7 @@ class Player:
         opt = ort.SessionOptions()
         opt.intra_op_num_threads = opt.inter_op_num_threads = 1
         self.policy_path = policy.resolve(strict=True)
+        self.press_tick = 125 if self.policy_path == BALANCED.resolve() else 120
         self.policy = ort.InferenceSession(str(self.policy_path), sess_options=opt, providers=["CPUExecutionProvider"])
         self.hist, self.goal_frames = policy_frames(self.policy)
         self.cfg = asset.load_robot(robot)
@@ -176,7 +181,7 @@ class Player:
     def step(self) -> None:
         d, m = self.data, self.model
         # Reproduce the checked approach. The actual six actions still come from the ONNX policy.
-        if self.trial_tick == 120:
+        if self.trial_tick == self.press_tick:
             self.peak = self.jumps["peak_range"][1]
             self.jump()
         self.history[:-1] = self.history[1:]
@@ -291,8 +296,11 @@ def view(player: Player) -> None:
         if action == glfw.PRESS:
             if key == glfw.KEY_ESCAPE:
                 glfw.set_window_should_close(win, True)
-            else:
-                events.put(key)
+            elif not mods & (glfw.MOD_CONTROL | glfw.MOD_ALT | glfw.MOD_SUPER):
+                # Only our bindings receive letters. Do not forward to any MuJoCo UI key handler.
+                key_name = chr(key).lower() if 32 <= key < 127 else ""
+                if key_name in KEYS:
+                    events.put(KEYS[key_name])
 
     mouse = glfw.get_cursor_pos(window)
 
@@ -346,7 +354,9 @@ def view(player: Player) -> None:
         rows()
         ttk.Button(frame, text="到所选地形出生点", command=select).pack(fill="x", pady=6)
         ttk.Button(
-            frame, text="T    30 cm 隧道试跳   ·   2.5 m/s   ·   1.20 s 起跳", command=lambda: events.put("t")
+            frame,
+            text=f"T    30 cm 隧道试跳   ·   2.5 m/s   ·   {player.press_tick / 100:.2f} s 按键",
+            command=lambda: events.put("t"),
         ).pack(fill="x", pady=(0, 4))
         actions = ttk.Frame(frame)
         actions.pack(fill="x")
@@ -357,7 +367,7 @@ def view(player: Player) -> None:
                 ("F  助跑", "f"),
                 ("A  左转", "a"),
                 ("D  右转", "d"),
-                ("空格  停车", " "),
+                ("K  停车", " "),
                 ("Q  左旋", "q"),
                 ("E  右旋", "e"),
                 ("J  跳跃", "j"),
@@ -383,15 +393,17 @@ def view(player: Player) -> None:
         label = tk.StringVar()
         ttk.Label(frame, textvariable=label, justify="left").pack(anchor="w", pady=(10, 3))
         ttk.Label(
-            frame, text="W/S 每次 0.25 m/s    ·    A/D 每次 0.5 rad/s\n控制面板可用字母键，切换地形后暂停。"
+            frame, text="W/S 每次 0.25 m/s    ·    A/D 每次 0.5 rad/s\nU/I 上一地形/下一地形    ·    K 或空格停车"
         ).pack(anchor="w")
 
         def keypress(e):
-            k = e.keysym.lower()
-            if k == "space":
-                k = " "
-            if len(k) == 1 and k in "wsadqefjzxrpcmt ":
-                events.put(k)
+            if e.state & 0x0004:
+                return
+            k = " " if e.keysym == "space" else e.keysym.lower()
+            if k in KEYS:
+                events.put(KEYS[k])
+                return "break"
+            if len(k) == 1 and k.isalpha():
                 return "break"
 
         root.bind_class("ReplayInput", "<KeyPress>", keypress)
@@ -419,19 +431,6 @@ def view(player: Player) -> None:
                     player.profile, player.row = event
                     player.reset()
                     continue
-                if isinstance(event, int):
-                    event = {
-                        328: "w",
-                        322: "s",
-                        324: "a",
-                        326: "d",
-                        325: " ",
-                        320: "r",
-                        335: "j",
-                        334: "+",
-                        333: "-",
-                        glfw.KEY_EQUAL: "+",
-                    }.get(event, chr(event).lower() if 32 <= event < 127 else "")
                 if event == "c":
                     overview = not overview
                     if overview:
@@ -503,10 +502,11 @@ if __name__ == "__main__":
     parser.add_argument("--robot", choices=("shu_j001", "shu_j001_1129"))
     parser.add_argument("--policy", type=Path)
     args = parser.parse_args()
-    if args.robot == "shu_j001_1129" and args.policy is None:
-        parser.error("--robot shu_j001_1129 requires --policy pointing to a fixed-gimbal ONNX")
-    if args.robot is None and args.policy is None and MODEL_1129.is_file():
-        args.robot, args.policy = "shu_j001_1129", MODEL_1129
-    if args.robot is None and args.policy is not None and args.policy.resolve() == MODEL_1129.resolve():
+    if args.policy is None and args.robot != "shu_j001":
+        args.robot = "shu_j001_1129"
+        args.policy = BALANCED if BALANCED.is_file() else MODEL_1129
+    if args.policy is not None and args.policy.resolve().is_relative_to(GIMBAL_RUNS.resolve()):
+        if args.robot == "shu_j001":
+            parser.error("A fixed-gimbal policy cannot be paired with a bare chassis")
         args.robot = "shu_j001_1129"
     view(Player(args.policy or MODEL, args.robot or "shu_j001"))
