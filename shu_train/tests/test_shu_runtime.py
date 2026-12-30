@@ -675,6 +675,19 @@ def checkpoint(e, path):
     )
 
 
+def test_flat_fork_penalty_starts_strictly_above_three_cm(runtime):
+    e = make_runtime(runtime, "p1-flat")
+    reset(e, 32)
+    interval(e, e.shu.event.phase == DRIVE)
+    state = e._measure()
+    dx = torch.tensor([0.029, 0.03, 0.031, -0.04])
+    state["wheel_position_b"][:4, :, 0] = torch.stack((dx, torch.zeros_like(dx)), dim=1)
+    e.shu.event.reward_phase[:4] = DRIVE
+    terms = e.shu.rewards(state)
+    torch.testing.assert_close(terms["no_fork"][:4], torch.tensor([0.0, 0.0, -1.0, -1.0]) * e.step_dt)
+    torch.testing.assert_close(terms["no_fork_square"][:4], -(5 * dx).square() * e.step_dt)
+
+
 def test_flat_observation_keeps_straight_wz_zero_as_measured_yaw_drifts(runtime):
     e = make_runtime(runtime, "p1-flat")
     reset(e, 32)

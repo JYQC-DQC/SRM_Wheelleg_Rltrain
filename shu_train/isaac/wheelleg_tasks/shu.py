@@ -498,6 +498,7 @@ class ShuP1:
             self.params,
             e.step_dt,
             terrain_masks=terrain_masks,
+            fork_threshold_m=0.03
             stair_rewards=self.stair_rewards,
             diagnostics=diagnostics,
             guide_contact_scale=e.training.stage.get("guide_contact_scale", 1.0) if self.stage == "p1-stairs" else 1.0,

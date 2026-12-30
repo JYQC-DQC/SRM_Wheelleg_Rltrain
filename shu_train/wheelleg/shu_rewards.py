@@ -92,6 +92,7 @@ def shu_reward_terms(
     dt: float,
     *,
     terrain_masks: tuple[torch.Tensor, torch.Tensor] | None = None,
+    fork_threshold_m: float = 0.03,
     guide_contact_scale: float = 1.0,
     stair_rewards: Mapping[str, float] | None = None,
     diagnostics: dict | None = None,
@@ -274,7 +275,7 @@ def shu_reward_terms(
         "angular_xy": paid("angular_xy", angular_xy_rate, controlled),
         "orientation": paid("orientation", tilt, controlled, tilt_floor, one, scale=torch.where(rise, 0.6, one)),
         "no_fork_square": paid("no_fork_square", -(5.0 * dx).square(), on_ground_terms),
-        "no_fork": paid("no_fork", -(dx.abs() > 0.05).to(dx.dtype), drive & fork_threshold),
+        "no_fork": paid("no_fork", -(dx.abs() > fork_threshold_m).to(dx.dtype), drive & fork_threshold),
         "undesired_contact": paid("undesired_contact", contact_rate, on_ground_terms, -2.0, 0.0),
         **{
             name: paid(name, -cost * (1 if name in ("joint_torque", "leg_soft_limits") else smooth_scale), controlled)
