@@ -1,0 +1,103 @@
+# RoboMaster cyclBot 6 自由度闭链五连杆轮腿机器人配置（24.75 kg，云台锁定）
+
+[robot]
+id = "rm_cyclbot"
+asset = "../多轮腿模型/rm_cyclbot_seribot/wheel_legged_description/cyclBot/mjcf/wheelLegged_cyclBot.xml"
+root_body = "base_link"
+wheel_bodies = ["left_chassis_wheel_link", "right_chassis_wheel_link"]
+wheel_radius = 0.0675
+wheel_radius_effective = 0.0675
+
+[sim]
+control_dt = 0.02
+physics_dt = 0.002
+solver_iters = 25
+ls_iters = 20
+cone = "pyramidal"
+ncon_per_world = 32
+njmax = 128
+lock_joints = ["^gimbal_.*", ".*_friction_wheel_joint$", "^feeder_desk_joint$"]
+primitive_colliders = true
+
+[joints]
+leg_act = [
+  "left_front_hip_joint", "left_rear_hip_joint",
+  "right_front_hip_joint", "right_rear_hip_joint",
+]
+wheel_act = ["left_chassis_wheel_joint", "right_chassis_wheel_joint"]
+spring = []
+wheel_pairs = [[0, 1]]
+mirror_pairs = [
+  ["left_front_hip_joint", "right_front_hip_joint", -1.0],
+  ["left_rear_hip_joint", "right_rear_hip_joint", -1.0],
+  ["left_chassis_wheel_joint", "right_chassis_wheel_joint", -1.0],
+]
+
+[actuators.leg]
+kp = 105.0
+kd = 4.0
+tau_max = 90.0
+vel_max = 18.0
+action_scale = 0.50
+pmsm_clip = true
+motor_knee = 0.70
+
+[actuators.wheel]
+kv = 0.70
+tau_max = 18.0
+vel_max = 45.0
+action_scale = 25.0
+pmsm_clip = true
+motor_knee = 0.70
+
+[reset]
+mode = "settle"
+z_init = 0.22
+settle_steps = 120
+height_table_points = 17
+max_loop_err_mm = 2.0
+height_sweep_dir = [1.0, -1.0, -1.0, 1.0]
+sweep_max_rad = 0.28
+zero_default_pose = false
+
+[reset.default_pose]
+left_front_hip_joint = 0.70
+left_rear_hip_joint = -0.70
+right_front_hip_joint = -0.70
+right_rear_hip_joint = 0.70
+
+[commands]
+vx_range = [-2.5, 2.5]
+wz_range = [-7.0, 7.0]
+height_range = [0.125, 0.195]
+action_clip = 2.0
+wheel_sincos = false
+
+[termination]
+contact_mode = "chassis_only"
+chassis_clear_m = 0.005
+tilt_cos = 0.65
+term_height = 0.095
+term_speed = 10.0
+
+[jump]
+tilt_cos = 0.55
+
+[dr]
+friction = [0.55, 1.35]
+mass_scale = [0.88, 1.12]
+pd_scale = [0.85, 1.15]
+delay_substeps = [0, 4]
+com_offset = [-0.015, 0.015]
+push_interval_s = 2.0
+push_vel_xy = 0.60
+push_ang_xy = 1.00
+push_gate_min_up_z = 0.78
+
+[train_defaults]
+num_envs = 512
+buffer_steps = 300
+wm_batch = 1536
+pi_batch = 512
+wm_hidden = [512, 512, 512]
+default_teacher = "none"

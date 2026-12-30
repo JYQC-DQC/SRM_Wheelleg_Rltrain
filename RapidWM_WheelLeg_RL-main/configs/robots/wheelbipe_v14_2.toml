@@ -1,0 +1,104 @@
+# 华南虎开源轮腿（SCUT wheelbipe_v14_2）机器人配置（37 刚体、6 闭环连杆及线性气弹簧）
+
+[robot]
+id = "wheelbipe_v14_2"
+asset = "assets/robots/wheelbipe_v14_2/wheelbipe_v14_2.xml"
+root_body = "base_link"
+chassis_geoms = ["base_link_box0"]
+wheel_bodies = ["left_wheel_link", "right_wheel_link"]
+wheel_geoms = ["left_wheel_link_cyl0", "right_wheel_link_cyl0"]
+wheel_radius = 0.060
+wheel_radius_effective = 0.060
+
+[sim]
+control_dt = 0.02
+physics_dt = 0.002
+solver_iters = 25
+ls_iters = 20
+cone = "pyramidal"
+ncon_per_world = 48
+njmax = 256
+lock_joints = [".*_guide_joint$", "^gimbal_.*"]
+
+[joints]
+leg_act = [".*_(front1|rear1)_joint$"]
+wheel_act = [".*_wheel_joint$"]
+spring = [".*_spring2_joint$"]
+wheel_pairs = [[0, 1]]
+mirror_pairs = []
+
+[actuators.leg]
+kp = 60.0
+kd = 2.0
+tau_max = 40.0
+vel_max = 17.0
+action_scale = 0.50
+pmsm_clip = true
+motor_knee = 0.70
+
+[actuators.wheel]
+kv = 0.50
+tau_max = 5.5
+vel_max = 63.4
+action_scale = 22.0
+pmsm_clip = true
+motor_knee = 0.70
+
+[spring]
+kind = "linear"
+offset = 0.06076
+force_down = 400.0
+force_up = 600.0
+length = 0.07
+bias_range = 50.0
+
+[reset]
+mode = "settle"
+z_init = 0.42
+settle_steps = 120
+height_table_points = 17
+max_loop_err_mm = 1.5
+height_sweep_dir = [1.0, -1.0, 1.0, -1.0]
+sweep_max_rad = 1.00
+zero_default_pose = false
+
+[commands]
+vx_range = [-3.0, 3.0]
+wz_range = [-13.0, 13.0]
+height_range = [0.20, 0.40]
+action_clip = 3.0
+wheel_sincos = false
+
+[termination]
+contact_mode = "chassis_only"
+chassis_clear_m = 0.005
+tilt_cos = 0.707
+term_height = 0.165
+term_speed = 11.0
+
+[jump]
+h_crouch = 0.205
+h_land = 0.235
+peak_range = [0.46, 0.62]
+step_heights = [0.15, 0.24, 0.32, 0.40]
+tilt_cos = 0.60
+term_height = 0.155
+
+[dr]
+friction = [0.55, 1.35]
+mass_scale = [0.88, 1.12]
+pd_scale = [0.85, 1.15]
+delay_substeps = [0, 4]
+com_offset = [-0.015, 0.015]
+push_interval_s = 1.6
+push_vel_xy = 0.85
+push_ang_xy = 1.60
+push_gate_min_up_z = 0.72
+
+[train_defaults]
+num_envs = 512
+buffer_steps = 300
+wm_batch = 1536
+pi_batch = 512
+wm_hidden = [512, 512, 512]
+default_teacher = "none"

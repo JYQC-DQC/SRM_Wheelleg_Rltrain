@@ -1,0 +1,143 @@
+# Mondo Robotics Open-Beni（MIT 开源）6 自由度轮腿机器人配置（1.68 kg，头部云台锁定）
+# 物理参数与单关节 10 Hz / zeta=2.0 PD 参数对齐 fan-ziqi/anymotion Open-Beni 参考配置。
+
+[robot]
+id = "mondo_beni"
+asset = "../多轮腿模型/mondo_beni/beni_base/mjcf/beni.xml"
+root_body = "base_link"
+chassis_geoms = ["base_collision"]
+wheel_bodies = ["LW_Link", "RW_Link"]
+wheel_radius = 0.038
+wheel_radius_effective = 0.038
+
+[sim]
+control_dt = 0.02
+physics_dt = 0.005
+solver_iters = 20
+ls_iters = 20
+ccd_iterations = 50
+cone = "pyramidal"
+ncon_per_world = 48
+njmax = 192
+lock_joints = ["^head_.*"]
+contact_solref = [0.01, 1.0]
+primitive_colliders = true
+
+[joints]
+leg_act = ["L1", "L2", "R1", "R2"]
+wheel_act = ["LW", "RW"]
+spring = []
+wheel_pairs = [[0, 1]]
+mirror_pairs = [
+  ["L1", "R1", 1.0],
+  ["L2", "R2", 1.0],
+  ["LW", "RW", 1.0],
+]
+
+[actuators.leg]
+kp = 6.37
+kd = 0.234
+tau_max = 3.6
+vel_max = 149.0
+action_scale = 0.424
+pmsm_clip = true
+motor_knee = 0.70
+
+[actuators.leg.per_joint.L1]
+kp = 1.93
+kd = 0.071
+tau_max = 1.375
+vel_max = 209.0
+action_scale = 0.536
+
+[actuators.leg.per_joint.R1]
+kp = 1.93
+kd = 0.071
+tau_max = 1.375
+vel_max = 209.0
+action_scale = 0.536
+
+[actuators.leg.per_joint.L2]
+kp = 6.37
+kd = 0.234
+tau_max = 3.6
+vel_max = 149.0
+action_scale = 0.424
+
+[actuators.leg.per_joint.R2]
+kp = 6.37
+kd = 0.234
+tau_max = 3.6
+vel_max = 149.0
+action_scale = 0.424
+
+[actuators.wheel]
+kv = 0.004
+tau_max = 0.6
+vel_max = 400.0
+action_scale = 26.32
+pmsm_clip = true
+motor_knee = 0.70
+
+[joint_physics]
+clear_frictionloss = true
+clear_ref = true
+
+[joint_physics.limit_overrides]
+L1 = [-0.35, 1.55]
+R1 = [-0.35, 1.55]
+
+[reset]
+mode = "settle"
+z_init = 0.15
+settle_steps = 120
+height_table_points = 17
+max_loop_err_mm = 1.5
+sweep_max_rad = 0.95
+zero_default_pose = false
+
+[reset.default_pose]
+L1 = 0.45
+L2 = 0.35
+R1 = 0.45
+R2 = 0.35
+
+[commands]
+vx_range = [-1.6, 1.6]
+wz_range = [-6.5, 6.5]
+height_range = [0.088, 0.148]
+action_clip = 4.0
+wheel_sincos = false
+
+[termination]
+contact_mode = "chassis_only"
+chassis_clear_m = 0.004
+tilt_cos = 0.65
+term_height = 0.055
+term_speed = 8.0
+
+[jump]
+h_crouch = 0.085
+h_land = 0.105
+peak_range = [0.25, 0.33]
+air_steps = 10
+tilt_cos = 0.58
+
+[dr]
+friction = [0.35, 1.25]
+mass_scale = [0.90, 1.10]
+pd_scale = [0.85, 1.15]
+delay_substeps = [0, 2]
+com_offset = [-0.005, 0.005]
+push_interval_s = 2.5
+push_vel_xy = 0.25
+push_ang_xy = 0.40
+push_gate_min_up_z = 0.78
+
+[train_defaults]
+num_envs = 512
+buffer_steps = 300
+wm_batch = 1536
+pi_batch = 512
+wm_hidden = [512, 512, 512]
+default_teacher = "none"

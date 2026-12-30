@@ -1,0 +1,106 @@
+# 辽宁科技大学 COD 战队 RM2026 串联闭链平衡步兵 (19.0 kg: 11 kg 车体 + 8 kg 双腿, 4 闭环连接约束)
+
+[robot]
+id = "cod_rm2026_balance"
+asset = "../多轮腿模型/cod_rm2026_balance/MJCF/COD-2026RoboMaster-Balance.xml"
+root_body = "base_link"
+root_mass = 11.0
+root_com = [-0.019917, -0.00040396, 0.021412]
+root_diaginertia = [0.234, 0.154, 0.141]
+wheel_bodies = ["Left_Wheel_link", "Right_Wheel_link"]
+wheel_radius = 0.0581
+wheel_radius_effective = 0.0581
+
+[sim]
+control_dt = 0.02
+physics_dt = 0.002
+solver_iters = 25
+ls_iters = 20
+cone = "pyramidal"
+ncon_per_world = 32
+njmax = 128
+lock_joints = []
+primitive_colliders = true
+
+[joints]
+leg_act = [
+  "Left_front_joint", "Left_rear_joint",
+  "Right_front_joint", "Right_rear_joint",
+]
+wheel_act = ["Left_Wheel_joint", "Right_Wheel_joint"]
+spring = []
+wheel_pairs = [[0, 1]]
+mirror_pairs = [
+  ["Left_front_joint", "Right_front_joint", -1.0],
+  ["Left_rear_joint", "Right_rear_joint", -1.0],
+  ["Left_Wheel_joint", "Right_Wheel_joint", -1.0],
+]
+
+[actuators.leg]
+kp = 92.0
+kd = 3.6
+tau_max = 70.0
+vel_max = 18.0
+action_scale = 0.48
+pmsm_clip = true
+motor_knee = 0.70
+
+[actuators.wheel]
+kv = 0.60
+tau_max = 16.0
+vel_max = 48.0
+action_scale = 25.0
+pmsm_clip = true
+motor_knee = 0.70
+
+[reset]
+mode = "settle"
+z_init = 0.44
+settle_steps = 120
+height_table_points = 17
+max_loop_err_mm = 2.0
+height_sweep_dir = [1.0, 1.0, -1.0, -1.0]
+sweep_max_rad = 0.38
+zero_default_pose = false
+
+[reset.default_pose]
+Left_front_joint = 0.45
+Left_rear_joint = 0.62
+Right_front_joint = -0.37
+Right_rear_joint = -0.57
+
+[commands]
+vx_range = [-2.2, 2.2]
+wz_range = [-7.0, 7.0]
+height_range = [0.355, 0.475]
+action_clip = 2.0
+wheel_sincos = false
+
+[termination]
+contact_mode = "chassis_only"
+chassis_clear_m = 0.005
+tilt_cos = 0.65
+term_height = 0.26
+term_speed = 10.0
+
+[jump]
+tilt_cos = 0.55
+
+[dr]
+friction = [0.55, 1.35]
+mass_scale = [0.88, 1.12]
+pd_scale = [0.85, 1.15]
+delay_substeps = [0, 4]
+com_offset = [-0.015, 0.015]
+push_interval_s = 2.0
+push_vel_xy = 0.55
+push_ang_xy = 0.90
+push_gate_min_up_z = 0.78
+
+[train_defaults]
+num_envs = 512
+buffer_steps = 300
+wm_batch = 1536
+pi_batch = 512
+wm_hidden = [512, 512, 512]
+default_teacher = "none"

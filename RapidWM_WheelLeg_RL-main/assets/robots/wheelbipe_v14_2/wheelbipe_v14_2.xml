@@ -1,0 +1,295 @@
+<mujoco model="wheelbipe_v14_2">
+  <compiler angle="radian" autolimits="true" eulerseq="xyz"/>
+  <option timestep="0.0005" integrator="implicitfast" solver="Newton" iterations="100" tolerance="1e-10" cone="elliptic" impratio="10"/>
+  <visual><global offwidth="1280" offheight="720"/></visual>
+  <default>
+    <geom friction="1.0 0.005 0.0001" contype="2" conaffinity="1" rgba="0.72 0.74 0.78 1"/>
+    <default class="collision"><geom group="3" contype="2" conaffinity="1"/></default>
+    <default class="visual"><geom group="0" contype="0" conaffinity="0" rgba="0.62 0.66 0.72 1"/></default>
+    <default class="wheel"><geom group="0" contype="0" conaffinity="0" rgba="0.07 0.07 0.08 1"/></default>
+    <default class="guide"><geom group="0" contype="0" conaffinity="0" rgba="0.85 0.55 0.15 1"/></default>
+  </default>
+  <asset>
+    <mesh name="base_link_0" file="meshes/base_link_0.obj"/>
+    <mesh name="gimbal_yaw_link_0" file="meshes/gimbal_yaw_link_0.obj"/>
+    <mesh name="gimbal_pitch_link_0" file="meshes/gimbal_pitch_link_0.obj"/>
+    <mesh name="left_bottom1_guide_link_0" file="meshes/left_bottom1_guide_link_0.obj"/>
+    <mesh name="left_bottom2_guide_link_0" file="meshes/left_bottom2_guide_link_0.obj"/>
+    <mesh name="left_bottom3_guide_link_0" file="meshes/left_bottom3_guide_link_0.obj"/>
+    <mesh name="left_bottom4_guide_link_0" file="meshes/left_bottom4_guide_link_0.obj"/>
+    <mesh name="left_front1_guide_link_0" file="meshes/left_front1_guide_link_0.obj"/>
+    <mesh name="left_front1_link_0" file="meshes/left_front1_link_0.obj"/>
+    <mesh name="left_front2_link_0" file="meshes/left_front2_link_0.obj"/>
+    <mesh name="left_front3_link_0" file="meshes/left_front3_link_0.obj"/>
+    <mesh name="left_front4_link_0" file="meshes/left_front4_link_0.obj"/>
+    <mesh name="left_front_guide_link_0" file="meshes/left_front_guide_link_0.obj"/>
+    <mesh name="left_rear1_link_0" file="meshes/left_rear1_link_0.obj"/>
+    <mesh name="left_rear2_link_0" file="meshes/left_rear2_link_0.obj"/>
+    <mesh name="left_rear2_guide_link_0" file="meshes/left_rear2_guide_link_0.obj"/>
+    <mesh name="left_wheel_link_0" file="meshes/left_wheel_link_0.obj"/>
+    <mesh name="left_spring1_link_0" file="meshes/left_spring1_link_0.obj"/>
+    <mesh name="left_spring2_link_0" file="meshes/left_spring2_link_0.obj"/>
+    <mesh name="left_rear_guide_link_0" file="meshes/left_rear_guide_link_0.obj"/>
+    <mesh name="right_bottom1_guide_link_0" file="meshes/right_bottom1_guide_link_0.obj"/>
+    <mesh name="right_bottom2_guide_link_0" file="meshes/right_bottom2_guide_link_0.obj"/>
+    <mesh name="right_bottom3_guide_link_0" file="meshes/right_bottom3_guide_link_0.obj"/>
+    <mesh name="right_bottom4_guide_link_0" file="meshes/right_bottom4_guide_link_0.obj"/>
+    <mesh name="right_front1_guide_link_0" file="meshes/right_front1_guide_link_0.obj"/>
+    <mesh name="right_front1_link_0" file="meshes/right_front1_link_0.obj"/>
+    <mesh name="right_front2_link_0" file="meshes/right_front2_link_0.obj"/>
+    <mesh name="right_front3_link_0" file="meshes/right_front3_link_0.obj"/>
+    <mesh name="right_front4_link_0" file="meshes/right_front4_link_0.obj"/>
+    <mesh name="right_front_guide_link_0" file="meshes/right_front_guide_link_0.obj"/>
+    <mesh name="right_rear1_link_0" file="meshes/right_rear1_link_0.obj"/>
+    <mesh name="right_rear2_link_0" file="meshes/right_rear2_link_0.obj"/>
+    <mesh name="right_rear2_guide_link_0" file="meshes/right_rear2_guide_link_0.obj"/>
+    <mesh name="right_wheel_link_0" file="meshes/right_wheel_link_0.obj"/>
+    <mesh name="right_spring1_link_0" file="meshes/right_spring1_link_0.obj"/>
+    <mesh name="right_spring2_link_0" file="meshes/right_spring2_link_0.obj"/>
+    <mesh name="right_rear_guide_link_0" file="meshes/right_rear_guide_link_0.obj"/>
+  </asset>
+  <worldbody>
+    <light pos="0 0 3" dir="0 0 -1" diffuse="0.8 0.8 0.8"/>
+    <geom name="floor" type="plane" size="20 20 0.05" contype="1" conaffinity="3" rgba="0.45 0.45 0.48 1" friction="1 0.005 0.0001"/>
+    <body name="base_link" pos="0 0 0.2" quat="1 0 0 0">
+      <freejoint name="root"/>
+      <inertial pos="0.00582119 0.00168176 -0.0410921" quat="0.9998154 0.001654887 0.01696489 0.008861424" mass="15.963017" diaginertia="0.1986726 0.2984278 0.3741847"/>
+      <geom name="base_link_box0" type="box" size="0.225 0.15 0.1" pos="0.0051111 0.001174 -0.0455102" quat="-0.002401349 0.9998765 0.01405347 0.006604823" class="collision"/>
+      <geom name="base_link_0_vis" type="mesh" mesh="base_link_0" class="visual"/>
+      <body name="gimbal_yaw_link" pos="0 0 0.05495" quat="1 0 0 0">
+        <joint name="gimbal_yaw_joint" type="hinge" axis="0 0 1" pos="-0 -0 -0" armature="0.0001" damping="0.5" limited="false"/>
+        <inertial pos="-0.032712 0.039683 0.102088" quat="0.9318514 -0.1581775 -0.3140333 -0.08953186" mass="1.1135894" diaginertia="0.01556391 0.01454108 0.00295741"/>
+        <geom name="gimbal_yaw_link_cyl0" type="cylinder" size="0.05 0.05" pos="0 0 0.07" quat="1 0 0 0" class="collision"/>
+        <geom name="gimbal_yaw_link_0_vis" type="mesh" mesh="gimbal_yaw_link_0" class="visual"/>
+        <body name="gimbal_pitch_link" pos="-0.058485 -0.0553 0.18" quat="1 0 0 0">
+          <joint name="gimbal_pitch_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.5" range="-1.2 0"/>
+          <inertial pos="0.077937 0.022206 -0.043928" quat="0.9349394 0.09222016 0.3270178 0.1021919" mass="2.9094813" diaginertia="0.009985046 0.01965145 0.0227442"/>
+          <geom name="gimbal_pitch_link_box0" type="box" size="0.175 0.1 0.0912243" pos="0.122242 0.0276848 -0.0553651" quat="0.9743701 0 0.2249511 0" class="collision"/>
+          <geom name="gimbal_pitch_link_0_vis" type="mesh" mesh="gimbal_pitch_link_0" class="visual"/>
+         </body>
+       </body>
+      <body name="left_bottom1_guide_link" pos="0.125 -0.146 -0.156996" quat="1 0 0 0">
+        <joint name="left_bottom1_guide_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" limited="false"/>
+        <inertial pos="0 0.283 -4.3e-06" quat="1 0 0 0" mass="0.0128115" diaginertia="1.1e-06 1.6e-06 1.1e-06"/>
+        <geom name="left_bottom1_guide_link_0_vis" type="mesh" mesh="left_bottom1_guide_link_0" class="guide"/>
+       </body>
+      <body name="left_bottom2_guide_link" pos="0.025 0.146 -0.159" quat="1 0 0 0">
+        <joint name="left_bottom2_guide_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" limited="false"/>
+        <inertial pos="0 -0.009 0" quat="1 0 0 0" mass="0.0128115" diaginertia="1.1e-06 1.6e-06 1.1e-06"/>
+        <geom name="left_bottom2_guide_link_0_vis" type="mesh" mesh="left_bottom2_guide_link_0" class="guide"/>
+       </body>
+      <body name="left_bottom3_guide_link" pos="-0.025 0.146 -0.159" quat="1 0 0 0">
+        <joint name="left_bottom3_guide_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" limited="false"/>
+        <inertial pos="0 -0.009 0" quat="1 0 0 0" mass="0.0128115" diaginertia="1.1e-06 1.6e-06 1.1e-06"/>
+        <geom name="left_bottom3_guide_link_0_vis" type="mesh" mesh="left_bottom3_guide_link_0" class="guide"/>
+       </body>
+      <body name="left_bottom4_guide_link" pos="-0.125 0.146 -0.157" quat="1 0 0 0">
+        <joint name="left_bottom4_guide_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" limited="false"/>
+        <inertial pos="0 -0.009 0" quat="1 0 0 0" mass="0.0128115" diaginertia="1.1e-06 1.6e-06 1.1e-06"/>
+        <geom name="left_bottom4_guide_link_0_vis" type="mesh" mesh="left_bottom4_guide_link_0" class="guide"/>
+       </body>
+      <body name="left_front1_guide_link" pos="0.18571 0.115 -0.143725" quat="1 0 0 0">
+        <joint name="left_front1_guide_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" limited="false"/>
+        <inertial pos="0 -0.009 0" quat="1 0 0 0" mass="0.0128115" diaginertia="1.1e-06 1.6e-06 1.1e-06"/>
+        <geom name="left_front1_guide_link_0_vis" type="mesh" mesh="left_front1_guide_link_0" class="guide"/>
+       </body>
+      <body name="left_front1_link" pos="0 0.1845 0" quat="1 0 0 0">
+        <joint name="left_front1_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.015795" limited="false"/>
+        <inertial pos="0.0253161 -0.014124 0.00293202" quat="0.9943298 -0.005198656 -0.05740251 0.08936515" mass="0.13665923" diaginertia="4.732393e-05 0.0002399342 0.0002235219"/>
+        <geom name="left_front1_link_box0" type="box" size="0.0755403 0.0125 0.0284599" pos="0.0470403 -0.0125 6.4e-06" quat="1 0 0 0" class="collision"/>
+        <geom name="left_front1_link_0_vis" type="mesh" mesh="left_front1_link_0" class="visual"/>
+        <body name="left_front2_link" pos="0.11265 -0.0095 0.013046" quat="1 0 0 0">
+          <joint name="left_front2_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" range="-1 0.1"/>
+          <inertial pos="-0.0544 -0.0044715 -0.0399756" quat="0.950205 0 -0.3116256 0" mass="0.032894101" diaginertia="1.424478e-06 8.24e-05 8.147552e-05"/>
+          <geom name="left_front2_link_box0" type="box" size="0.079808 0.0125171 0.0050031" pos="-0.0543931 -0.005 -0.0399705" quat="0.6718153 0.6719383 -0.2203878 0.2204365" class="collision"/>
+          <geom name="left_front2_link_0_vis" type="mesh" mesh="left_front2_link_0" class="visual"/>
+          <body name="left_front3_link" pos="-0.10879 0.0065 -0.079941" quat="1 0 0 0">
+            <joint name="left_front3_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" range="-0.1 1"/>
+            <inertial pos="-0.0844609 -0.002949 0.0515978" quat="0.9585038 0 0.2850798 0" mass="0.044351" diaginertia="3.15397e-06 0.0001643 0.000161346"/>
+            <geom name="left_front3_link_box0" type="box" size="0.1107 0.018086 0.0032718" pos="-0.0861303 -0.002974 0.0506382" quat="0.6807054 -0.671211 0.2087848 0.2062155" class="collision"/>
+            <geom name="left_front3_link_0_vis" type="mesh" mesh="left_front3_link_0" class="visual"/>
+            <body name="left_front4_link" pos="-0.16505 -0.0065 0.11386" quat="1 0 0 0">
+              <joint name="left_front4_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" range="-2 0.1"/>
+              <inertial pos="-0.0483173 -0.0045295 0" quat="1 0 0 0" mass="0.0271098" diaginertia="1.3e-06 3.88e-05 3.79e-05"/>
+              <geom name="left_front4_link_box0" type="box" size="0.0607261 0.005 0.0124283" pos="-0.0483739 -0.005 0" quat="1 0 0 0" class="collision"/>
+              <geom name="left_front4_link_0_vis" type="mesh" mesh="left_front4_link_0" class="visual"/>
+             </body>
+           </body>
+         </body>
+       </body>
+      <body name="left_front_guide_link" pos="0.25549 0.115 -0.132" quat="1 0 0 0">
+        <joint name="left_front_guide_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" limited="false"/>
+        <inertial pos="0 -0.009 0" quat="1 0 0 0" mass="0.0128115" diaginertia="1.1e-06 1.6e-06 1.1e-06"/>
+        <geom name="left_front_guide_link_0_vis" type="mesh" mesh="left_front_guide_link_0" class="guide"/>
+       </body>
+      <body name="left_rear1_link" pos="0 0.174 0" quat="1 0 0 0">
+        <joint name="left_rear1_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.015795" limited="false"/>
+        <inertial pos="-0.118781 -0.00279462 0.00086226" quat="0.9995463 0.005774056 0.006733586 -0.02878329" mass="0.38254443" diaginertia="0.0001229887 0.002747488 0.002666153"/>
+        <geom name="left_rear1_link_box0" type="box" size="0.132341 0.013 0.0426967" pos="-0.0993414 0.001 -0.0097397" quat="1 0 0 0" class="collision"/>
+        <geom name="left_rear1_link_0_vis" type="mesh" mesh="left_rear1_link_0" class="visual"/>
+        <body name="left_f3r1_joint_anchor" pos="-0.1134 0 0">
+          <inertial pos="0 0 0" mass="1e-9" diaginertia="1e-12 1e-12 1e-12"/>
+        </body>
+        <body name="left_rear2_link" pos="-0.21 0.0145 0" quat="1 0 0 0">
+          <joint name="left_rear2_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" range="-0.02 1.2"/>
+          <inertial pos="0.0846462 -0.00523955 -0.0474341" quat="0.9624901 -0.01059321 0.2711046 -0.00171991" mass="0.31135717" diaginertia="0.0001169705 0.003548781 0.003444839"/>
+          <geom name="left_rear2_link_box0" type="box" size="0.16 0.0391303 0.00638655" pos="0.088539 -0.0060013 -0.04" quat="0.6849543 0.6784984 0.1886473 -0.1867877" class="collision"/>
+          <geom name="left_rear2_link_0_vis" type="mesh" mesh="left_rear2_link_0" class="visual"/>
+          <body name="left_f4r2_joint_anchor" pos="-0.04778 -0.0135 0.04696">
+            <inertial pos="0 0 0" mass="1e-9" diaginertia="1e-12 1e-12 1e-12"/>
+          </body>
+          <body name="left_s2r2_joint_anchor" pos="0.04758 -0.01405 -0.02292">
+            <inertial pos="0 0 0" mass="1e-9" diaginertia="1e-12 1e-12 1e-12"/>
+          </body>
+          <body name="left_rear2_guide_link" pos="-0.037468 0.0065 -0.014006" quat="1 0 0 0">
+            <joint name="left_rear2_guide_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" limited="false"/>
+            <inertial pos="0 -0.0125 0" quat="1 0 0 0" mass="0.0099767996" diaginertia="6e-07 1.2e-06 6e-07"/>
+            <geom name="left_rear2_guide_link_0_vis" type="mesh" mesh="left_rear2_guide_link_0" class="guide"/>
+           </body>
+          <body name="left_wheel_link" pos="0.21661 0.03355 -0.12483" quat="1 0 0 0">
+            <joint name="left_wheel_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0" limited="false"/>
+            <inertial pos="0.00015349 -0.0202192 -0.00011469" quat="0.9516403 -0.0006436031 0.3072075 -0.001960292" mass="0.51208442" diaginertia="0.0003902162 0.0006330641 0.0003882597"/>
+            <geom name="left_wheel_link_cyl0" type="cylinder" size="0.06 0.0125" pos="0 -0.0125 0" quat="0.7071068 0.7071067 0 0" class="collision"/>
+            <geom name="left_wheel_link_0_vis" type="mesh" mesh="left_wheel_link_0" class="wheel"/>
+           </body>
+         </body>
+        <body name="left_spring1_link" pos="0.0023551 -0.002 -0.044938" quat="1 0 0 0">
+          <joint name="left_spring1_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" range="-0.5 0.1"/>
+          <inertial pos="-0.0452477 -0.005217 0.0060453" quat="0.9951204 -0.07224339 0.06675959 0.007706263" mass="0.030521801" diaginertia="3.884603e-07 1.780252e-05 1.770902e-05"/>
+          <geom name="left_spring1_link_0_vis" type="mesh" mesh="left_spring1_link_0" class="visual"/>
+          <body name="left_spring2_link" pos="-0.03295 -0.0055 0.0044022" quat="-0.9977957 0 -0.0663612 0">
+            <joint name="left_spring2_joint" type="slide" axis="-1 0 0" pos="-0 -0 -0" armature="0.0001" damping="50" range="-0.015 0.065"/>
+            <inertial pos="-0.0688384 0.0001674 0" quat="0.9999999 0 0 -0.0005030174" mass="0.092398897" diaginertia="2.4999e-06 0.0001019001 0.0001017"/>
+            <geom name="left_spring2_link_0_vis" type="mesh" mesh="left_spring2_link_0" class="visual"/>
+           </body>
+         </body>
+       </body>
+      <body name="left_rear_guide_link" pos="-0.24047 0.099 -0.137" quat="1 0 0 0">
+        <joint name="left_rear_guide_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" limited="false"/>
+        <inertial pos="0 -0.009 0" quat="1 0 0 0" mass="0.0128115" diaginertia="1.1e-06 1.6e-06 1.1e-06"/>
+        <geom name="left_rear_guide_link_0_vis" type="mesh" mesh="left_rear_guide_link_0" class="guide"/>
+       </body>
+      <body name="right_bottom1_guide_link" pos="0.125 -0.146 -0.156996" quat="1 0 0 0">
+        <joint name="right_bottom1_guide_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" limited="false"/>
+        <inertial pos="0 0.009 0" quat="1 0 0 0" mass="0.0128115" diaginertia="1.1e-06 1.6e-06 1.1e-06"/>
+        <geom name="right_bottom1_guide_link_0_vis" type="mesh" mesh="right_bottom1_guide_link_0" class="guide"/>
+       </body>
+      <body name="right_bottom2_guide_link" pos="0.025 -0.146 -0.158996" quat="1 0 0 0">
+        <joint name="right_bottom2_guide_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" limited="false"/>
+        <inertial pos="0 0.009 0" quat="1 0 0 0" mass="0.0128115" diaginertia="1.1e-06 1.6e-06 1.1e-06"/>
+        <geom name="right_bottom2_guide_link_0_vis" type="mesh" mesh="right_bottom2_guide_link_0" class="guide"/>
+       </body>
+      <body name="right_bottom3_guide_link" pos="-0.025 -0.146 -0.158996" quat="1 0 0 0">
+        <joint name="right_bottom3_guide_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" limited="false"/>
+        <inertial pos="0 0.009 0" quat="1 0 0 0" mass="0.0128115" diaginertia="1.1e-06 1.6e-06 1.1e-06"/>
+        <geom name="right_bottom3_guide_link_0_vis" type="mesh" mesh="right_bottom3_guide_link_0" class="guide"/>
+       </body>
+      <body name="right_bottom4_guide_link" pos="-0.125 -0.146 -0.156996" quat="1 0 0 0">
+        <joint name="right_bottom4_guide_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" limited="false"/>
+        <inertial pos="0 0.009 0" quat="1 0 0 0" mass="0.0128115" diaginertia="1.1e-06 1.6e-06 1.1e-06"/>
+        <geom name="right_bottom4_guide_link_0_vis" type="mesh" mesh="right_bottom4_guide_link_0" class="guide"/>
+       </body>
+      <body name="right_front1_guide_link" pos="0.18571 -0.115 -0.143725" quat="1 0 0 0">
+        <joint name="right_front1_guide_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" limited="false"/>
+        <inertial pos="0 0.009 0" quat="1 0 0 0" mass="0.0128115" diaginertia="1.1e-06 1.6e-06 1.1e-06"/>
+        <geom name="right_front1_guide_link_0_vis" type="mesh" mesh="right_front1_guide_link_0" class="guide"/>
+       </body>
+      <body name="right_front1_link" pos="0 -0.1845 0" quat="1 0 0 0">
+        <joint name="right_front1_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.015795" limited="false"/>
+        <inertial pos="0.0285012 0.0106521 0.00330091" quat="0.9965774 0.003482608 -0.05752493 -0.05926388" mass="0.12138704" diaginertia="3.747595e-05 0.0002219007 0.0001989633"/>
+        <geom name="right_front1_link_box0" type="box" size="0.0755403 0.0125 0.0284599" pos="0.0470403 0.0125 6.4e-06" quat="1 0 0 0" class="collision"/>
+        <geom name="right_front1_link_0_vis" type="mesh" mesh="right_front1_link_0" class="visual"/>
+        <body name="right_front2_link" pos="0.11265 0.0095 0.013046" quat="1 0 0 0">
+          <joint name="right_front2_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" range="-1 0.1"/>
+          <inertial pos="-0.0543861 0.0044715 -0.0399654" quat="0.950205 0 -0.3116256 0" mass="0.032894101" diaginertia="1.424478e-06 8.24e-05 8.147552e-05"/>
+          <geom name="right_front2_link_box0" type="box" size="0.079808 0.0125171 0.0050031" pos="-0.0543931 0.005 -0.0399705" quat="-0.6718685 0.6719964 0.2202257 0.2202593" class="collision"/>
+          <geom name="right_front2_link_0_vis" type="mesh" mesh="right_front2_link_0" class="visual"/>
+          <body name="right_front3_link" pos="-0.10879 -0.0065 -0.079941" quat="1 0 0 0">
+            <joint name="right_front3_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" range="-0.1 1"/>
+            <inertial pos="-0.0844609 0.002949 0.0515978" quat="0.9585038 0 0.2850798 0" mass="0.044351" diaginertia="3.15397e-06 0.0001643 0.000161346"/>
+            <geom name="right_front3_link_box0" type="box" size="0.1107 0.0180026 0.00326975" pos="-0.0861992 0.0029902 0.0505581" quat="0.6807105 0.6708123 0.2095938 -0.206675" class="collision"/>
+            <geom name="right_front3_link_0_vis" type="mesh" mesh="right_front3_link_0" class="visual"/>
+            <body name="right_front4_link" pos="-0.16505 0.0065 0.11386" quat="1 0 0 0">
+              <joint name="right_front4_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" range="-2 0.1"/>
+              <inertial pos="-0.0483173 0.0045295 0" quat="1 0 0 0" mass="0.0271098" diaginertia="1.3e-06 3.88e-05 3.79e-05"/>
+              <geom name="right_front4_link_box0" type="box" size="0.0607261 0.005 0.0124283" pos="-0.0483739 0.005 0" quat="1 0 0 0" class="collision"/>
+              <geom name="right_front4_link_0_vis" type="mesh" mesh="right_front4_link_0" class="visual"/>
+             </body>
+           </body>
+         </body>
+       </body>
+      <body name="right_front_guide_link" pos="0.25549 -0.115 -0.132" quat="1 0 0 0">
+        <joint name="right_front_guide_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" limited="false"/>
+        <inertial pos="0 0.009 0" quat="1 0 0 0" mass="0.0128115" diaginertia="1.1e-06 1.6e-06 1.1e-06"/>
+        <geom name="right_front_guide_link_0_vis" type="mesh" mesh="right_front_guide_link_0" class="guide"/>
+       </body>
+      <body name="right_rear1_link" pos="0 -0.174 0" quat="1 0 0 0">
+        <joint name="right_rear1_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.015795" limited="false"/>
+        <inertial pos="-0.118781 0.00279462 0.00086226" quat="0.9995463 -0.005774056 0.006733586 0.02878329" mass="0.38254443" diaginertia="0.0001229887 0.002747488 0.002666153"/>
+        <geom name="right_rear1_link_box0" type="box" size="0.132341 0.013 0.0426967" pos="-0.0993414 -0.001 -0.0097397" quat="1 0 0 0" class="collision"/>
+        <geom name="right_rear1_link_0_vis" type="mesh" mesh="right_rear1_link_0" class="visual"/>
+        <body name="right_f3r1_joint_anchor" pos="-0.1134 0 0">
+          <inertial pos="0 0 0" mass="1e-9" diaginertia="1e-12 1e-12 1e-12"/>
+        </body>
+        <body name="right_rear2_link" pos="-0.21 -0.0145 0" quat="1 0 0 0">
+          <joint name="right_rear2_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" range="-0.02 1.2"/>
+          <inertial pos="0.0840113 0.00545683 -0.0469827" quat="0.9624966 0.01134247 0.2710506 0.001809381" mass="0.30296957" diaginertia="0.0001151064 0.003538113 0.003434721"/>
+          <geom name="right_rear2_link_box0" type="box" size="0.16 0.0388458 0.00632955" pos="0.08855 0.0060154 -0.04" quat="0.6830726 -0.6807 0.1879564 0.1863645" class="collision"/>
+          <geom name="right_rear2_link_0_vis" type="mesh" mesh="right_rear2_link_0" class="visual"/>
+          <body name="right_f4r2_joint_anchor" pos="-0.04778 0.0135 0.04696">
+            <inertial pos="0 0 0" mass="1e-9" diaginertia="1e-12 1e-12 1e-12"/>
+          </body>
+          <body name="right_s2r2_joint_anchor" pos="0.04758 0.01405 -0.02292">
+            <inertial pos="0 0 0" mass="1e-9" diaginertia="1e-12 1e-12 1e-12"/>
+          </body>
+          <body name="right_rear2_guide_link" pos="-0.0374678 -0.0065 -0.0140058" quat="1 0 0 0">
+            <joint name="right_rear2_guide_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" limited="false"/>
+            <inertial pos="0 0.0125 0" quat="1 0 0 0" mass="0.0099767996" diaginertia="6e-07 1.2e-06 6e-07"/>
+            <geom name="right_rear2_guide_link_0_vis" type="mesh" mesh="right_rear2_guide_link_0" class="guide"/>
+           </body>
+          <body name="right_wheel_link" pos="0.21661 -0.03355 -0.12483" quat="1 0 0 0">
+            <joint name="right_wheel_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0" limited="false"/>
+            <inertial pos="0.00017786 0.0202192 -7.128e-05" quat="0.9802502 0.0003924518 0.1977507 0.002011452" mass="0.51208442" diaginertia="0.0003902103 0.0006330641 0.0003882556"/>
+            <geom name="right_wheel_link_cyl0" type="cylinder" size="0.06 0.0125" pos="0 0.0125 0" quat="0.7071068 0.7071067 0 0" class="collision"/>
+            <geom name="right_wheel_link_0_vis" type="mesh" mesh="right_wheel_link_0" class="wheel"/>
+           </body>
+         </body>
+        <body name="right_spring1_link" pos="0.0023551 0.00195 -0.0449383" quat="1 0 0 0">
+          <joint name="right_spring1_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" range="-0.5 0.1"/>
+          <inertial pos="-0.0452477 0.005217 0.0060453" quat="0.9951204 0.07224339 0.06675959 -0.007706263" mass="0.030521801" diaginertia="3.884603e-07 1.780252e-05 1.770902e-05"/>
+          <geom name="right_spring1_link_0_vis" type="mesh" mesh="right_spring1_link_0" class="visual"/>
+          <body name="right_spring2_link" pos="-0.03295 0.0055 0.0044022" quat="-0.9977957 0 -0.0663612 0">
+            <joint name="right_spring2_joint" type="slide" axis="-1 0 0" pos="-0 -0 -0" armature="0.0001" damping="50" range="-0.015 0.065"/>
+            <inertial pos="-0.0688384 -0.0001674 0" quat="0.9999999 0 0 0.0005030174" mass="0.092398897" diaginertia="2.4999e-06 0.0001019001 0.0001017"/>
+            <geom name="right_spring2_link_0_vis" type="mesh" mesh="right_spring2_link_0" class="visual"/>
+           </body>
+         </body>
+       </body>
+      <body name="right_rear_guide_link" pos="-0.24047 -0.099 -0.137" quat="1 0 0 0">
+        <joint name="right_rear_guide_joint" type="hinge" axis="0 1 0" pos="-0 -0 -0" armature="0.0001" damping="0.01" limited="false"/>
+        <inertial pos="0 0.009 0" quat="1 0 0 0" mass="0.0128115" diaginertia="1.1e-06 1.6e-06 1.1e-06"/>
+        <geom name="right_rear_guide_link_0_vis" type="mesh" mesh="right_rear_guide_link_0" class="guide"/>
+       </body>
+     </body>
+  </worldbody>
+  <actuator>
+    <position name="gimbal_yaw_joint_act" joint="gimbal_yaw_joint" kp="2" kv="0.5" ctrlrange="-1.2 0" forcerange="-2 2"/>
+    <position name="gimbal_pitch_joint_act" joint="gimbal_pitch_joint" kp="20" kv="0.5" ctrlrange="-1.2 0" forcerange="-10 10"/>
+    <position name="left_front1_joint_act" joint="left_front1_joint" kp="60" kv="2" ctrlrange="-1.5 1.5" forcerange="-40 40"/>
+    <position name="left_rear1_joint_act" joint="left_rear1_joint" kp="60" kv="2" ctrlrange="-1.5 1.5" forcerange="-40 40"/>
+    <velocity name="left_wheel_joint_act" joint="left_wheel_joint" kv="0.2" ctrlrange="-30 30" forcerange="-5 5"/>
+    <motor name="left_spring2_joint_act" joint="left_spring2_joint" gear="1" ctrlrange="-1000 1000" forcerange="-1000 1000"/>
+    <position name="right_front1_joint_act" joint="right_front1_joint" kp="60" kv="2" ctrlrange="-1.5 1.5" forcerange="-40 40"/>
+    <position name="right_rear1_joint_act" joint="right_rear1_joint" kp="60" kv="2" ctrlrange="-1.5 1.5" forcerange="-40 40"/>
+    <velocity name="right_wheel_joint_act" joint="right_wheel_joint" kv="0.2" ctrlrange="-30 30" forcerange="-5 5"/>
+    <motor name="right_spring2_joint_act" joint="right_spring2_joint" gear="1" ctrlrange="-1000 1000" forcerange="-1000 1000"/>
+  </actuator>
+  <equality>
+    <connect name="left_f3r1_joint" body1="left_front3_link" body2="left_f3r1_joint_anchor" anchor="-0.11726 -0.0075 0.06689" solref="0.002 1" solimp="0.95 0.99 0.001"/>
+    <connect name="left_f4r2_joint" body1="left_front4_link" body2="left_f4r2_joint_anchor" anchor="-0.0966 0 0" solref="0.002 1" solimp="0.95 0.99 0.001"/>
+    <connect name="left_s2r2_joint" body1="left_spring2_link" body2="left_s2r2_joint_anchor" anchor="-0.133 0.00795 0" solref="0.002 1" solimp="0.95 0.99 0.001"/>
+    <connect name="right_f3r1_joint" body1="right_front3_link" body2="right_f3r1_joint_anchor" anchor="-0.11726 0.0075 0.06689" solref="0.002 1" solimp="0.95 0.99 0.001"/>
+    <connect name="right_f4r2_joint" body1="right_front4_link" body2="right_f4r2_joint_anchor" anchor="-0.0966 0 0" solref="0.002 1" solimp="0.95 0.99 0.001"/>
+    <connect name="right_s2r2_joint" body1="right_spring2_link" body2="right_s2r2_joint_anchor" anchor="-0.133 -0.00795 0" solref="0.002 1" solimp="0.95 0.99 0.001"/>
+  </equality>
+</mujoco>

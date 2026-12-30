@@ -1,0 +1,40 @@
+# 标准平地运动 + 小陀螺 + 动态变腿高 + 抗外力推扰任务
+
+[task]
+name = "flat"
+cmd_dim = 4
+use_terrain = false
+step_spawn_prob = 0.0
+
+[reward]
+w_track_lin = 1.2
+sigma_lin = 0.25
+w_track_lin_sq = -1.0
+sigma_lin_sq = 0.5
+w_track_ang = 1.2
+sigma_ang = 0.35
+w_track_ang_sq = -0.6
+sigma_ang_sq = 0.4
+w_height = 1.0
+sigma_height = 0.0004
+sigma_jump_height = 0.004
+w_height_sq = -1.0
+sigma_height_sq = 15.0
+w_air_clear = 0.0
+air_clear_cap = 0.22
+w_roll_exp = 0.8
+sigma_roll = 0.02
+w_pitch_exp = 0.8
+sigma_pitch = 0.015
+w_roll_v = -2.0
+w_pitch_v = -2.0
+w_no_fork_x = -20.0
+w_no_fork_z = -20.0
+w_lin_vel_z = -0.6
+w_ang_vel_xy = -0.05
+w_action_rate = -0.02
+w_leg_vel_norm = -0.08
+w_wheel_vel_norm = -0.02
+w_torque_norm = -0.10
+w_wheel_power_norm = -0.08
+w_termination = -20.0

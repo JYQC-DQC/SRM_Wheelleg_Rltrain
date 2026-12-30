@@ -1,0 +1,104 @@
+# 复旦大学 RM infantry_V4 6 自由度串联轮腿机器人配置（18.35 kg，纯 URDF 模型，偏航旋转 +180° 使炮管朝向 +X）
+
+[robot]
+id = "fudan_infantry_v4"
+asset = "../多轮腿模型/fudan_wheel_leg/plane/resources/robots/infantry_V4/urdf/infantry_V4.urdf"
+root_body = "base_link"
+root_yaw_deg = 180.0
+wheel_bodies = ["r_wheel_Link", "l_wheel_Link"]
+wheel_radius = 0.060
+wheel_radius_effective = 0.060
+
+[sim]
+control_dt = 0.02
+physics_dt = 0.002
+solver_iters = 20
+ls_iters = 20
+cone = "pyramidal"
+ncon_per_world = 32
+njmax = 128
+lock_joints = []
+primitive_colliders = true
+
+[joints]
+leg_act = ["rf0_Joint", "rf1_Joint", "lf0_Joint", "lf1_Joint"]
+wheel_act = ["r_wheel_Joint", "l_wheel_Joint"]
+spring = []
+wheel_pairs = [[0, 1]]
+mirror_pairs = [
+  ["rf0_Joint", "lf0_Joint", -1.0],
+  ["rf1_Joint", "lf1_Joint", -1.0],
+  ["r_wheel_Joint", "l_wheel_Joint", -1.0],
+]
+
+[actuators.leg]
+kp = 72.0
+kd = 4.2
+tau_max = 62.0
+vel_max = 20.0
+action_scale = 0.48
+pmsm_clip = true
+motor_knee = 0.70
+
+[actuators.wheel]
+kv = 0.60
+tau_max = 16.0
+vel_max = 45.0
+action_scale = 26.0
+pmsm_clip = true
+motor_knee = 0.70
+
+[joint_physics]
+default_armature = 0.018
+default_damping = 0.12
+
+[reset]
+mode = "settle"
+z_init = 0.28
+settle_steps = 120
+height_table_points = 17
+max_loop_err_mm = 1.5
+sweep_max_rad = 0.55
+zero_default_pose = false
+
+[reset.default_pose]
+rf0_Joint = -0.55
+rf1_Joint = -0.20
+lf0_Joint = 0.55
+lf1_Joint = 0.20
+
+[commands]
+vx_range = [-2.5, 2.5]
+wz_range = [-8.0, 8.0]
+height_range = [0.16, 0.30]
+action_clip = 2.0
+wheel_sincos = false
+
+[termination]
+contact_mode = "chassis_only"
+chassis_clear_m = 0.005
+tilt_cos = 0.65
+term_height = 0.10
+term_speed = 9.0
+
+[jump]
+tilt_cos = 0.55
+
+[dr]
+friction = [0.55, 1.35]
+mass_scale = [0.88, 1.12]
+pd_scale = [0.85, 1.15]
+delay_substeps = [0, 4]
+com_offset = [-0.015, 0.015]
+push_interval_s = 2.0
+push_vel_xy = 0.50
+push_ang_xy = 0.85
+push_gate_min_up_z = 0.78
+
+[train_defaults]
+num_envs = 512
+buffer_steps = 300
+wm_batch = 1536
+pi_batch = 512
+wm_hidden = [512, 512, 512]
+default_teacher = "none"
