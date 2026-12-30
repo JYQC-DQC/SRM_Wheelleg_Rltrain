@@ -45,3 +45,27 @@ def test_online_stair_commands_and_button_edge():
     assert not lib.goal(f - 1, 5).view(-1, 5, 5)[..., 4].any()
     assert (lib.goal(f, 5).view(-1, 5, 5)[..., 4] == 0.5).all()
     assert lib.cmd[:, 3].max().item() == pytest.approx(0.71)
+
+
+def test_total_tilt_and_point_contact_audit_are_independent_of_survival():
+    case = stairs._cases(False, False)[0]
+    trace = np.zeros((500, 8))
+    trace[:, :2] = case["exit_x_m"] + 1
+    trace[:, 2:4] = case["spawn"][1]
+    trace[:, 5] = 1
+    trace[0, 5] = np.cos(np.deg2rad(27))
+    trace[:, 7] = 1
+    row = stairs._score(case, trace, False, 0.06)
+    assert row["passed"] and row["peak_pitch_deg"] == 0
+    assert row["peak_tilt_deg"] == pytest.approx(27)
+    row.update(guide_contact_s=0.10, mount_contact_s=0.02, gimbal_contact_s=0.0, non_exempt_contact_s=0.03)
+    crash = dict(row, passed=False, fell=True, guide_contact_s=0.0, gimbal_contact_s=0.02)
+    summary = stairs._summary([row, crash])
+    assert summary["passed"] == 1 and summary["gimbal_contact_cases"] == 1
+    assert summary["passed_gimbal_contact_cases"] == 0 and summary["passed_guide_contact_cases"] == 1
+    assert summary["non_exempt_contact_cases"] == 2 and summary["mount_contact_cases"] == 2
+
+
+def test_incompatible_termination_modes_rejected_before_loading_checkpoint():
+    with pytest.raises(ValueError, match="termination rule"):
+        stairs.evaluate(None, physical=True, stair_contact=True)

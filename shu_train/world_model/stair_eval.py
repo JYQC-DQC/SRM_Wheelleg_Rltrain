@@ -17,6 +17,8 @@ from . import j001, reference, stairs
 STEPS = 500
 TICKS_PER_S = 500
 PRESS = 55
+CONTACTS = ("guide", "mount", "gimbal")
+FORCE_N = j001.asset.GIMBAL["training"]["termination"]["contact_force_n"]
 
 
 def _cases(holdout: bool, button: bool) -> list[dict]:
@@ -62,11 +64,25 @@ def _commands(cases: list[dict], frames: int, jump: dict, button: bool) -> j001.
 
 
 class StairCPU(j001.J001CPU):
+    sample_steps = STEPS
+
     def _init_per_env_models(self) -> None:
         super()._init_per_env_models()
         self.tick = 0
-        self.samples = np.empty((self.N, STEPS * self.decim, 8))
+        self.samples = np.empty((self.N, self.sample_steps * self.decim, 8))
+        self.contacts = np.zeros((*self.samples.shape[:2], len(CONTACTS)), dtype=bool)
         self.wheels = set(self.topo.wheel_body_ids)
+        guides = {self.base_m.body(name).id for name in j001.asset.GIMBAL["asset"]["guide_body_names"]}
+        self.part = {}
+        for gid, body in enumerate(self.base_m.geom_bodyid):
+            name = self.base_m.geom(gid).name
+            if body in guides:
+                self.part[gid] = CONTACTS.index("guide")
+            elif name.endswith("_roller_mount"):
+                self.part[gid] = CONTACTS.index("mount")
+            elif name == "gimbal_envelope":
+                self.part[gid] = CONTACTS.index("gimbal")
+        self.force = np.empty(6)
 
     def _step_physics_substep(self, policy_ctrl, spring_ctrl) -> None:
         super()._step_physics_substep(policy_ctrl, spring_ctrl)
@@ -76,11 +92,19 @@ class StairCPU(j001.J001CPU):
         for i, d in enumerate(self.datas):
             # MuJoCo contact and geometry buffers describe the start of this 2 ms tick.
             ground = set()
-            for contact in d.contact:
+            for k, contact in enumerate(d.contact):
+                a, b = bodies[contact.geom]
+                if a and b:
+                    continue
                 if contact.dist <= 0:
-                    a, b = bodies[contact.geom]
-                    if a == 0 or b == 0:
-                        ground.add(a + b)
+                    ground.add(a + b)
+                part = self.part.get(contact.geom[1] if a == 0 else contact.geom[0])
+                if part is not None:
+                    # Attribute individual point forces to geoms even when the gimbal and
+                    # roller mounts share the root body. Count each part at most once per tick.
+                    mujoco.mj_contactForce(self.models[i], d, k, self.force)
+                    if np.linalg.norm(self.force[:3]) > FORCE_N:
+                        self.contacts[i, self.tick, part] = True
             self.samples[i, self.tick] = (
                 d.xpos[left, 0],
                 d.xpos[right, 0],
@@ -113,11 +137,13 @@ def _score(case: dict, trace: np.ndarray, fell: bool, radius: float) -> dict:
     passed = settled is not None and not (fell or left_lane) and rear[-1] > end
     stalled = not (fell or left_lane or passed) and rear[-1] <= end and rear[-1] - rear[-TICKS_PER_S] < 0.05
     peak = np.degrees(np.arcsin(np.clip(abs(trace[valid, 4]).max(initial=0), 0, 1)))
+    tilt = np.degrees(np.arccos(np.clip(trace[valid, 5].min(initial=1), -1, 1)))
     return dict(
         **case,
         steps_crossed=crossed,
         progress=crossed / case["count"],
         peak_pitch_deg=float(peak),
+        peak_tilt_deg=float(tilt),
         fell=fell,
         off_lane=left_lane,
         stalled=bool(stalled),
@@ -128,6 +154,11 @@ def _score(case: dict, trace: np.ndarray, fell: bool, radius: float) -> dict:
 
 def _summary(rows: list[dict]) -> dict:
     result = {}
+    for part in (*CONTACTS, "non_exempt"):
+        key = f"{part}_contact_s"
+        if key in rows[0]:
+            result[f"{part}_contact_cases"] = sum(1 for r in rows if r[key] > 0)
+            result[f"passed_{part}_contact_cases"] = sum(1 for r in rows if r[key] > 0 and r["passed"])
     for mode in ("", "up", "down", "reverse"):
         sub = [r for r in rows if not mode or r["direction"] == mode]
         prefix = mode + "_" if mode else ""
@@ -141,30 +172,55 @@ def _summary(rows: list[dict]) -> dict:
 
 
 @torch.inference_mode()
-def evaluate(ckpt: Path, holdout: bool = False, button: bool = False, physical: bool = False) -> dict:
+def evaluate(
+    ckpt: Path | None,
+    holdout: bool = False,
+    button: bool = False,
+    physical: bool = False,
+    *,
+    stair_contact: bool = False,
+    teacher: Path | None = None,
+) -> dict:
+    if physical and stair_contact:
+        raise ValueError("Use one stair termination rule at a time")
+    if (ckpt is None) == (teacher is None) or (teacher is not None and button):
+        raise ValueError("Use one controller. P1 teachers support unassisted ascent only")
     ev = import_module(f"{reference.PACKAGE}.eval")
     ev.POLICY_ARCHS["h7"] = reference.SETTINGS["h7"]
-    j001.install(import_module(f"{reference.PACKAGE}.train"), ev)
-    pi, cfg, saved = ev.load_policy_bundle(str(ckpt))
+    j001.cpu.prepare_mj_model = j001.prepare
+    cases = _cases(holdout, button)
+    if teacher is not None:
+        from .demonstrations import Teacher
+
+        cases = [c for c in cases if c["direction"] == "up"]
+        pi = Teacher(teacher, len(cases))
+        cfg = j001.asset.load_robot("shu_j001_1129")
+        frames, iteration = 5, None
+    else:
+        pi, cfg, saved = ev.load_policy_bundle(str(ckpt))
+        frames, iteration = saved["policy_meta"]["goal_frames"], saved["iteration"]
     if cfg.id != "shu_j001_1129" or cfg.sim.control_dt != 0.01 or cfg.sim.decimation != 5:
         raise ValueError("Expected 1129 fixed-gimbal J001 checkpoint at 500/100 Hz")
-    frames = saved["policy_meta"]["goal_frames"]
-    cases = _cases(holdout, button)
     flat = mujoco.MjModel.from_xml_path(ev.compile_robot_xml(cfg))
     topo = ev.RobotTopology.from_mj_model(flat, cfg)
-    table = ev.calibrate_reset_table(flat, cfg, topo)
+    table = j001.asset.make_reset_table(flat, cfg, topo)
     terrain, path = stairs.arena(cfg, topo, table, device="cpu")
     cmd = _commands(cases, frames, cfg.resolved_jump(table.z_stand, topo.chassis_bottom_offset), button)
     fk = ev.DiffFK.from_mj_model(flat, topo, device="cpu")
     task = reference.reference_task("all_in_one_blind")
     mdp = ev.UniversalMDP(cfg, task, topo, fk, cmd, table.q_default_leg, table.z_stand, terrain=terrain)
+
+    class EvalCPU(StairCPU):
+        pass
+
+    EvalCPU.stair_contact = stair_contact
     with TemporaryDirectory() as temp:
         # Avoid copying ~350 MB of visual meshes per case. Retain all contact geometry and body inertias.
         tree = ET.parse(path)
         tree.find("compiler").set("discardvisual", "true")
         xml = Path(temp) / "stairs.xml"
         tree.write(xml, encoding="utf-8")
-        env = StairCPU(
+        env = EvalCPU(
             len(cases),
             cfg,
             str(xml),
@@ -177,12 +233,23 @@ def evaluate(ckpt: Path, holdout: bool = False, button: bool = False, physical: 
             terrain=terrain,
             eval_spawns=[c["spawn"] for c in cases],
         )
-    history = env.observe().unsqueeze(1).repeat(1, pi.hist, 1)
+    if teacher is None:
+        history = env.observe().unsqueeze(1).repeat(1, pi.hist, 1)
+    if stair_contact:
+        forces = np.empty((env.N, STEPS))
+        counters = np.empty_like(forces)
     end = np.full(len(cases), -1, dtype=np.int64)
-    for _ in range(STEPS):
-        history = torch.cat((history[:, 1:], env.observe().unsqueeze(1)), 1)
-        a = pi(history, cmd.goal(env.f, frames))
-        out = env.step_core(a)
+    for t in range(STEPS):
+        obs = env.observe()
+        if teacher is None:
+            history = torch.cat((history[:, 1:], obs.unsqueeze(1)), 1)
+            obs = history
+        a = pi(obs, cmd.goal(env.f, frames))
+        # No auto-reset or credit after a failure. Close each trace at its first terminal tick.
+        out = env.step_core(a.nan_to_num())
+        if stair_contact:
+            forces[:, t] = env.stair_force.numpy()
+            counters[:, t] = env.stair_counter.numpy()
         finite = torch.isfinite(out["s1"]).all(1) & torch.isfinite(a).all(1)
         stop = out["term"]
         if physical:
@@ -194,19 +261,37 @@ def evaluate(ckpt: Path, holdout: bool = False, button: bool = False, physical: 
             end[i] = env.tick
             cases[i]["failure_s"] = env.tick / TICKS_PER_S
             cases[i]["failure_x_m"] = float(out["s1"][i, 0]) if finite[i] else None
-            cases[i]["failure_type"] = (
-                "nonfinite" if not finite[i] else "chassis_contact" if out["contact_hit"][i] else "state_limit"
+            if not finite[i]:
+                cases[i]["failure_type"] = "nonfinite"
+            elif stair_contact:
+                cases[i]["failure_type"] = "sustained_contact_or_tilt" if env.stair_failed[i] else "state_limit"
+            else:
+                cases[i]["failure_type"] = "chassis_contact" if out["contact_hit"][i] else "state_limit"
+    rows = []
+    for i, case in enumerate(cases):
+        tick = env.tick if end[i] < 0 else end[i]
+        row = _score(case, env.samples[i, :tick], bool(end[i] >= 0), cfg.wheel_radius)
+        for j, part in enumerate(CONTACTS):
+            row[f"{part}_contact_s"] = int(np.count_nonzero(env.contacts[i, :tick, j])) / TICKS_PER_S
+        if stair_contact:
+            steps = tick // env.decim
+            row.update(
+                peak_counter_s=float(counters[i, :steps].max()) * cfg.sim.control_dt,
+                peak_non_exempt_force_n=float(forces[i, :steps].max()),
+                non_exempt_contact_s=int(np.count_nonzero(forces[i, :steps] > FORCE_N)) * cfg.sim.control_dt,
             )
-    rows = [
-        _score(case, samples if tick < 0 else samples[:tick], bool(tick >= 0), cfg.wheel_radius)
-        for case, samples, tick in zip(cases, env.samples, end, strict=True)
-    ]
+        rows.append(row)
     return dict(
-        ckpt=str(ckpt),
-        iteration=saved["iteration"],
+        ckpt=str(teacher if teacher is not None else ckpt),
+        teacher=teacher is not None,
+        iteration=iteration,
         robot=cfg.id,
         holdout=holdout,
         physical=physical,
+        stair_contact=stair_contact,
+        contact_notes=f"Guide/mount/gimbal times use individual points above {FORCE_N:g} N at 500 Hz. "
+        "Non-exempt time counts 100 Hz intervals with any substep above threshold by body resultant. "
+        "Peak counter includes tilt and decay. Measurements end at first failure.",
         duration_s=STEPS / 100,
         press_s=PRESS / 100 if button else None,
         jump_target_m=0.71 if button else None,
@@ -219,14 +304,22 @@ def evaluate(ckpt: Path, holdout: bool = False, button: bool = False, physical: 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--ckpt", type=Path, required=True)
+    controller = parser.add_mutually_exclusive_group(required=True)
+    controller.add_argument("--ckpt", type=Path)
+    controller.add_argument("--teacher", type=Path, help="Replay an archived P1 teacher on the 10 ascents")
     parser.add_argument("--out_json", type=Path, required=True)
     parser.add_argument("--holdout", action="store_true", help="1.05 m approach, +/-7 degrees, 1.5 m/s")
     parser.add_argument("--button", action="store_true", help="Ascent only, one 0.71 m jump request at 0.55 s")
-    parser.add_argument("--physical", action="store_true", help="Ignore predictive height and clearance stops only")
+    rules = parser.add_mutually_exclusive_group()
+    rules.add_argument("--physical", action="store_true", help="Ignore predictive height and clearance stops only")
+    rules.add_argument("--stair_contact", action="store_true", help="Use the stair contact and tilt counter")
     args = parser.parse_args()
+    if args.teacher and args.button:
+        parser.error("--teacher does not support --button")
     torch.set_num_threads(1)
-    result = evaluate(args.ckpt, args.holdout, args.button, args.physical)
+    result = evaluate(
+        args.ckpt, args.holdout, args.button, args.physical, stair_contact=args.stair_contact, teacher=args.teacher
+    )
     args.out_json.parent.mkdir(parents=True, exist_ok=True)
     args.out_json.write_text(json.dumps(result, allow_nan=False, indent=2), encoding="utf-8")
     print(json.dumps(result["summary"]))
