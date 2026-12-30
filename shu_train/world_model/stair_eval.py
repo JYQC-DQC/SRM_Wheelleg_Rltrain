@@ -48,8 +48,19 @@ def _cases(holdout: bool, button: bool) -> list[dict]:
     return cases
 
 
-def _commands(cases: list[dict], frames: int, jump: dict, button: bool) -> j001.OnlineCommands:
-    clips = torch.zeros(len(cases), STEPS + frames + 1, 5)
+def _approaches() -> list[dict]:
+    # Disjoint from teacher data, standard screening, and the +/-7 degree holdout.
+    cases = []
+    for base in _cases(False, True):
+        edge = -0.1 if base["lip"] else 0.0
+        for distance, vx, height, yaw in ((0.95, 1.4, 0.29, 5), (1.45, 1.7, 0.305, -5), (1.75, 2.0, 0.3, 0)):
+            spawn = (edge - distance, base["spawn"][1], math.radians(yaw))
+            cases.append(dict(base, spawn=spawn, vx_m_s=vx, height_m=height))
+    return cases
+
+
+def _commands(cases: list[dict], frames: int, jump: dict, button: bool, steps: int = STEPS) -> j001.OnlineCommands:
+    clips = torch.zeros(len(cases), steps + frames + 1, 5)
     for case, clip in zip(cases, clips, strict=True):
         clip[:, 0] = case["vx_m_s"]
         clip[:, 3] = case["height_m"]
@@ -180,6 +191,7 @@ def evaluate(
     *,
     stair_contact: bool = False,
     teacher: Path | None = None,
+    approaches: bool = False,
 ) -> dict:
     if physical and stair_contact:
         raise ValueError("Use one stair termination rule at a time")
@@ -188,7 +200,10 @@ def evaluate(
     ev = import_module(f"{reference.PACKAGE}.eval")
     ev.POLICY_ARCHS["h7"] = reference.SETTINGS["h7"]
     j001.cpu.prepare_mj_model = j001.prepare
-    cases = _cases(holdout, button)
+    if approaches and (button or holdout):
+        raise ValueError("Approach tests require unassisted ascents and their own spawns")
+    cases = _approaches() if approaches else _cases(holdout, button)
+    duration = 700 if approaches else STEPS
     if teacher is not None:
         from .demonstrations import Teacher
 
@@ -205,7 +220,7 @@ def evaluate(
     topo = ev.RobotTopology.from_mj_model(flat, cfg)
     table = j001.asset.make_reset_table(flat, cfg, topo)
     terrain, path = stairs.arena(cfg, topo, table, device="cpu")
-    cmd = _commands(cases, frames, cfg.resolved_jump(table.z_stand, topo.chassis_bottom_offset), button)
+    cmd = _commands(cases, frames, cfg.resolved_jump(table.z_stand, topo.chassis_bottom_offset), button, duration)
     fk = ev.DiffFK.from_mj_model(flat, topo, device="cpu")
     task = reference.reference_task("all_in_one_blind")
     mdp = ev.UniversalMDP(cfg, task, topo, fk, cmd, table.q_default_leg, table.z_stand, terrain=terrain)
@@ -214,6 +229,7 @@ def evaluate(
         pass
 
     EvalCPU.stair_contact = stair_contact
+    EvalCPU.sample_steps = duration
     with TemporaryDirectory() as temp:
         # Avoid copying ~350 MB of visual meshes per case. Retain all contact geometry and body inertias.
         tree = ET.parse(path)
@@ -236,10 +252,10 @@ def evaluate(
     if teacher is None:
         history = env.observe().unsqueeze(1).repeat(1, pi.hist, 1)
     if stair_contact:
-        forces = np.empty((env.N, STEPS))
+        forces = np.empty((env.N, duration))
         counters = np.empty_like(forces)
     end = np.full(len(cases), -1, dtype=np.int64)
-    for t in range(STEPS):
+    for t in range(duration):
         obs = env.observe()
         if teacher is None:
             history = torch.cat((history[:, 1:], obs.unsqueeze(1)), 1)
@@ -292,7 +308,8 @@ def evaluate(
         contact_notes=f"Guide/mount/gimbal times use individual points above {FORCE_N:g} N at 500 Hz. "
         "Non-exempt time counts 100 Hz intervals with any substep above threshold by body resultant. "
         "Peak counter includes tilt and decay. Measurements end at first failure.",
-        duration_s=STEPS / 100,
+        approaches=approaches,
+        duration_s=duration / 100,
         press_s=PRESS / 100 if button else None,
         jump_target_m=0.71 if button else None,
         rule="Both wheels beyond exit, wheels-only contact, tilt <=15 deg and |vz| <0.25 m/s for 0.15 s. "
@@ -308,6 +325,9 @@ def main() -> None:
     controller.add_argument("--ckpt", type=Path)
     controller.add_argument("--teacher", type=Path, help="Replay an archived P1 teacher on the 10 ascents")
     parser.add_argument("--out_json", type=Path, required=True)
+    parser.add_argument(
+        "--approaches", action="store_true", help="30 further ascents over 7 seconds without jump requests"
+    )
     parser.add_argument("--holdout", action="store_true", help="1.05 m approach, +/-7 degrees, 1.5 m/s")
     parser.add_argument("--button", action="store_true", help="Ascent only, one 0.71 m jump request at 0.55 s")
     rules = parser.add_mutually_exclusive_group()
@@ -318,7 +338,13 @@ def main() -> None:
         parser.error("--teacher does not support --button")
     torch.set_num_threads(1)
     result = evaluate(
-        args.ckpt, args.holdout, args.button, args.physical, stair_contact=args.stair_contact, teacher=args.teacher
+        args.ckpt,
+        args.holdout,
+        args.button,
+        args.physical,
+        stair_contact=args.stair_contact,
+        teacher=args.teacher,
+        approaches=args.approaches,
     )
     args.out_json.parent.mkdir(parents=True, exist_ok=True)
     args.out_json.write_text(json.dumps(result, allow_nan=False, indent=2), encoding="utf-8")
