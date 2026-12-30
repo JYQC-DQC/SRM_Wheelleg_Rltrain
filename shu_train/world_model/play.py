@@ -1,6 +1,7 @@
 """Interactive J001 Sim2Sim. Uses the selected single-policy ONNX, never the PPO playback path."""
 
 import argparse
+import json
 import math
 import time
 from pathlib import Path
@@ -12,9 +13,9 @@ import onnxruntime as ort
 import torch
 
 from . import j001_asset as asset
-from . import reference
+from . import reference, rise, stairs
 from .j001_actuator import IdentifiedDrive, configure_losses
-from .play_map import TUNNEL, TUNNEL_X, PlayMap
+from .play_map import FLIGHTS, RISE, TUNNEL, TUNNEL_X, PlayMap
 
 MODEL = asset.ROOT.parent / "runs/shu_train/remote_j001_1230/runs/j001_quality/export1500/policy.onnx"
 GIMBAL_RUNS = asset.ROOT.parent / "runs/shu_train/remote_1129"
@@ -44,11 +45,16 @@ class Player:
         opt.intra_op_num_threads = opt.inter_op_num_threads = 1
         self.policy_path = policy.resolve(strict=True)
         self.press_tick = 125 if self.policy_path == BALANCED.resolve() else 120
+        timing = self.policy_path.with_name("tunnel_eval.json")
+        if timing.is_file():
+            sweep = json.loads(timing.read_text(encoding="utf-8"))
+            if sweep["vx_cmd_m_s"] == 2.5 and sweep["beam_top_m"] == 0.30 and sweep["passed_press_s"]:
+                self.press_tick = round(100 * sweep["passed_press_s"][0])
         self.policy = ort.InferenceSession(str(self.policy_path), sess_options=opt, providers=["CPUExecutionProvider"])
         self.hist, self.goal_frames = policy_frames(self.policy)
         self.cfg = asset.load_robot(robot)
         self.variant = "1129 固定云台" if robot == "shu_j001_1129" else "1127 无云台"
-        self.map = PlayMap()
+        self.map = PlayMap(fixed_gimbal=robot == "shu_j001_1129")
         scene = Path(self.cfg.resolved_asset_path).with_name("demo_J001.xml")
         spec = mj.MjSpec.from_file(str(scene))
         ground = spec.geom("ground")
@@ -81,6 +87,7 @@ class Player:
         self.table = asset.make_reset_table(m, self.cfg, topo)
         self.jumps = self.cfg.resolved_jump(self.table.z_stand, topo.chassis_bottom_offset)
         self.all_q = np.array(topo.qpos_adr)
+        self.all_v = np.array(topo.qvel_adr)
         self.act_q = self.all_q[list(topo.act_joint_idx)]
         self.act_v = np.array(topo.qvel_adr)[list(topo.act_joint_idx)]
         self.sl_q = self.all_q[list(topo.spring_idx)]
@@ -110,12 +117,24 @@ class Player:
         mj.mj_resetData(self.model, d)
         d.qpos[:7] = (x, y, z + self.table.z_stand, math.cos(yaw / 2), 0, 0, math.sin(yaw / 2))
         d.qpos[self.all_q] = self.table.q_stand
+        if self.profile in RISE:
+            i = RISE.index(self.profile)
+            pos, quat, vel, ang, q, qd, hysteresis, delta = (t[i] for t in rise._table(self.cfg.id, 4, 11291))
+            d.qpos[:3] = pos.numpy() + np.array([x, y, z])
+            d.qpos[3:7], d.qpos[self.all_q] = quat.numpy(), q.numpy()
+            d.qvel[:3], d.qvel[3:6], d.qvel[self.all_v] = vel.numpy(), ang.numpy(), qd.numpy()
         mj.mj_forward(self.model, d)
         self.drive.reset(torch.ones(1, dtype=torch.bool), torch.from_numpy(d.qpos[self.act_q[:4]]).float()[None])
+        if self.profile in RISE:
+            self.drive.z[0].copy_(hysteresis)
+            self.drive.previous_delta[0].copy_(delta)
         self.previous.fill(0)
         self.history[:] = self.observation()
         self.vx = self.wz = 0.0
         self.height = self.table.z_stand
+        if self.profile in FLIGHTS:
+            self.height = 0.30 if self.profile == FLIGHTS[0] else 0.24
+            self.vx = -1.8 if self.profile == FLIGHTS[2] else 1.8
         self.pulse = np.empty((0, 2), np.float32)
         self.paused = self.recenter = True
         self.failed = False
@@ -224,6 +243,9 @@ class Player:
     def status(self) -> str:
         state = "已倾倒，按 R 复位" if self.failed else "已暂停" if self.paused else "运行中"
         info = f"距横梁前缘 {TUNNEL_X - self.data.qpos[0]:.2f} m" if self.profile == TUNNEL else f"第 {self.row} 行"
+        if self.profile in FLIGHTS:
+            c = stairs.COURSES[self.row]
+            info = f"{c.count} 级 × {100 * c.rise:.0f} cm" + (" 带沿" if c.lip else "")
         return (
             f"{state}   ·   {self.data.time:.2f} s   ·   {info}\n"
             f"指令   {self.vx:+.2f} m/s     {self.wz:+.1f} rad/s     站高 {100 * self.height:.1f} cm"

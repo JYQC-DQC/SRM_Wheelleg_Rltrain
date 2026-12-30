@@ -10,11 +10,13 @@ import yaml
 
 from shu_train.tools.mj_training_stairs import StairCourse
 
-from . import j001_asset, reference
+from . import j001_asset, reference, stairs
 
 terrain = import_module(f"{reference.PACKAGE}.terrain")
 TUNNEL = "30 cm 隧道横梁"
 TUNNEL_X, TUNNEL_Y = 127.0, -53.0
+RISE = ("起身 · 双后", "起身 · 双前", "起身 · 左前右后", "起身 · 左后右前")
+FLIGHTS = ("盲控 · 正向上楼", "盲控 · 正向下楼", "盲控 · 倒车下楼")
 MIXED = {
     "上大 · 平地": "flat",
     "上大 · 粗糙地形": "rough",
@@ -30,7 +32,7 @@ MIXED = {
 
 
 class PlayMap:
-    def __init__(self) -> None:
+    def __init__(self, *, fixed_gimbal: bool = False) -> None:
         policies = j001_asset.ROOT / "config/policies"
         meta = yaml.safe_load((policies / "p1/policy_meta.yaml").read_text(encoding="utf-8"))
         self.tunnel = yaml.safe_load((policies / "p3/policy_meta.yaml").read_text(encoding="utf-8"))["stages"][
@@ -72,13 +74,24 @@ class PlayMap:
             p = boxes[f"fly_{tag}_approach"]
             self.routes[f"WM · 飞坡跨坑 {tag.upper()}"] = (p.x_min + 0.4, p.y_center, p.height, 0.0)
         self.profiles = [TUNNEL, *MIXED, *list(self.routes)[1:]]
+        if fixed_gimbal:
+            self.profiles[1:1] = [*RISE, *FLIGHTS]
+            self.boxes += stairs.boxes()
+            self.routes.update({name: (-10.0, 0.0, 0.0, 0.0) for name in RISE})
 
     def valid_rows(self, name: str) -> tuple[int, ...]:
+        if name in FLIGHTS:
+            return tuple(range(len(stairs.COURSES)))
         return self.mixed.valid_rows(MIXED[name]) if name in MIXED else (0,)
 
     def spawn(self, name: str, row: int) -> tuple[float, float, float, float]:
         if row not in self.valid_rows(name):
             raise ValueError(f"Invalid terrain row {row} for {name}")
+        if name in FLIGHTS:
+            course = stairs.COURSES[row]
+            if name == FLIGHTS[0]:
+                return TUNNEL_X - 1.3 - (0.1 if course.lip else 0), course.y, 0.0, 0.0
+            return TUNNEL_X + course.end + 1.3, course.y, course.top, pi if name == FLIGHTS[1] else 0.0
         if name in MIXED:
             return (*self.mixed.spawn(MIXED[name], row), 0.0)
         x, y, z, yaw = self.routes[name]
@@ -92,8 +105,8 @@ class PlayMap:
         surface = dict(type=mj.mjtGeom.mjGEOM_BOX, group=0, contype=1, conaffinity=3)
         world.add_geom(
             name="wm_ground",
-            pos=[129, 0, -0.05],
-            size=[22, 59, 0.05],
+            pos=[129, 22, -0.05],
+            size=[22, 81, 0.05],
             material="flat_surface",
             friction=[1, 0.01, 0.001],
             **surface,
