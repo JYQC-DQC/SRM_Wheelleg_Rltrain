@@ -56,6 +56,7 @@ def score(m: dict, s: dict, r: dict, online: dict, tunnel: dict) -> dict:
 
 def rank(folder: Path) -> list[dict]:
     rows = []
+    stair_modes = set()
     for file in sorted(folder.glob("*_metrics.json")):
         name = file.name.removesuffix("_metrics.json")
         reports = [
@@ -69,9 +70,18 @@ def rank(folder: Path) -> list[dict]:
             or s["holdout"]
             or s["press_s"] is not None
             or s.get("physical", False)
+            or s.get("teacher", False)
+            or s["duration_s"] != 5
         ):
             raise ValueError(f"Mismatched checkpoint or evaluation mode for {name}")
-        rows.append(dict(name=name, **score(m["summary"], s["summary"], r["summary"], o, t)))
+        # Pre-contact-rule reports used instantaneous stops and did not write the flag.
+        stair_contact = s.get("stair_contact", False)
+        stair_modes.add(stair_contact)
+        if len(stair_modes) != 1:
+            raise ValueError(f"Mixed stair termination rules in {folder}. Re-evaluate all models with the same rule")
+        rows.append(
+            dict(name=name, stair_contact=stair_contact, **score(m["summary"], s["summary"], r["summary"], o, t))
+        )
     if not rows:
         raise ValueError(f"No metrics in {folder}")
     return sorted(rows, key=lambda row: (row["eligible"], row["total"]), reverse=True)
