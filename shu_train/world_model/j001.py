@@ -32,7 +32,17 @@ class DriveSteps:
         )
         if not self.eval_mode:
             self.max_episode_steps = 1000
+        if not self.eval_mode and getattr(self.cmd, "stair_prob", 0):
+            self.step_spawn_prob = 1.0
         super().reset(env_ids, frames)
+
+    def _sample_reset_batch(self, frames=None):
+        batch = super()._sample_reset_batch(frames)
+        if not self.eval_mode and frames is None and getattr(self.cmd, "stair_prob", 0):
+            from .stairs import sample
+
+            return sample(self, batch)
+        return batch
 
     def _apply_masked_reset_to_sim(self, mask, root_pos, root_quat, root_vel_world, root_ang_body, q_joints, qd_joints):
         super()._apply_masked_reset_to_sim(
