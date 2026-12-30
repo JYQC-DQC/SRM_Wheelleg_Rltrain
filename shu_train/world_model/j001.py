@@ -118,9 +118,7 @@ def train_clips(original, *, online_goals: bool = False, **kwargs):
     device = kwargs.pop("device")
     src = original(device="cpu", control_dt=0.02, **kwargs)
     library = OnlineCommands if online_goals else ref.command.CommandLib
-    return library(
-        src.cmd.repeat_interleave(2, dim=0), (src.clip_len * 2).tolist(), device=device, names=src.names
-    )
+    return library(src.cmd.repeat_interleave(2, dim=0), (src.clip_len * 2).tolist(), device=device, names=src.names)
 
 
 def suite(original, robot, z_stand: float, terrain, jcfg: dict, steps: int = 505) -> tuple:
