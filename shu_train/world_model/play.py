@@ -39,7 +39,10 @@ def policy_frames(session: ort.InferenceSession) -> tuple[int, int]:
 
 
 class Player:
-    def __init__(self, policy: Path, robot: str = "shu_j001") -> None:
+    def __init__(self, policy: Path, robot: str = "shu_j001", *, up_speed: float = 1.8) -> None:
+        if not 1.0 <= up_speed <= 2.0:
+            raise ValueError("Use an ascent speed within the 1.0 to 2.0 m/s training range")
+        self.up_speed = up_speed
         torch.set_num_threads(1)
         opt = ort.SessionOptions()
         opt.intra_op_num_threads = opt.inter_op_num_threads = 1
@@ -132,8 +135,10 @@ class Player:
         self.history[:] = self.observation()
         self.vx = self.wz = 0.0
         self.height = self.table.z_stand
-        if self.profile in FLIGHTS:
-            self.height = 0.30 if self.profile == FLIGHTS[0] else 0.24
+        if self.profile == FLIGHTS[0]:
+            self.height, self.vx = 0.30, self.up_speed
+        elif self.profile in FLIGHTS:
+            self.height = 0.24
             self.vx = -1.8 if self.profile == FLIGHTS[2] else 1.8
         self.pulse = np.empty((0, 2), np.float32)
         self.paused = self.recenter = True
@@ -523,6 +528,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--robot", choices=("shu_j001", "shu_j001_1129"))
     parser.add_argument("--policy", type=Path)
+    parser.add_argument("--up_speed", type=float, default=1.8, help="Initial blind ascent speed in m/s (1.0 to 2.0)")
     args = parser.parse_args()
     if args.policy is None and args.robot != "shu_j001":
         args.robot = "shu_j001_1129"
@@ -531,4 +537,4 @@ if __name__ == "__main__":
         if args.robot == "shu_j001":
             parser.error("A fixed-gimbal policy cannot be paired with a bare chassis")
         args.robot = "shu_j001_1129"
-    view(Player(args.policy or MODEL, args.robot or "shu_j001"))
+    view(Player(args.policy or MODEL, args.robot or "shu_j001", up_speed=args.up_speed))
