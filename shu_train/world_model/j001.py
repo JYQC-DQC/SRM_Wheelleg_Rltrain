@@ -10,7 +10,7 @@ import torch
 
 from . import j001_asset as asset
 from . import reference as ref
-from . import rise
+from . import rise, stair_contact
 from .j001_actuator import IdentifiedDrive, configure_losses
 
 base = import_module(f"{ref.PACKAGE}.sim_base")
@@ -28,6 +28,7 @@ def prepare(xml_path, cfg, topo):
 
 class DriveSteps:
     rise_prob = 0.0
+    stair_contact = False
 
     def reset(self, env_ids=None, frames=None):
         self.drive = IdentifiedDrive(
@@ -37,6 +38,8 @@ class DriveSteps:
             self.max_episode_steps = 1000
         if not self.eval_mode and getattr(self.cmd, "stair_prob", 0):
             self.step_spawn_prob = 1.0
+        if self.stair_contact:
+            stair_contact.prepare(self)
         rise.prepare(self)
         super().reset(env_ids, frames)
 
@@ -57,6 +60,12 @@ class DriveSteps:
             mask, root_pos, root_quat, root_vel_world, root_ang_body, q_joints, qd_joints
         )
         self.drive.reset(mask, q_joints[:, self.mdp.act_leg_idx])
+        if self.stair_contact:
+            active = stair_contact.on_stairs(root_pos, self.stair_bounds)
+            self.stair_active.copy_(torch.where(mask, active, self.stair_active))
+            self.stair_counter.masked_fill_(mask, 0)
+            self.stair_force.masked_fill_(mask, 0)
+            self.stair_failed.masked_fill_(mask, False)
 
     def step_core(self, a: torch.Tensor) -> dict[str, torch.Tensor]:
         # Adapted from RapidWM sim_base.BaseWheelEnv.step_core, normal all-in-one path.
@@ -66,16 +75,22 @@ class DriveSteps:
         f, prev = self.f.clone(), self.a_prev.clone()
         self._maybe_push_masked(s)
         self._begin_step_contact_monitor()
+        if self.stair_contact:
+            self.stair_force.zero_()
         for _ in range(self.decim):
             q, qd, slider = self._read_act_and_spring_q_qd()
             motors, springs = self.drive.step(a, q, qd, slider, self.slider_velocity())
             self.write_friction()
             self._step_physics_substep(motors, springs)
+            if self.stair_contact:
+                self.measure_contact()
         s1 = self.state()
         f1 = torch.minimum(f + 1, self.cmd.clip_end[self.cmd.clip_id[f]])
         hit = self._get_step_contact_hit()
         rew = self.mdp.reward(s1, f1, a, prev, a_prev2=self.a_prev2)
         failed = self.mdp.termination(s1)
+        if self.stair_contact:
+            rew, failed, hit = stair_contact.apply(self, s1, rew, failed, hit)
         rew, failed, hit = rise.protect(self, s1, rew, failed, hit)
         rew = rew + self.mdp.rw.w_termination * self.mdp.control_dt * (hit & ~failed).float()
         term = failed | hit
@@ -101,6 +116,8 @@ class DriveSteps:
 
 
 class J001CPU(DriveSteps, cpu.CpuWheelEnv):
+    measure_contact = stair_contact.cpu_force
+
     def _init_per_env_models(self) -> None:
         super()._init_per_env_models()
         self.slider_idx = self.v_adr_np[list(self.topo.spring_idx)]
@@ -115,6 +132,8 @@ class J001CPU(DriveSteps, cpu.CpuWheelEnv):
 
 
 class J001Warp(DriveSteps, warp.WarpWheelEnv):
+    measure_contact = stair_contact.warp_force
+
     def _apply_startup_dr(self) -> None:
         super()._apply_startup_dr()
         self.slider_idx = self.v_adr[list(self.topo.spring_idx)]

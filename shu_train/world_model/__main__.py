@@ -90,6 +90,7 @@ def main() -> None:
         extra.add_argument("--focus", type=float, default=0.0)
         extra.add_argument("--rise_guide", type=float, default=0.0)
         extra.add_argument("--rise_prob", type=float, default=0.0)
+        extra.add_argument("--stair_contact", action=argparse.BooleanOptionalAction, default=None)
         extra.add_argument("--stair_prob", type=float, default=0.0)
         extra.add_argument("--stair_profile", choices=("coverage", "native", "edge", "lift"), default="coverage")
         study, rest = extra.parse_known_args(sys.argv[2:])
@@ -137,6 +138,15 @@ def main() -> None:
             overrides.update(stairs.install(trainer, args.stair_prob / (1 - args.rise_prob), args.stair_profile))
         if args.rise_prob:
             rise.install(trainer, args.rise_guide)
+        if args.stair_contact is None:
+            args.stair_contact = bool(args.stair_prob)
+        if args.stair_contact:
+            if not args.stair_prob:
+                parser.error("--stair_contact requires --stair_prob")
+            from . import stair_contact
+
+            j001.DriveSteps.stair_contact = True
+            stair_contact.install(trainer)
         for name, weight in (("w_jump_vz", args.jump_vz), ("w_air_clear", args.air_clear)):
             if weight is not None:
                 if not 0 <= weight < float("inf"):
