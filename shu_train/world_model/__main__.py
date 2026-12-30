@@ -90,6 +90,11 @@ def main() -> None:
         extra.add_argument("--focus", type=float, default=0.0)
         extra.add_argument("--rise_guide", type=float, default=0.0)
         extra.add_argument("--rise_prob", type=float, default=0.0)
+        extra.add_argument("--demo_path")
+        extra.add_argument("--demo_wm", type=float, default=0.0, help="Fraction of WM windows from P1")
+        extra.add_argument("--demo_bc", type=float, default=0.0, help="Initial action imitation coefficient")
+        extra.add_argument("--demo_end", type=float, default=0.2, help="Final fraction of imitation weight")
+        extra.add_argument("--demo_batch", type=int, default=512)
         extra.add_argument("--stair_contact", action=argparse.BooleanOptionalAction, default=None)
         extra.add_argument("--stair_prob", type=float, default=0.0)
         extra.add_argument("--stair_profile", choices=("coverage", "native", "edge", "lift"), default="coverage")
@@ -147,6 +152,22 @@ def main() -> None:
 
             j001.DriveSteps.stair_contact = True
             stair_contact.install(trainer)
+        if args.demo_wm or args.demo_bc or args.demo_path:
+            if not (
+                args.demo_path
+                and args.stair_contact
+                and args.online_goals
+                and args.goal_frames == 5
+                and 0 <= args.demo_wm < 1
+                and 0 <= args.demo_bc < float("inf")
+                and args.demo_batch > 0
+                and 0 <= args.demo_end <= 1
+                and (args.demo_wm or args.demo_bc)
+            ):
+                parser.error("Use --demo_path with a positive WM fraction or imitation weight and 5 online stair goals")
+            from . import imitation
+
+            imitation.install(trainer, args)
         for name, weight in (("w_jump_vz", args.jump_vz), ("w_air_clear", args.air_clear)):
             if weight is not None:
                 if not 0 <= weight < float("inf"):
