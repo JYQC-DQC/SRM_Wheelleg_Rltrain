@@ -225,21 +225,96 @@ class Player:
         )
 
 
+class DisplayPose:
+    """Interpolate the root and joints on a separate clock, one policy tick behind physics."""
+
+    def __init__(self, player: Player):
+        self.player = player
+        self.display = mj.MjData(player.model)
+        self.velocity = np.zeros(player.model.nv)
+        self.previous = player.data.qpos.copy()
+        self.reset()
+
+    def reset(self) -> None:
+        self.previous[:] = self.player.data.qpos
+        self.velocity.fill(0)
+        self.remainder = 0.0
+        self.display.qpos[:] = self.previous
+        mj.mj_forward(self.player.model, self.display)
+
+    def advance(self, elapsed: float) -> mj.MjData:
+        p = self.player
+        dt = p.cfg.sim.control_dt
+        if p.paused:
+            return self.display
+        self.remainder += elapsed * p.rate
+        while self.remainder >= dt and not p.paused:
+            self.previous[:] = p.data.qpos
+            p.step()
+            self.remainder -= dt
+            mj.mj_differentiatePos(p.model, self.velocity, dt, self.previous, p.data.qpos)
+        self.display.qpos[:] = self.previous
+        mj.mj_integratePos(p.model, self.display.qpos, self.velocity, self.remainder)
+        if p.paused:
+            self.reset()
+        mj.mj_forward(p.model, self.display)
+        return self.display
+
+
 def view(player: Player) -> None:
     import tkinter as tk
     from tkinter import ttk
 
-    import mujoco.viewer
+    import glfw
 
+    if not glfw.init():
+        raise RuntimeError("GLFW initialization failed")
+    mode = glfw.get_video_mode(glfw.get_primary_monitor())
+    width, height = mode.size
+    window = glfw.create_window(
+        min(1480, int(width * 0.72)), min(980, int(height * 0.8)), f"Sim2Sim · {player.variant} · RapidWM", None, None
+    )
+    if not window:
+        glfw.terminate()
+        raise RuntimeError("Cannot open the MuJoCo window")
+    glfw.set_window_pos(window, max(30, (width - glfw.get_window_size(window)[0]) * 3 // 4), max(40, height // 12))
+    glfw.make_context_current(window)
+    glfw.swap_interval(1)
+    m = player.model
+    cam, opt = mj.MjvCamera(), mj.MjvOption()
+    opt.geomgroup[3:] = 0
+    scene = mj.MjvScene(m, maxgeom=m.ngeom + 256)
+    ctx = mj.MjrContext(m, mj.mjtFontScale.mjFONTSCALE_150)
     events = SimpleQueue()
-    with mujoco.viewer.launch_passive(
-        player.model, player.data, key_callback=events.put, show_left_ui=False, show_right_ui=False
-    ) as viewer:
+
+    def press(win, key, scan, action, mods):
+        if action == glfw.PRESS:
+            if key == glfw.KEY_ESCAPE:
+                glfw.set_window_should_close(win, True)
+            else:
+                events.put(key)
+
+    mouse = glfw.get_cursor_pos(window)
+
+    def rotate(win, x, y):
+        nonlocal mouse
+        if glfw.get_mouse_button(win, glfw.MOUSE_BUTTON_LEFT):
+            cam.azimuth -= (x - mouse[0]) * 0.28
+            cam.elevation = np.clip(cam.elevation - (y - mouse[1]) * 0.24, -89.9, 70)
+        mouse = x, y
+
+    def zoom(win, dx, dy):
+        cam.distance = np.clip(cam.distance * math.exp(-dy * 0.12), 0.35, 450)
+
+    glfw.set_key_callback(window, press)
+    glfw.set_cursor_pos_callback(window, rotate)
+    glfw.set_scroll_callback(window, zoom)
+    try:
         root = tk.Tk()
         root.title(f"J001 · {player.variant} · Sim2Sim")
         root.geometry("+24+60")
         root.resizable(False, False)
-        root.protocol("WM_DELETE_WINDOW", viewer.close)
+        root.protocol("WM_DELETE_WINDOW", lambda: glfw.set_window_should_close(window, True))
         frame = ttk.Frame(root, padding=14)
         frame.pack()
         ttk.Label(
@@ -325,105 +400,102 @@ def view(player: Player) -> None:
             w = children.pop()
             w.bindtags(("ReplayInput", *w.bindtags()))
             children.extend(w.winfo_children())
-        with viewer.lock():
-            viewer.opt.geomgroup[0:2] = 1
-            viewer.opt.geomgroup[3] = 0
-            viewer.opt.flags[mj.mjtVisFlag.mjVIS_STATIC] = 1
-            viewer.cam.type = mj.mjtCamera.mjCAMERA_FREE
-        overview = False
-        last, refresh, budget = time.perf_counter(), 0.0, 0.0
-        ready = False
-        try:
-            while viewer.is_running():
-                root.update()
-                if not viewer.is_running():
-                    break
-                now = time.perf_counter()
-                player.peak = peak.get() / 100
-                with viewer.lock():
-                    while not events.empty():
-                        event = events.get()
-                        if isinstance(event, tuple):
-                            player.profile, player.row = event
-                            player.reset()
-                            continue
-                        if isinstance(event, int):
-                            event = {
-                                328: "w",
-                                322: "s",
-                                324: "a",
-                                326: "d",
-                                325: " ",
-                                320: "r",
-                                335: "j",
-                                334: "+",
-                                333: "-",
-                            }.get(event, chr(event).lower() if 32 <= event < 127 else "")
-                        if event == "c":
-                            overview = not overview
-                            if overview:
-                                viewer.cam.lookat[:] = [22, 0, 0]
-                                viewer.cam.distance, viewer.cam.azimuth, viewer.cam.elevation = 292, 90, -89.9
-                            else:
-                                player.recenter = True
-                        elif event == "m":
-                            player.rate = 0.25 if player.rate == 1 else 1.0
-                        else:
-                            if event == "t":
-                                peak.set(71)
-                            player.command(event)
-                    if player.recenter:
-                        profile.set(player.profile)
-                        rows()
-                        row.set(player.row)
-                        overview = player.recenter = False
-                        viewer.cam.distance, viewer.cam.elevation = 4.4, -21
-                        viewer.cam.azimuth = 56 + math.degrees(player.map.spawn(player.profile, player.row)[3])
-                    budget = 0.0 if player.paused else min(0.05, budget + (now - last) * player.rate)
-                    last = now
-                    # Publish each 100 Hz policy state before advancing to the next one.
-                    advanced = budget >= player.cfg.sim.control_dt and not player.paused
-                    if advanced:
-                        player.step()
-                        budget -= player.cfg.sim.control_dt
-                    if not overview:
-                        viewer.cam.lookat[:] = player.data.qpos[:3]
-                        if player.profile == TUNNEL:
-                            viewer.cam.lookat[0] += 0.95
-                update_text = now >= refresh
-                if update_text:
-                    refresh = now + 0.10
-                    label.set(f"{player.profile}    ·    ×{player.rate:g}\n{player.status()}")
-                    state = "FELL" if player.failed else "PAUSED" if player.paused else "LIVE"
-                    viewer.set_texts(
-                        [
-                            (
-                                mj.mjtFontScale.mjFONTSCALE_100,
-                                mj.mjtGridPos.mjGRID_TOPLEFT,
-                                f"{player.cfg.id}  |  RapidWM  {player.hist}/{player.goal_frames}"
-                                f"     {state}   {player.rate:g}x\n"
-                                f"vx {player.vx:+.2f} m/s   yaw {player.wz:+.1f} rad/s    "
-                                f"jump {player.peak:.2f} m",
-                                "",
-                            )
-                        ]
-                    )
-                # MuJoCo takes its own viewer lock. Keep UI text off the simulation clock.
-                if advanced or (player.paused and update_text) or not ready:
-                    viewer.sync()
-                    if not ready:
-                        root.lift()
-                        root.focus_force()
-                        print(
-                            f"READY {player.profile} profiles={len(player.map.profiles)} geoms={player.model.ngeom} "
-                            f"robot={player.cfg.id} hist={player.hist} goal={player.goal_frames} "
-                            f"policy={player.policy_path}",
-                            flush=True,
-                        )
-                        ready = True
-                time.sleep(0.012 if player.paused else 0.001)
-        finally:
-            root.destroy()
+        overview, ready = False, False
+        clock = DisplayPose(player)
+        last = time.perf_counter()
+        refresh = 0.0
+        hud = ""
+        while not glfw.window_should_close(window):
+            glfw.poll_events()
+            root.update()
+            if glfw.window_should_close(window):
+                break
+            now = time.perf_counter()
+            player.peak = peak.get() / 100
+            was_paused = player.paused
+            while not events.empty():
+                event = events.get()
+                if isinstance(event, tuple):
+                    player.profile, player.row = event
+                    player.reset()
+                    continue
+                if isinstance(event, int):
+                    event = {
+                        328: "w",
+                        322: "s",
+                        324: "a",
+                        326: "d",
+                        325: " ",
+                        320: "r",
+                        335: "j",
+                        334: "+",
+                        333: "-",
+                        glfw.KEY_EQUAL: "+",
+                    }.get(event, chr(event).lower() if 32 <= event < 127 else "")
+                if event == "c":
+                    overview = not overview
+                    if overview:
+                        cam.lookat[:] = [22, 0, 0]
+                        cam.distance, cam.azimuth, cam.elevation = 292, 90, -89.9
+                    else:
+                        cam.distance, cam.elevation = 4.4, -21
+                        cam.azimuth = 56 + math.degrees(player.map.spawn(player.profile, player.row)[3])
+                elif event == "m":
+                    player.rate = 0.25 if player.rate == 1 else 1.0
+                else:
+                    if event == "t":
+                        peak.set(71)
+                    player.command(event)
+                refresh = 0.0
+            if player.recenter:
+                profile.set(player.profile)
+                rows()
+                row.set(player.row)
+                overview = player.recenter = False
+                cam.distance, cam.elevation = 4.4, -21
+                cam.azimuth = 56 + math.degrees(player.map.spawn(player.profile, player.row)[3])
+                clock.reset()
+                last = now
+            # An OS window drag can block event pumping indefinitely. Do not fast-forward across it.
+            dt = 0.0 if was_paused else min(now - last, 0.05)
+            last = now
+            pose = clock.advance(dt)
+            if not overview:
+                cam.lookat[:] = pose.qpos[:3]
+                if player.profile == TUNNEL:
+                    cam.lookat[0] += 0.95
+            if now >= refresh:
+                refresh = now + 0.1
+                label.set(f"{player.profile}    ·    ×{player.rate:g}\n{player.status()}")
+                state = "FELL" if player.failed else "PAUSED" if player.paused else "LIVE"
+                hud = (
+                    f"{player.cfg.id}  |  RapidWM  {player.hist}/{player.goal_frames}     {state}   {player.rate:g}x\n"
+                    f"vx {player.vx:+.2f} m/s   yaw {player.wz:+.1f} rad/s    jump {player.peak:.2f} m"
+                )
+            w, h = glfw.get_framebuffer_size(window)
+            if w and h:
+                rect = mj.MjrRect(0, 0, w, h)
+                mj.mjv_updateScene(m, pose, opt, None, cam, mj.mjtCatBit.mjCAT_ALL, scene)
+                mj.mjr_render(rect, scene, ctx)
+                mj.mjr_overlay(mj.mjtFont.mjFONT_NORMAL, mj.mjtGridPos.mjGRID_TOPLEFT, rect, hud, "", ctx)
+                glfw.swap_buffers(window)
+            if not ready:
+                root.lift()
+                root.focus_force()
+                print(
+                    f"READY {player.profile} profiles={len(player.map.profiles)} geoms={m.ngeom} "
+                    f"robot={player.cfg.id} hist={player.hist} goal={player.goal_frames} "
+                    f"policy={player.policy_path} display={mode.refresh_rate}Hz",
+                    flush=True,
+                )
+                ready = True
+            if player.paused or not (w and h):
+                glfw.wait_events_timeout(0.025)
+    finally:
+        root.destroy()
+        ctx.free()
+        glfw.destroy_window(window)
+        glfw.terminate()
 
 
 if __name__ == "__main__":
