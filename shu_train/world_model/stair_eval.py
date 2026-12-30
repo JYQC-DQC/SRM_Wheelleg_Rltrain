@@ -21,10 +21,15 @@ CONTACTS = ("guide", "mount", "gimbal")
 FORCE_N = j001.asset.GIMBAL["training"]["termination"]["contact_force_n"]
 
 
-def _cases(holdout: bool, button: bool) -> list[dict]:
+def _cases(holdout: bool, button: bool, up_speed: float | None = None) -> list[dict]:
     approach, speed = (1.05, 1.5) if holdout else (1.3, 1.8)
+    if up_speed is not None and not 1.0 <= up_speed <= 2.0:
+        raise ValueError("Use an ascent speed within the 1.0 to 2.0 m/s training range")
     cases = []
     for mode in ("up",) if button else ("up", "down", "reverse"):
+        vx = -speed if mode == "reverse" else speed
+        if mode == "up" and up_speed is not None:
+            vx = up_speed
         for i, course in enumerate(stairs.COURSES):
             up = mode == "up"
             yaw = math.pi if mode == "down" else 0.0
@@ -41,7 +46,7 @@ def _cases(holdout: bool, button: bool) -> list[dict]:
                     lip=course.lip,
                     spawn=(first - approach if up else course.end + approach, course.y, yaw),
                     exit_x_m=course.end if up else first,
-                    vx_m_s=-speed if mode == "reverse" else speed,
+                    vx_m_s=vx,
                     height_m=0.30 if up else 0.24,
                 )
             )
@@ -56,6 +61,25 @@ def _approaches() -> list[dict]:
         for distance, vx, height, yaw in ((0.95, 1.4, 0.29, 5), (1.45, 1.7, 0.305, -5), (1.75, 2.0, 0.3, 0)):
             spawn = (edge - distance, base["spawn"][1], math.radians(yaw))
             cases.append(dict(base, spawn=spawn, vx_m_s=vx, height_m=height))
+    return cases
+
+
+def _ascent_sweep(mode: str) -> list[dict]:
+    high = [r for r in _cases(False, True) if r["rise_m"] >= 0.18]
+    if mode == "speed":
+        return [dict(r, vx_m_s=v / 10) for r in high for v in range(10, 21)]
+    if mode != "entry":
+        raise ValueError("Expected a speed or entry sweep")
+    cases = []
+    for row in high:
+        if row["rise_m"] < 0.20:
+            continue
+        edge = -0.10 if row["lip"] else 0.0
+        for vx in (1.0, 1.2, 1.8):
+            for distance in (1.05, 1.30, 1.55):
+                for yaw in (-5, 0, 5):
+                    spawn = (edge - distance, row["spawn"][1], math.radians(yaw))
+                    cases.append(dict(row, spawn=spawn, vx_m_s=vx))
     return cases
 
 
@@ -163,6 +187,19 @@ def _score(case: dict, trace: np.ndarray, fell: bool, radius: float) -> dict:
     )
 
 
+def _trial_score(case: dict, samples: np.ndarray, end_tick: int, radius: float) -> dict:
+    # Never include motion after the first terminal tick. A later failure, departure or retreat
+    # must not change the verdict on the exact same trace at an earlier deadline.
+    trace = samples if end_tick < 0 else samples[:end_tick]
+    row = _score(case, trace, end_tick >= 0, radius)
+    for deadline in (5, 8):
+        limit = deadline * TICKS_PER_S
+        if limit < len(samples):
+            fell = 0 <= end_tick <= limit
+            row[f"passed_{deadline}s"] = _score(case, trace[:limit], fell, radius)["passed"]
+    return row
+
+
 def _summary(rows: list[dict]) -> dict:
     result = {}
     for part in (*CONTACTS, "non_exempt"):
@@ -176,10 +213,39 @@ def _summary(rows: list[dict]) -> dict:
         result[prefix + "cases"] = len(sub)
         for key, name in (("passed", "passed"), ("fell", "falls"), ("stalled", "stalls"), ("off_lane", "off_lane")):
             result[prefix + name] = sum(r[key] for r in sub)
+        for key in ("passed_5s", "passed_8s"):
+            if key in rows[0]:
+                result[prefix + key] = sum(r[key] for r in sub)
         result[prefix + "progress" if mode else "progress_mean"] = (
             sum(r["progress"] for r in sub) / len(sub) if sub else None
         )
     return result
+
+
+def _duration_steps(approaches: bool, extended: bool, seconds: int | None) -> int:
+    if seconds is None:
+        return 800 if extended else 700 if approaches else STEPS
+    if extended or type(seconds) is not int or seconds not in range(5, 11):
+        raise ValueError("Use --extended or --seconds 5 through 10")
+    return seconds * 100
+
+
+class _OnnxPolicy:
+    def __init__(self, path: Path) -> None:
+        import onnxruntime as ort
+
+        from .play import policy_frames
+
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = options.inter_op_num_threads = 1
+        self.session = ort.InferenceSession(str(path), sess_options=options, providers=["CPUExecutionProvider"])
+        self.hist, self.frames = policy_frames(self.session)
+
+    def __call__(self, obs: torch.Tensor, goal: torch.Tensor) -> torch.Tensor:
+        # The deployed ONNX has a fixed batch of one. Keep each route's observation history separate.
+        inputs = zip(obs.flatten(1).numpy(), goal.numpy(), strict=True)
+        actions = [self.session.run(None, {"obs_hist_flat": o[None], "goal": g[None]})[0] for o, g in inputs]
+        return torch.from_numpy(np.concatenate(actions))
 
 
 @torch.inference_mode()
@@ -193,6 +259,9 @@ def evaluate(
     teacher: Path | None = None,
     approaches: bool = False,
     extended: bool = False,
+    seconds: int | None = None,
+    up_speed: float | None = None,
+    sweep: str | None = None,
 ) -> dict:
     if physical and stair_contact:
         raise ValueError("Use one stair termination rule at a time")
@@ -202,12 +271,15 @@ def evaluate(
     ev.POLICY_ARCHS["h7"] = reference.SETTINGS["h7"]
     j001.cpu.prepare_mj_model = j001.prepare
     ev.robot_config_from_dict = j001.asset.checkpoint_robot
-    if extended and (approaches or holdout or button):
-        raise ValueError("Extended duration applies only to the standard routes")
-    if approaches and (button or holdout):
-        raise ValueError("Approach tests require unassisted ascents and their own spawns")
-    cases = _approaches() if approaches else _cases(holdout, button)
-    duration = 800 if extended else 700 if approaches else STEPS
+    if approaches and sweep is not None:
+        raise ValueError("Select either --approaches or --sweep")
+    if (approaches or sweep is not None) and (button or holdout or up_speed is not None):
+        raise ValueError("Approach tests and sweeps require unassisted ascents and their own spawns and speeds")
+    if sweep is not None:
+        cases = _ascent_sweep(sweep)
+    else:
+        cases = _approaches() if approaches else _cases(holdout, button, up_speed)
+    duration = _duration_steps(approaches, extended, seconds)
     if teacher is not None:
         from .demonstrations import Teacher
 
@@ -215,6 +287,10 @@ def evaluate(
         pi = Teacher(teacher, len(cases))
         cfg = j001.asset.load_robot("shu_j001_1129")
         frames, iteration = 5, None
+    elif ckpt.suffix.lower() == ".onnx":
+        pi = _OnnxPolicy(ckpt)
+        cfg = j001.asset.load_robot("shu_j001_1129")
+        frames, iteration = pi.frames, None
     else:
         pi, cfg, saved = ev.load_policy_bundle(str(ckpt))
         frames, iteration = saved["policy_meta"]["goal_frames"], saved["iteration"]
@@ -290,7 +366,7 @@ def evaluate(
     rows = []
     for i, case in enumerate(cases):
         tick = env.tick if end[i] < 0 else end[i]
-        row = _score(case, env.samples[i, :tick], bool(end[i] >= 0), cfg.wheel_radius)
+        row = _trial_score(case, env.samples[i], int(end[i]), cfg.wheel_radius)
         for j, part in enumerate(CONTACTS):
             row[f"{part}_contact_s"] = int(np.count_nonzero(env.contacts[i, :tick, j])) / TICKS_PER_S
         if stair_contact:
@@ -313,6 +389,8 @@ def evaluate(
         "Non-exempt time counts 100 Hz intervals with any substep above threshold by body resultant. "
         "Peak counter includes tilt and decay. Measurements end at first failure.",
         approaches=approaches,
+        sweep=sweep,
+        up_speed_m_s=None if approaches or sweep is not None else cases[0]["vx_m_s"],
         duration_s=duration / 100,
         press_s=PRESS / 100 if button else None,
         jump_target_m=0.71 if button else None,
@@ -326,14 +404,20 @@ def evaluate(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     controller = parser.add_mutually_exclusive_group(required=True)
-    controller.add_argument("--ckpt", type=Path)
+    controller.add_argument("--ckpt", type=Path, help="1129 RapidWM checkpoint or exported policy.onnx")
     controller.add_argument("--teacher", type=Path, help="Replay an archived P1 teacher on the 10 ascents")
     parser.add_argument("--out_json", type=Path, required=True)
     parser.add_argument(
-        "--approaches", action="store_true", help="30 further ascents over 7 seconds without jump requests"
+        "--approaches", action="store_true", help="30 further ascents without jump requests (default 7 s)"
     )
-    parser.add_argument("--extended", action="store_true", help="Retest the standard 30 routes for 8 s")
+    timing = parser.add_mutually_exclusive_group()
+    timing.add_argument("--extended", action="store_true", help="Retest the selected routes for 8 s")
+    timing.add_argument(
+        "--seconds", type=int, choices=range(5, 11), help="Trial duration, including approach and landing"
+    )
     parser.add_argument("--holdout", action="store_true", help="1.05 m approach, +/-7 degrees, 1.5 m/s")
+    parser.add_argument("--up_speed", type=float, help="Override ascent only, in m/s (1.0 to 2.0)")
+    parser.add_argument("--sweep", choices=("speed", "entry"), help="44 speed or 81 entry tests on high stairs")
     parser.add_argument("--button", action="store_true", help="Ascent only, one 0.71 m jump request at 0.55 s")
     rules = parser.add_mutually_exclusive_group()
     rules.add_argument("--physical", action="store_true", help="Ignore predictive height and clearance stops only")
@@ -351,6 +435,9 @@ def main() -> None:
         teacher=args.teacher,
         approaches=args.approaches,
         extended=args.extended,
+        seconds=args.seconds,
+        up_speed=args.up_speed,
+        sweep=args.sweep,
     )
     args.out_json.parent.mkdir(parents=True, exist_ok=True)
     args.out_json.write_text(json.dumps(result, allow_nan=False, indent=2), encoding="utf-8")
