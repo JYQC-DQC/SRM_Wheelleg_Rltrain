@@ -85,6 +85,7 @@ def main() -> None:
         extra.add_argument("--jump_vz", type=float, help="Override RapidWM's jump velocity weight")
         extra.add_argument("--air_clear", type=float, help="Override RapidWM's wheel clearance weight")
         extra.add_argument("--online_goals", action="store_true", help="Hide future joystick and button edges")
+        extra.add_argument("--rise_prob", type=float, default=0.0)
         extra.add_argument("--stair_prob", type=float, default=0.0)
         extra.add_argument("--stair_profile", choices=("coverage", "native", "edge"), default="coverage")
         study, rest = extra.parse_known_args(sys.argv[2:])
@@ -105,12 +106,19 @@ def main() -> None:
                 parser.error("J001 online/stop experiments require --robot shu_j001 or shu_j001_1129")
             trainer.load_robot_config = ref.reference_robot
         overrides = {}
+        if args.rise_prob:
+            if args.robot != "shu_j001_1129" or args.stop_clips < 1 or not 0 < args.rise_prob < 1:
+                parser.error("Prone starts need 1129, at least one stop clip and 0 < --rise_prob < 1")
+            from . import rise
+
+            j001.DriveSteps.rise_prob = args.rise_prob
+            rise.install(trainer)
         if args.stair_prob or args.stair_profile != "coverage":
-            if args.robot != "shu_j001_1129" or not 0 < args.stair_prob < 1:
-                parser.error("Stair trials need --robot shu_j001_1129 and 0 < --stair_prob < 1")
+            if args.robot != "shu_j001_1129" or not 0 < args.stair_prob < 1 - args.rise_prob:
+                parser.error("Stair trials need --robot shu_j001_1129 and 0 < --stair_prob < 1 - rise_prob")
             from . import stairs
 
-            overrides.update(stairs.install(trainer, args.stair_prob, args.stair_profile))
+            overrides.update(stairs.install(trainer, args.stair_prob / (1 - args.rise_prob), args.stair_profile))
         for name, weight in (("w_jump_vz", args.jump_vz), ("w_air_clear", args.air_clear)):
             if weight is not None:
                 if not 0 <= weight < float("inf"):
