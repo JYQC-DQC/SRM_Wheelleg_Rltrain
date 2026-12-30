@@ -10,6 +10,7 @@ import torch
 
 from . import j001_asset as asset
 from . import reference as ref
+from . import rise
 from .j001_actuator import IdentifiedDrive, configure_losses
 
 base = import_module(f"{ref.PACKAGE}.sim_base")
@@ -26,6 +27,8 @@ def prepare(xml_path, cfg, topo):
 
 
 class DriveSteps:
+    rise_prob = 0.0
+
     def reset(self, env_ids=None, frames=None):
         self.drive = IdentifiedDrive(
             asset.TRAINING, self.N, self.device, self.mdp.q_default_leg, asset.HIP_SIGN, asset.SHARED
@@ -34,7 +37,12 @@ class DriveSteps:
             self.max_episode_steps = 1000
         if not self.eval_mode and getattr(self.cmd, "stair_prob", 0):
             self.step_spawn_prob = 1.0
+        rise.prepare(self)
         super().reset(env_ids, frames)
+
+    def reset_masked(self, mask: torch.Tensor, frames: torch.Tensor | None = None) -> None:
+        super().reset_masked(mask, frames)
+        rise.reset(self, mask)
 
     def _sample_reset_batch(self, frames=None):
         batch = super()._sample_reset_batch(frames)
@@ -68,6 +76,7 @@ class DriveSteps:
         hit = self._get_step_contact_hit()
         rew = self.mdp.reward(s1, f1, a, prev, a_prev2=self.a_prev2)
         failed = self.mdp.termination(s1)
+        rew, failed, hit = rise.protect(self, s1, rew, failed, hit)
         rew = rew + self.mdp.rw.w_termination * self.mdp.control_dt * (hit & ~failed).float()
         term = failed | hit
         self.ep_step.add_(1)
