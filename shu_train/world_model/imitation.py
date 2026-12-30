@@ -72,6 +72,40 @@ def install(trainer, args) -> None:
     # loss separate from the imagined reward, critic and raw inference contract.
     original = trainer.actor_objective
     student = None
+    if args.retain_actor:
+        from importlib import import_module
+
+        from . import reference, stair_contact
+
+        initial, robot, _ = import_module(f"{reference.PACKAGE}.eval").load_policy_bundle(
+            args.resume, device=args.device
+        )
+        if robot.id != args.robot or initial.hist != args.hist:
+            raise ValueError("Retention policy and student histories must match")
+        initial.requires_grad_(False)
+        mdp = None
+        rehearsal = None
+
+        class RetentionMDP(trainer.UniversalMDP):
+            def __init__(self, *params, **kwargs):
+                nonlocal mdp
+                super().__init__(*params, **kwargs)
+                mdp = self
+
+        class RehearsalReplay(trainer.ReplayBuffer):
+            def sample_starts(self, batch, hist):
+                nonlocal rehearsal
+                start, history = super().sample_starts(batch, hist)
+                with torch.no_grad():
+                    state = trainer.unflatten_state(history["s"], mdp.nj)
+                    obs = mdp.obs(state, history["a_prev"])
+                    goal = mdp.cmd.goal(start["f"], args.goal_frames)
+                    ordinary = ~stair_contact.on_stairs(start["s"][:, :3], mdp.stair_bounds)
+                    rehearsal = obs, goal, ordinary.float()
+                return start, history
+
+        trainer.UniversalMDP = RetentionMDP
+        trainer.ReplayBuffer = RehearsalReplay
 
     class Student(trainer.Policy):
         def __init__(self, *params, **kwargs):
@@ -92,7 +126,14 @@ def install(trainer, args) -> None:
         # A tensor counter advances under CUDA graph replay as well as eager execution.
         weight = args.demo_bc * (1 - (1 - args.demo_end) * (counter / updates).clamp_max(1))
         counter.add_(1)
-        return value - weight * loss, survival, end
+        value = value - weight * loss
+        if args.retain_actor:
+            obs, command, ordinary = rehearsal
+            with torch.no_grad():
+                baseline = initial(obs, command)
+            deviation = (student(obs, command) - baseline).square().mean(-1)
+            value = value - args.retain_actor * (ordinary * deviation).sum() / ordinary.sum().clamp_min(1)
+        return value, survival, end
 
     trainer.Policy = Student
     trainer.actor_objective = objective

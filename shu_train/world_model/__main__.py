@@ -91,6 +91,7 @@ def main() -> None:
         extra.add_argument("--rise_guide", type=float, default=0.0)
         extra.add_argument("--rise_prob", type=float, default=0.0)
         extra.add_argument("--demo_path")
+        extra.add_argument("--retain_actor", type=float, default=0.0, help="Match the warm-start policy off stairs")
         extra.add_argument("--demo_wm", type=float, default=0.0, help="Fraction of WM windows from P1")
         extra.add_argument("--demo_bc", type=float, default=0.0, help="Initial action imitation coefficient")
         extra.add_argument("--demo_end", type=float, default=0.2, help="Final fraction of imitation weight")
@@ -152,6 +153,10 @@ def main() -> None:
 
             j001.DriveSteps.stair_contact = True
             stair_contact.install(trainer)
+        if args.retain_actor and not (
+            args.demo_bc and args.resume and args.reset_schedule and 0 < args.retain_actor < float("inf")
+        ):
+            parser.error("--retain_actor requires imitation and EMA warm start")
         if args.demo_wm or args.demo_bc or args.demo_path:
             if not (
                 args.demo_path
