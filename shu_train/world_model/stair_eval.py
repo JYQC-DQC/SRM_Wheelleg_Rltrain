@@ -91,7 +91,7 @@ class StairCPU(j001.J001CPU):
                 self.part[gid] = CONTACTS.index("guide")
             elif name.endswith("_roller_mount"):
                 self.part[gid] = CONTACTS.index("mount")
-            elif name == "gimbal_envelope":
+            elif name and name.startswith("gimbal_envelope"):
                 self.part[gid] = CONTACTS.index("gimbal")
         self.force = np.empty(6)
 
@@ -192,6 +192,7 @@ def evaluate(
     stair_contact: bool = False,
     teacher: Path | None = None,
     approaches: bool = False,
+    extended: bool = False,
 ) -> dict:
     if physical and stair_contact:
         raise ValueError("Use one stair termination rule at a time")
@@ -200,10 +201,13 @@ def evaluate(
     ev = import_module(f"{reference.PACKAGE}.eval")
     ev.POLICY_ARCHS["h7"] = reference.SETTINGS["h7"]
     j001.cpu.prepare_mj_model = j001.prepare
+    ev.robot_config_from_dict = j001.asset.checkpoint_robot
+    if extended and (approaches or holdout or button):
+        raise ValueError("Extended duration applies only to the standard routes")
     if approaches and (button or holdout):
         raise ValueError("Approach tests require unassisted ascents and their own spawns")
     cases = _approaches() if approaches else _cases(holdout, button)
-    duration = 700 if approaches else STEPS
+    duration = 800 if extended else 700 if approaches else STEPS
     if teacher is not None:
         from .demonstrations import Teacher
 
@@ -328,6 +332,7 @@ def main() -> None:
     parser.add_argument(
         "--approaches", action="store_true", help="30 further ascents over 7 seconds without jump requests"
     )
+    parser.add_argument("--extended", action="store_true", help="Retest the standard 30 routes for 8 s")
     parser.add_argument("--holdout", action="store_true", help="1.05 m approach, +/-7 degrees, 1.5 m/s")
     parser.add_argument("--button", action="store_true", help="Ascent only, one 0.71 m jump request at 0.55 s")
     rules = parser.add_mutually_exclusive_group()
@@ -345,6 +350,7 @@ def main() -> None:
         stair_contact=args.stair_contact,
         teacher=args.teacher,
         approaches=args.approaches,
+        extended=args.extended,
     )
     args.out_json.parent.mkdir(parents=True, exist_ok=True)
     args.out_json.write_text(json.dumps(result, allow_nan=False, indent=2), encoding="utf-8")

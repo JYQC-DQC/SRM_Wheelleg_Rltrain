@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from importlib import import_module
 from pathlib import Path
 
@@ -12,6 +13,7 @@ import yaml
 
 from shu_train.wheelleg.direct_spawn import DIRECT_JOINT_NAMES, direct_coordinates
 
+from . import gimbal
 from . import reference as ref
 
 robot = import_module(f"{ref.PACKAGE}.robot")
@@ -24,6 +26,14 @@ IDENTIFICATION = yaml.safe_load(Path(__file__).with_name("wheelleg_rl_parameters
 TRAINING = IDENTIFICATION["training"]
 HIP_SIGN = SHARED["identified_1127"]["hip_asset_to_firmware_sign"]
 Q_DEFAULT_LEG = np.array(SHU["q_default_rad"], dtype=np.float32)[SHU["leg_indices"]]
+
+
+def checkpoint_robot(data: dict) -> ref.config.RobotConfig:
+    """Bind archived and current J001 policies to the same local geometry for head-to-head tests."""
+    cfg = ref.config.robot_config_from_dict(data)
+    if cfg.id == "shu_j001_1129":
+        return replace(cfg, asset=gimbal.fitted_asset().relative_to(ROOT.parent).as_posix())
+    return cfg
 
 
 def load_robot(name: str) -> ref.config.RobotConfig:
@@ -46,7 +56,7 @@ def load_robot(name: str) -> ref.config.RobotConfig:
     wheel_limit = SHARED["wheel_speed_limit_rad_s"]
     # RapidWM uses spring.kind to allocate slider actuators and its xi channel. Actual
     # per-side forces come from IdentifiedDrive, never the stock scalar spring.
-    return ref.config.robot_config_from_dict(
+    return checkpoint_robot(
         {
             "robot": {
                 "id": name,

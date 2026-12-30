@@ -195,6 +195,7 @@ class OnlineCommands(ref.command.CommandLib):
 def install(trainer, evaluation, *, online_goals: bool = False) -> None:
     # CLI-only binding. Leave the original checkout, PPO and reference entry points intact.
     trainer.load_robot_config = asset.load_robot
+    evaluation.robot_config_from_dict = asset.checkpoint_robot
     trainer.calibrate_reset_table = evaluation.calibrate_reset_table = asset.make_reset_table
     cpu.prepare_mj_model = warp.prepare_mj_model = prepare
     trainer.CpuWheelEnv = evaluation.CpuWheelEnv = J001CPU

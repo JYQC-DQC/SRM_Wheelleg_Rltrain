@@ -31,6 +31,7 @@ def evaluate(ckpt: Path, holdout: bool = False) -> dict:
     ev = import_module(f"{reference.PACKAGE}.eval")
     ev.POLICY_ARCHS["h7"] = reference.SETTINGS["h7"]
     j001.cpu.prepare_mj_model = j001.prepare
+    ev.robot_config_from_dict = j001.asset.checkpoint_robot
     pi, cfg, saved = ev.load_policy_bundle(str(ckpt))
     if cfg.id != "shu_j001_1129" or cfg.sim.control_dt != 0.01:
         raise ValueError("Expected the fixed-gimbal 100 Hz J001")

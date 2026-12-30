@@ -15,7 +15,7 @@ def test_fixed_gimbal_uses_closed_chain_height_table(tmp_path):
     cfg = asset.load_robot("shu_j001_1129")
     model = mj.MjModel.from_xml_path(assets.compile_robot_xml(cfg, cache_dir=str(tmp_path)))
     topo = asset.robot.RobotTopology.from_mj_model(model, cfg)
-    assert model.geom("gimbal_envelope").id >= 0
+    assert sum((model.geom(i).name or "").startswith("gimbal_envelope_") for i in range(model.ngeom)) == 20
     assert model.body_mass.sum() == pytest.approx(18.991048828)
     table = asset.make_reset_table(model, cfg, topo)
     assert len(table.heights) == 17
@@ -24,6 +24,38 @@ def test_fixed_gimbal_uses_closed_chain_height_table(tmp_path):
     assert (np.sign(extension) == [-1, 1, -1, 1]).all()
     with pytest.raises(ValueError, match="Wrong asset"):
         asset.make_reset_table(model, asset.load_robot("shu_j001"), topo)
+
+
+def test_gimbal_boxes_cover_triangle_bounds_without_double_counting_volume():
+    gimbal = asset.gimbal
+    faces = gimbal.triangles()
+    boxes = gimbal.fit(faces)
+    lo, hi = faces.min(axis=1) - gimbal.PAD, faces.max(axis=1) + gimbal.PAD
+    volumes = np.prod(hi - lo, axis=1)
+    covered = np.zeros_like(volumes)
+    for start, end in boxes:
+        overlap = np.maximum(0, np.minimum(hi, end) - np.maximum(lo, start))
+        covered += np.prod(overlap, axis=1)
+    np.testing.assert_allclose(covered, volumes, rtol=1e-8, atol=1e-14)
+    assert boxes[:, 1, 0].max() == pytest.approx(0.20466, abs=1e-5)
+    assert boxes[boxes[:, 0, 2] < 0.02, 1, 0].max() < 0.103
+    assert np.prod(boxes[:, 1] - boxes[:, 0], axis=1).sum() == pytest.approx(0.026137, abs=1e-6)
+
+
+def test_gimbal_fit_matches_replay_and_does_not_change_inertias():
+    g = asset.gimbal
+    original = mj.MjModel.from_xml_path(str(g.SOURCE / "robot_J001.xml"))
+    assert original.geom("gimbal_envelope").size[0] > 0.25
+    for file in ("robot_J001.xml", "demo_J001.xml"):
+        model = mj.MjModel.from_xml_path(str(g.fitted_asset().with_name(file)))
+        for field in ("body_mass", "body_ipos", "body_inertia", "body_iquat", "dof_armature", "qpos0"):
+            np.testing.assert_allclose(getattr(model, field), getattr(original, field), atol=1e-10)
+        assert mj.mj_name2id(model, mj.mjtObj.mjOBJ_GEOM, "gimbal_envelope") == -1
+        for i, (start, end) in enumerate(g.fit(g.triangles())):
+            box = model.geom(f"gimbal_envelope_{i:02d}")
+            assert box.bodyid[0] == model.body("base_link").id
+            np.testing.assert_allclose(box.pos - box.size, start, atol=1e-9)
+            np.testing.assert_allclose(box.pos + box.size, end, atol=1e-9)
 
 
 def test_stop_penalty_gradient_and_command_gate():

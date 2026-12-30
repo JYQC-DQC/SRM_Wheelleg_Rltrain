@@ -11,7 +11,7 @@ contact = import_module("shu_train.world_model.stair_contact")
 def test_guide_exemption_counter_and_non_stair_isolation():
     env = demo._environment(demo._cases()[:3])
     m = env.base_m
-    assert env.body_ids[m.geom("gimbal_envelope").id] == env.topo.root_body_id
+    assert env.body_ids[m.geom("gimbal_envelope_00").id] == env.topo.root_body_id
     assert env.body_ids[m.geom("chassis_front_left_roller_mount").id] == env.topo.root_body_id
     for name in (
         demo.j001.asset.GIMBAL["asset"]["guide_body_names"] + demo.j001.asset.GIMBAL["asset"]["wheel_body_names"]
