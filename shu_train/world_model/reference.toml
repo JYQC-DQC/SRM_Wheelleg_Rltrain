@@ -1,0 +1,15 @@
+# Only for the original wheelbipe_v14_2 at 50 Hz. These are not J001 actuator settings.
+[jump]
+peak_range = [0.46, 0.71]
+air_clear_cap = 0.40
+
+[h7]
+enc_hidden = [256, 128]
+dec_hidden = [256, 128, 64]
+z_dim = 32
+
+[sequence]
+# Each of the four sequences lasts 4 seconds. Speeds are fractions of the reference envelope.
+drive_fraction = [0.67, 1.0]
+spin_fraction = [0.55, 1.0]
+turn_rad_s = [2.0, 4.0]
