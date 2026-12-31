@@ -1,0 +1,686 @@
+<mujoco model="wheel_leg_closed">
+  <compiler angle="radian" autolimits="true" inertiafromgeom="false" fusestatic="false" strippath="false" />
+  <option timestep="0.001" integrator="implicitfast" iterations="100" tolerance="1e-11" />
+  <asset>
+    <mesh name="m_base_link_cover" file="meshes/base_link_cover.stl" />
+    <mesh name="m_base_link_pcb" file="meshes/base_link_pcb.stl" />
+    <mesh name="m_base_link_red" file="meshes/base_link_red.stl" />
+    <mesh name="m_base_link_carbon" file="meshes/base_link_carbon.stl" />
+    <mesh name="m_base_link_titanium" file="meshes/base_link_titanium.stl" />
+    <mesh name="m_base_link_steel" file="meshes/base_link_steel.stl" />
+    <mesh name="m_base_link_metal" file="meshes/base_link_metal.stl" />
+    <mesh name="m_base_link_blue" file="meshes/base_link_blue.stl" />
+    <mesh name="m_base_link_rubber" file="meshes/base_link_rubber.stl" />
+    <mesh name="m_base_link_guard_20" file="collision/base_link_guard_20.stl" />
+    <mesh name="m_base_link_guard_22" file="collision/base_link_guard_22.stl" />
+    <mesh name="m_base_link_guard_31" file="collision/base_link_guard_31.stl" />
+    <mesh name="m_base_link_guard_372" file="collision/base_link_guard_372.stl" />
+    <mesh name="m_base_link_guard_373" file="collision/base_link_guard_373.stl" />
+    <mesh name="m_base_link_guard_374" file="collision/base_link_guard_374.stl" />
+    <mesh name="m_base_link_guard_375" file="collision/base_link_guard_375.stl" />
+    <mesh name="m_base_link_guard_387" file="collision/base_link_guard_387.stl" />
+    <mesh name="m_base_link_guard_389" file="collision/base_link_guard_389.stl" />
+    <mesh name="m_base_link_guard_390" file="collision/base_link_guard_390.stl" />
+    <mesh name="m_base_link_guard_391" file="collision/base_link_guard_391.stl" />
+    <mesh name="m_base_link_guard_434" file="collision/base_link_guard_434.stl" />
+    <mesh name="m_base_link_guard_435" file="collision/base_link_guard_435.stl" />
+    <mesh name="m_base_link_guard_436" file="collision/base_link_guard_436.stl" />
+    <mesh name="m_base_link_guard_437" file="collision/base_link_guard_437.stl" />
+    <mesh name="m_base_link_power" file="collision/base_link_power.stl" />
+    <mesh name="m_base_link_controller" file="collision/base_link_controller.stl" />
+    <mesh name="m_base_link_left_mount" file="collision/base_link_left_mount.stl" />
+    <mesh name="m_base_link_left_housing" file="collision/base_link_left_housing.stl" />
+    <mesh name="m_base_link_right_mount" file="collision/base_link_right_mount.stl" />
+    <mesh name="m_base_link_right_housing" file="collision/base_link_right_housing.stl" />
+    <mesh name="m_guide_roller_01_rubber" file="meshes/guide_roller_01_rubber.stl" />
+    <mesh name="m_guide_roller_02_rubber" file="meshes/guide_roller_02_rubber.stl" />
+    <mesh name="m_guide_roller_03_rubber" file="meshes/guide_roller_03_rubber.stl" />
+    <mesh name="m_guide_roller_04_rubber" file="meshes/guide_roller_04_rubber.stl" />
+    <mesh name="m_guide_roller_05_rubber" file="meshes/guide_roller_05_rubber.stl" />
+    <mesh name="m_guide_roller_06_rubber" file="meshes/guide_roller_06_rubber.stl" />
+    <mesh name="m_guide_roller_07_rubber" file="meshes/guide_roller_07_rubber.stl" />
+    <mesh name="m_guide_roller_08_rubber" file="meshes/guide_roller_08_rubber.stl" />
+    <mesh name="m_guide_roller_09_rubber" file="meshes/guide_roller_09_rubber.stl" />
+    <mesh name="m_guide_roller_10_rubber" file="meshes/guide_roller_10_rubber.stl" />
+    <mesh name="m_guide_roller_11_rubber" file="meshes/guide_roller_11_rubber.stl" />
+    <mesh name="m_guide_roller_12_rubber" file="meshes/guide_roller_12_rubber.stl" />
+    <mesh name="m_guide_roller_13_rubber" file="meshes/guide_roller_13_rubber.stl" />
+    <mesh name="m_guide_roller_14_rubber" file="meshes/guide_roller_14_rubber.stl" />
+    <mesh name="m_guide_roller_15_rubber" file="meshes/guide_roller_15_rubber.stl" />
+    <mesh name="m_guide_roller_16_rubber" file="meshes/guide_roller_16_rubber.stl" />
+    <mesh name="m_guide_roller_17_rubber" file="meshes/guide_roller_17_rubber.stl" />
+    <mesh name="m_guide_roller_18_rubber" file="meshes/guide_roller_18_rubber.stl" />
+    <mesh name="m_guide_roller_19_rubber" file="meshes/guide_roller_19_rubber.stl" />
+    <mesh name="m_guide_roller_20_rubber" file="meshes/guide_roller_20_rubber.stl" />
+    <mesh name="m_left_hip_amber" file="meshes/left_hip_amber.stl" />
+    <mesh name="m_left_hip_carbon" file="meshes/left_hip_carbon.stl" />
+    <mesh name="m_left_hip_metal" file="meshes/left_hip_metal.stl" />
+    <mesh name="m_left_hip_steel" file="meshes/left_hip_steel.stl" />
+    <mesh name="m_left_hip_thigh_1" file="collision/left_hip_thigh_1.stl" />
+    <mesh name="m_left_hip_thigh_2" file="collision/left_hip_thigh_2.stl" />
+    <mesh name="m_left_hip_thigh_3" file="collision/left_hip_thigh_3.stl" />
+    <mesh name="m_left_hip_stop" file="collision/left_hip_stop.stl" />
+    <mesh name="m_left_knee_carbon" file="meshes/left_knee_carbon.stl" />
+    <mesh name="m_left_knee_amber" file="meshes/left_knee_amber.stl" />
+    <mesh name="m_left_knee_pcb" file="meshes/left_knee_pcb.stl" />
+    <mesh name="m_left_knee_steel" file="meshes/left_knee_steel.stl" />
+    <mesh name="m_left_knee_metal" file="meshes/left_knee_metal.stl" />
+    <mesh name="m_left_knee_titanium" file="meshes/left_knee_titanium.stl" />
+    <mesh name="m_left_knee_shank_1" file="collision/left_knee_shank_1.stl" />
+    <mesh name="m_left_knee_shank_2" file="collision/left_knee_shank_2.stl" />
+    <mesh name="m_left_knee_shank_3" file="collision/left_knee_shank_3.stl" />
+    <mesh name="m_left_knee_shank_4" file="collision/left_knee_shank_4.stl" />
+    <mesh name="m_left_knee_shank_5" file="collision/left_knee_shank_5.stl" />
+    <mesh name="m_left_knee_board" file="collision/left_knee_board.stl" />
+    <mesh name="m_left_drive_wheel_rubber" file="meshes/left_drive_wheel_rubber.stl" />
+    <mesh name="m_left_drive_wheel_carbon" file="meshes/left_drive_wheel_carbon.stl" />
+    <mesh name="m_left_drive_wheel_titanium" file="meshes/left_drive_wheel_titanium.stl" />
+    <mesh name="m_left_drive_wheel_steel" file="meshes/left_drive_wheel_steel.stl" />
+    <mesh name="m_left_drive_wheel_amber" file="meshes/left_drive_wheel_amber.stl" />
+    <mesh name="m_left_crank_amber" file="meshes/left_crank_amber.stl" />
+    <mesh name="m_left_crank_metal" file="meshes/left_crank_metal.stl" />
+    <mesh name="m_left_crank_steel" file="meshes/left_crank_steel.stl" />
+    <mesh name="m_left_crank_arm" file="collision/left_crank_arm.stl" />
+    <mesh name="m_left_rear_link_carbon" file="meshes/left_rear_link_carbon.stl" />
+    <mesh name="m_left_rear_link_steel" file="meshes/left_rear_link_steel.stl" />
+    <mesh name="m_left_rear_link_metal" file="meshes/left_rear_link_metal.stl" />
+    <mesh name="m_left_rear_link_arm_1" file="collision/left_rear_link_arm_1.stl" />
+    <mesh name="m_left_rear_link_arm_2" file="collision/left_rear_link_arm_2.stl" />
+    <mesh name="m_left_rear_link_arm_3" file="collision/left_rear_link_arm_3.stl" />
+    <mesh name="m_left_front_link_metal" file="meshes/left_front_link_metal.stl" />
+    <mesh name="m_left_front_link_arm_1" file="collision/left_front_link_arm_1.stl" />
+    <mesh name="m_left_front_link_arm_2" file="collision/left_front_link_arm_2.stl" />
+    <mesh name="m_left_parallel_link_metal" file="meshes/left_parallel_link_metal.stl" />
+    <mesh name="m_left_parallel_link_arm" file="collision/left_parallel_link_arm.stl" />
+    <mesh name="m_left_spring_rod_metal" file="meshes/left_spring_rod_metal.stl" />
+    <mesh name="m_left_spring_rod_amber" file="meshes/left_spring_rod_amber.stl" />
+    <mesh name="m_left_spring_barrel_red" file="meshes/left_spring_barrel_red.stl" />
+    <mesh name="m_left_spring_barrel_amber" file="meshes/left_spring_barrel_amber.stl" />
+    <mesh name="m_left_spring_barrel_metal" file="meshes/left_spring_barrel_metal.stl" />
+    <mesh name="m_left_front_sprocket_amber" file="meshes/left_front_sprocket_amber.stl" />
+    <mesh name="m_left_rear_sprocket_amber" file="meshes/left_rear_sprocket_amber.stl" />
+    <mesh name="m_right_hip_amber" file="meshes/right_hip_amber.stl" />
+    <mesh name="m_right_hip_carbon" file="meshes/right_hip_carbon.stl" />
+    <mesh name="m_right_hip_metal" file="meshes/right_hip_metal.stl" />
+    <mesh name="m_right_hip_steel" file="meshes/right_hip_steel.stl" />
+    <mesh name="m_right_hip_thigh_1" file="collision/right_hip_thigh_1.stl" />
+    <mesh name="m_right_hip_thigh_2" file="collision/right_hip_thigh_2.stl" />
+    <mesh name="m_right_hip_thigh_3" file="collision/right_hip_thigh_3.stl" />
+    <mesh name="m_right_hip_stop" file="collision/right_hip_stop.stl" />
+    <mesh name="m_right_knee_carbon" file="meshes/right_knee_carbon.stl" />
+    <mesh name="m_right_knee_amber" file="meshes/right_knee_amber.stl" />
+    <mesh name="m_right_knee_pcb" file="meshes/right_knee_pcb.stl" />
+    <mesh name="m_right_knee_steel" file="meshes/right_knee_steel.stl" />
+    <mesh name="m_right_knee_metal" file="meshes/right_knee_metal.stl" />
+    <mesh name="m_right_knee_titanium" file="meshes/right_knee_titanium.stl" />
+    <mesh name="m_right_knee_shank_1" file="collision/right_knee_shank_1.stl" />
+    <mesh name="m_right_knee_shank_2" file="collision/right_knee_shank_2.stl" />
+    <mesh name="m_right_knee_shank_3" file="collision/right_knee_shank_3.stl" />
+    <mesh name="m_right_knee_shank_4" file="collision/right_knee_shank_4.stl" />
+    <mesh name="m_right_knee_shank_5" file="collision/right_knee_shank_5.stl" />
+    <mesh name="m_right_knee_board" file="collision/right_knee_board.stl" />
+    <mesh name="m_right_drive_wheel_rubber" file="meshes/right_drive_wheel_rubber.stl" />
+    <mesh name="m_right_drive_wheel_carbon" file="meshes/right_drive_wheel_carbon.stl" />
+    <mesh name="m_right_drive_wheel_titanium" file="meshes/right_drive_wheel_titanium.stl" />
+    <mesh name="m_right_drive_wheel_steel" file="meshes/right_drive_wheel_steel.stl" />
+    <mesh name="m_right_drive_wheel_amber" file="meshes/right_drive_wheel_amber.stl" />
+    <mesh name="m_right_crank_amber" file="meshes/right_crank_amber.stl" />
+    <mesh name="m_right_crank_metal" file="meshes/right_crank_metal.stl" />
+    <mesh name="m_right_crank_steel" file="meshes/right_crank_steel.stl" />
+    <mesh name="m_right_crank_arm" file="collision/right_crank_arm.stl" />
+    <mesh name="m_right_rear_link_carbon" file="meshes/right_rear_link_carbon.stl" />
+    <mesh name="m_right_rear_link_steel" file="meshes/right_rear_link_steel.stl" />
+    <mesh name="m_right_rear_link_metal" file="meshes/right_rear_link_metal.stl" />
+    <mesh name="m_right_rear_link_arm_1" file="collision/right_rear_link_arm_1.stl" />
+    <mesh name="m_right_rear_link_arm_2" file="collision/right_rear_link_arm_2.stl" />
+    <mesh name="m_right_rear_link_arm_3" file="collision/right_rear_link_arm_3.stl" />
+    <mesh name="m_right_front_link_metal" file="meshes/right_front_link_metal.stl" />
+    <mesh name="m_right_front_link_arm_1" file="collision/right_front_link_arm_1.stl" />
+    <mesh name="m_right_front_link_arm_2" file="collision/right_front_link_arm_2.stl" />
+    <mesh name="m_right_parallel_link_metal" file="meshes/right_parallel_link_metal.stl" />
+    <mesh name="m_right_parallel_link_arm" file="collision/right_parallel_link_arm.stl" />
+    <mesh name="m_right_spring_rod_metal" file="meshes/right_spring_rod_metal.stl" />
+    <mesh name="m_right_spring_rod_amber" file="meshes/right_spring_rod_amber.stl" />
+    <mesh name="m_right_spring_barrel_red" file="meshes/right_spring_barrel_red.stl" />
+    <mesh name="m_right_spring_barrel_amber" file="meshes/right_spring_barrel_amber.stl" />
+    <mesh name="m_right_spring_barrel_metal" file="meshes/right_spring_barrel_metal.stl" />
+    <mesh name="m_right_front_sprocket_amber" file="meshes/right_front_sprocket_amber.stl" />
+    <mesh name="m_right_rear_sprocket_amber" file="meshes/right_rear_sprocket_amber.stl" />
+    <mesh name="m_gimbal_cover" file="meshes/gimbal_cover.stl" />
+    <mesh name="m_gimbal_carbon" file="meshes/gimbal_carbon.stl" />
+    <mesh name="m_gimbal_titanium" file="meshes/gimbal_titanium.stl" />
+    <mesh name="m_gimbal_blue" file="meshes/gimbal_blue.stl" />
+    <mesh name="m_gimbal_steel" file="meshes/gimbal_steel.stl" />
+    <mesh name="m_gimbal_metal" file="meshes/gimbal_metal.stl" />
+    <mesh name="m_gimbal_yaw_steel" file="meshes/gimbal_yaw_steel.stl" />
+    <mesh name="m_gimbal_yaw_titanium" file="meshes/gimbal_yaw_titanium.stl" />
+    <mesh name="m_gimbal_yaw_metal" file="meshes/gimbal_yaw_metal.stl" />
+    <mesh name="m_gimbal_yaw_carbon" file="meshes/gimbal_yaw_carbon.stl" />
+    <mesh name="m_gimbal_yaw_blue" file="meshes/gimbal_yaw_blue.stl" />
+    <mesh name="m_gimbal_yaw_motor" file="collision/gimbal_yaw_motor.stl" />
+    <mesh name="m_gimbal_yaw_neck" file="collision/gimbal_yaw_neck.stl" />
+    <mesh name="m_gimbal_yaw_bracket" file="collision/gimbal_yaw_bracket.stl" />
+    <mesh name="m_gimbal_yaw_receiver" file="collision/gimbal_yaw_receiver.stl" />
+    <mesh name="m_gimbal_pitch_titanium" file="meshes/gimbal_pitch_titanium.stl" />
+    <mesh name="m_gimbal_pitch_steel" file="meshes/gimbal_pitch_steel.stl" />
+    <mesh name="m_gimbal_pitch_carbon" file="meshes/gimbal_pitch_carbon.stl" />
+    <mesh name="m_gimbal_pitch_pcb" file="meshes/gimbal_pitch_pcb.stl" />
+    <mesh name="m_gimbal_pitch_metal" file="meshes/gimbal_pitch_metal.stl" />
+    <mesh name="m_gimbal_pitch_cover" file="meshes/gimbal_pitch_cover.stl" />
+    <mesh name="m_gimbal_pitch_upper_0_1" file="collision/gimbal_pitch_upper_0_1.stl" />
+    <mesh name="m_gimbal_pitch_upper_0_2" file="collision/gimbal_pitch_upper_0_2.stl" />
+    <mesh name="m_gimbal_pitch_upper_0_3" file="collision/gimbal_pitch_upper_0_3.stl" />
+    <mesh name="m_gimbal_pitch_upper_0_4" file="collision/gimbal_pitch_upper_0_4.stl" />
+    <mesh name="m_gimbal_pitch_upper_1_1" file="collision/gimbal_pitch_upper_1_1.stl" />
+    <mesh name="m_gimbal_pitch_upper_1_2" file="collision/gimbal_pitch_upper_1_2.stl" />
+    <mesh name="m_gimbal_pitch_upper_1_3" file="collision/gimbal_pitch_upper_1_3.stl" />
+    <mesh name="m_gimbal_pitch_upper_1_4" file="collision/gimbal_pitch_upper_1_4.stl" />
+    <mesh name="m_gimbal_pitch_upper_1_5" file="collision/gimbal_pitch_upper_1_5.stl" />
+    <mesh name="m_gimbal_pitch_upper_2_1" file="collision/gimbal_pitch_upper_2_1.stl" />
+    <mesh name="m_gimbal_pitch_upper_2_2" file="collision/gimbal_pitch_upper_2_2.stl" />
+    <mesh name="m_gimbal_pitch_upper_2_3" file="collision/gimbal_pitch_upper_2_3.stl" />
+    <mesh name="m_gimbal_pitch_computer" file="collision/gimbal_pitch_computer.stl" />
+    <mesh name="m_gimbal_pitch_supply" file="collision/gimbal_pitch_supply.stl" />
+    <mesh name="m_gimbal_pitch_lens" file="collision/gimbal_pitch_lens.stl" />
+    <mesh name="m_gimbal_pitch_tip" file="collision/gimbal_pitch_tip.stl" />
+    <mesh name="m_gimbal_crank_metal" file="meshes/gimbal_crank_metal.stl" />
+    <mesh name="m_gimbal_crank_carbon" file="meshes/gimbal_crank_carbon.stl" />
+    <mesh name="m_gimbal_crank_arm" file="collision/gimbal_crank_arm.stl" />
+    <mesh name="m_gimbal_rod_metal" file="meshes/gimbal_rod_metal.stl" />
+    <mesh name="m_gimbal_rod_carbon" file="meshes/gimbal_rod_carbon.stl" />
+    <mesh name="m_gimbal_rod_rod" file="collision/gimbal_rod_rod.stl" />
+    <mesh name="m_rear_light_bar_red" file="meshes/rear_light_bar_red.stl" />
+    <mesh name="m_rear_light_bar_amber" file="meshes/rear_light_bar_amber.stl" />
+    <mesh name="m_rear_light_bar_lamp_mount" file="meshes/rear_light_bar_lamp_mount.stl" />
+    <mesh name="m_rear_light_bar_lamp_1" file="collision/rear_light_bar_lamp_1.stl" />
+    <mesh name="m_rear_light_bar_lamp_2" file="collision/rear_light_bar_lamp_2.stl" />
+    <mesh name="m_rear_light_bar_lamp_3" file="collision/rear_light_bar_lamp_3.stl" />
+    <mesh name="m_rear_light_bar_lamp_4" file="collision/rear_light_bar_lamp_4.stl" />
+    <mesh name="m_rear_light_bar_lamp_5" file="collision/rear_light_bar_lamp_5.stl" />
+    <mesh name="m_rear_light_bar_lamp_6" file="collision/rear_light_bar_lamp_6.stl" />
+    <mesh name="m_rear_light_bar_lamp_7" file="collision/rear_light_bar_lamp_7.stl" />
+    <mesh name="m_rear_light_bar_lamp_8" file="collision/rear_light_bar_lamp_8.stl" />
+    <mesh name="m_rear_light_bar_lamp_9" file="collision/rear_light_bar_lamp_9.stl" />
+  </asset>
+  <worldbody>
+    <body name="base_footprint">
+      <body name="base_link" pos="0 0 0.220103475704">
+        <inertial mass="12.0183763163" pos="-0.00171264777966 0.0014616943006 -0.0501220299547" fullinertia="0.192552372587 0.211858190762 0.357123959586 -0.00210020616208 0.00576934091388 0.000835890836124" />
+        <geom name="visual_base_link_cover" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.862745098039 0.870588235294 0.878431372549 1" mesh="m_base_link_cover" />
+        <geom name="visual_base_link_pcb" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.141176470588 0.466666666667 0.403921568627 1" mesh="m_base_link_pcb" />
+        <geom name="visual_base_link_red" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.745098039216 0.266666666667 0.211764705882 1" mesh="m_base_link_red" />
+        <geom name="visual_base_link_carbon" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.203921568627 0.247058823529 0.298039215686 1" mesh="m_base_link_carbon" />
+        <geom name="visual_base_link_titanium" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.521568627451 0.588235294118 0.662745098039 1" mesh="m_base_link_titanium" />
+        <geom name="visual_base_link_steel" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.392156862745 0.454901960784 0.517647058824 1" mesh="m_base_link_steel" />
+        <geom name="visual_base_link_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_base_link_metal" />
+        <geom name="visual_base_link_blue" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.152941176471 0.396078431373 0.588235294118 1" mesh="m_base_link_blue" />
+        <geom name="visual_base_link_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_base_link_rubber" />
+        <geom name="collision_base_link_frame_370" type="box" pos="0.192 0 -0.102" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.078 0.1225 0.002" />
+        <geom name="collision_base_link_frame_371" type="box" pos="-0.192 0 -0.102" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.078 0.1225 0.002" />
+        <geom name="collision_base_link_frame_414" type="box" pos="0 0.083 -0.08" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.1605 0.01 0.02" />
+        <geom name="collision_base_link_frame_415" type="box" pos="0 -0.083 -0.08" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.1605 0.01 0.02" />
+        <geom name="collision_base_link_frame_416" type="box" pos="0.07 0 -0.115" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.02 0.146 0.015" />
+        <geom name="collision_base_link_frame_417" type="box" pos="-0.07 0 -0.115" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.02 0.146 0.015" />
+        <geom name="collision_base_link_frame_376" type="box" pos="-0.17539919281 0.097749874115 -0.0545" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.05539919281 0.024749874115 0.0015" />
+        <geom name="collision_base_link_frame_377" type="box" pos="0.17539919281 -0.097749874115 -0.0545" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.05539919281 0.024749874115 0.0015" />
+        <geom name="collision_base_link_frame_379" type="box" pos="0.17539919281 0.097749874115 -0.0545" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.05539919281 0.0247498817444 0.0015" />
+        <geom name="collision_base_link_frame_381" type="box" pos="-0.17539919281 -0.097749874115 -0.0545" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.05539919281 0.024749874115 0.0015" />
+        <geom name="collision_base_link_frame_382" type="box" pos="-0.182 0.0977529296875 -0.1055" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.068 0.0247470703125 0.0015" />
+        <geom name="collision_base_link_frame_383" type="box" pos="0.182 -0.0977529296875 -0.1055" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.068 0.0247470703125 0.0015" />
+        <geom name="collision_base_link_frame_384" type="box" pos="0.182 0.0977529335022 -0.105499999046" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.068 0.0247470664978 0.001500000953675" />
+        <geom name="collision_base_link_frame_386" type="box" pos="-0.182 -0.0977529296875 -0.1055" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.068 0.0247470703125 0.0015" />
+        <geom name="collision_base_link_frame_57" type="box" pos="-0.153200012207 0 -0.0125000038147" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.03465001296995 0.05175 0.0675000038145" />
+        <geom name="collision_base_link_guard_20" type="mesh" pos="-0.168385 0 -0.123777975704" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_guard_20" />
+        <geom name="collision_base_link_guard_22" type="mesh" pos="0.1680475 0 -0.112066975704" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_guard_22" />
+        <geom name="collision_base_link_guard_31" type="mesh" pos="0.1760355 0 -0.121998475704" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_guard_31" />
+        <geom name="collision_base_link_guard_372" type="mesh" pos="0 0.096 -0.107500475704" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_guard_372" />
+        <geom name="collision_base_link_guard_373" type="mesh" pos="0 -0.096 -0.107500475704" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_guard_373" />
+        <geom name="collision_base_link_guard_374" type="mesh" pos="0.1371005 0.097 -0.101145975704" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_guard_374" />
+        <geom name="collision_base_link_guard_375" type="mesh" pos="0.1371005 -0.097 -0.101145975704" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_guard_375" />
+        <geom name="collision_base_link_guard_387" type="mesh" pos="0.2359955 0.1253 -0.0947609757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_guard_387" />
+        <geom name="collision_base_link_guard_389" type="mesh" pos="-0.2359955 0.1253 -0.0947609757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_guard_389" />
+        <geom name="collision_base_link_guard_390" type="mesh" pos="0.2359955 -0.1253 -0.0947609757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_guard_390" />
+        <geom name="collision_base_link_guard_391" type="mesh" pos="-0.2359955 -0.1253 -0.0947609757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_guard_391" />
+        <geom name="collision_base_link_guard_434" type="mesh" pos="-0.211466 0.0475 -0.0257499757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_guard_434" />
+        <geom name="collision_base_link_guard_435" type="mesh" pos="-0.211466 -0.0475 -0.0257499757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_guard_435" />
+        <geom name="collision_base_link_guard_436" type="mesh" pos="0.211466 -0.0475 -0.0257499757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_guard_436" />
+        <geom name="collision_base_link_guard_437" type="mesh" pos="0.211466 0.0475 -0.0257499757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_guard_437" />
+        <geom name="collision_base_link_center" type="box" pos="0 0 -0.105103475704" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.0495 0.073 0.021" />
+        <geom name="collision_base_link_rear_electrics" type="box" pos="-0.205 0 -0.0791034757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.032 0.078 0.022" />
+        <geom name="collision_base_link_front_electrics" type="box" pos="0.193 0 -0.0761034757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.0375 0.083 0.02" />
+        <geom name="collision_base_link_rear_cover" type="box" pos="-0.166 0 -0.0101034757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.0325 0.092 0.047" />
+        <geom name="collision_base_link_nose_cover" type="box" pos="0.195 0 -0.00210347570437" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.0305 0.093 0.055" />
+        <geom name="collision_base_link_power" type="mesh" pos="-0.20309 0 -0.0832554757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_power" />
+        <geom name="collision_base_link_controller" type="mesh" pos="0.167536 0 0.0637370242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_controller" />
+        <geom name="collision_base_link_plate_584" type="box" pos="-2.22817311624e-09 0.242512586244 -0.037000001551" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.0819999961855 0.0329874191284 0.002000000953675" />
+        <geom name="collision_base_link_plate_585" type="box" pos="1.58652412097e-09 0.2724095589 -0.0810000001205" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.081 0.02259044647215 0.001999999523165" />
+        <geom name="collision_base_link_plate_610" type="box" pos="-0.0769999977718 0.268750005372 -0.0589999998795" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.003000003814695 0.02625 0.02000000047685" />
+        <geom name="collision_base_link_plate_611" type="box" pos="0.0770000022282 0.268750005372 -0.0589999998795" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.003000003814695 0.02625 0.02000000047685" />
+        <geom name="collision_base_link_plate_612" type="box" pos="-6.32849086912e-10 0.245000005372 -0.0095113748299" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.02999999904635 0.005 0.0254886226654" />
+        <geom name="collision_base_link_motor_617" type="cylinder" pos="0.0890486371274 0.12335 -0.035" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.049 0.02905" euler="-1.57079632679 0 0" />
+        <geom name="collision_base_link_motor_618" type="cylinder" pos="-0.0890486371274 0.12335 -0.035" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.049 0.02905" euler="-1.57079632679 0 0" />
+        <geom name="collision_base_link_left_mount" type="mesh" pos="1.15e-05 0.1274 -0.0340244757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_left_mount" />
+        <geom name="collision_base_link_left_housing" type="mesh" pos="0.0279665 0.24425 4.02429562629e-06" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_left_housing" />
+        <geom name="collision_base_link_left_stub" type="cylinder" pos="0 0.221 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.015 0.024" euler="-1.57079632679 0 0" />
+        <geom name="collision_base_link_plate_452" type="box" pos="-2.2281734573e-09 -0.242512586244 -0.036999998449" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.0819999961855 0.0329874191284 0.002000000953675" />
+        <geom name="collision_base_link_plate_453" type="box" pos="1.58652382254e-09 -0.2724095589 -0.0809999998795" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.081 0.02259044647215 0.001999999523165" />
+        <geom name="collision_base_link_plate_478" type="box" pos="-0.0770000022282 -0.268750005372 -0.0589999998795" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.003000003814695 0.02625 0.02000000047685" />
+        <geom name="collision_base_link_plate_479" type="box" pos="0.0769999977718 -0.268750005372 -0.0589999998795" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.003000003814695 0.02625 0.02000000047685" />
+        <geom name="collision_base_link_plate_480" type="box" pos="6.32849449289e-10 -0.245000005372 -0.0095113748299" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.02999999904635 0.005 0.0254886226654" />
+        <geom name="collision_base_link_motor_485" type="cylinder" pos="0.0890486371274 -0.12335 -0.035" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.049 0.02905" euler="-1.57079632679 0 0" />
+        <geom name="collision_base_link_motor_486" type="cylinder" pos="-0.0890486371274 -0.12335 -0.035" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.049 0.02905" euler="-1.57079632679 0 0" />
+        <geom name="collision_base_link_right_mount" type="mesh" pos="-1.15e-05 -0.1274 -0.0340244757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_right_mount" />
+        <geom name="collision_base_link_right_housing" type="mesh" pos="-0.027425 -0.24425 1.10242956263e-05" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_base_link_right_housing" />
+        <geom name="collision_base_link_right_stub" type="cylinder" pos="0 -0.221 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.015 0.024" euler="-1.57079632679 0 0" />
+        <body name="guide_roller_01" pos="-0.257492378206 -0.136799752129 -0.116008010714">
+          <inertial mass="0.015049900138" pos="0 0 0" fullinertia="1.66426812359e-06 3.07770457822e-06 1.66426812359e-06 0 0 0" />
+          <joint name="guide_roller_01_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_01_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_01_rubber" />
+          <geom name="collision_guide_roller_01_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.02 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="guide_roller_02" pos="-0.257492378206 0.136799752129 -0.116008010714">
+          <inertial mass="0.015049900138" pos="0 0 0" fullinertia="1.66426812359e-06 3.07770457822e-06 1.66426812359e-06 0 0 0" />
+          <joint name="guide_roller_02_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_02_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_02_rubber" />
+          <geom name="collision_guide_roller_02_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.02 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="guide_roller_03" pos="-0.03 -0.104 -0.148">
+          <inertial mass="0.014391172247" pos="0 0 0" fullinertia="9.61810011842e-07 1.6837671529e-06 9.61810011842e-07 0 0 0" />
+          <joint name="guide_roller_03_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_03_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_03_rubber" />
+          <geom name="collision_guide_roller_03_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.015 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="guide_roller_04" pos="-0.03 -0.088 -0.148">
+          <inertial mass="0.014391172247" pos="0 0 0" fullinertia="9.61810011842e-07 1.6837671529e-06 9.61810011842e-07 0 0 0" />
+          <joint name="guide_roller_04_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_04_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_04_rubber" />
+          <geom name="collision_guide_roller_04_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.015 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="guide_roller_05" pos="-0.03 0.088 -0.148">
+          <inertial mass="0.014391172247" pos="0 0 0" fullinertia="9.61810011842e-07 1.6837671529e-06 9.61810011842e-07 0 0 0" />
+          <joint name="guide_roller_05_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_05_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_05_rubber" />
+          <geom name="collision_guide_roller_05_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.015 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="guide_roller_06" pos="-0.03 0.104 -0.148">
+          <inertial mass="0.014391172247" pos="0 0 0" fullinertia="9.61810011842e-07 1.6837671529e-06 9.61810011842e-07 0 0 0" />
+          <joint name="guide_roller_06_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_06_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_06_rubber" />
+          <geom name="collision_guide_roller_06_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.015 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="guide_roller_07" pos="0.03 -0.104 -0.148">
+          <inertial mass="0.014391172247" pos="0 0 0" fullinertia="9.61810011842e-07 1.6837671529e-06 9.61810011842e-07 0 0 0" />
+          <joint name="guide_roller_07_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_07_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_07_rubber" />
+          <geom name="collision_guide_roller_07_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.015 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="guide_roller_08" pos="0.03 -0.088 -0.148">
+          <inertial mass="0.014391172247" pos="0 0 0" fullinertia="9.61810011842e-07 1.6837671529e-06 9.61810011842e-07 0 0 0" />
+          <joint name="guide_roller_08_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_08_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_08_rubber" />
+          <geom name="collision_guide_roller_08_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.015 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="guide_roller_09" pos="0.03 0.088 -0.148">
+          <inertial mass="0.014391172247" pos="0 0 0" fullinertia="9.61810011842e-07 1.6837671529e-06 9.61810011842e-07 0 0 0" />
+          <joint name="guide_roller_09_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_09_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_09_rubber" />
+          <geom name="collision_guide_roller_09_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.015 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="guide_roller_10" pos="0.03 0.104 -0.148">
+          <inertial mass="0.014391172247" pos="0 0 0" fullinertia="9.61810011842e-07 1.6837671529e-06 9.61810011842e-07 0 0 0" />
+          <joint name="guide_roller_10_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_10_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_10_rubber" />
+          <geom name="collision_guide_roller_10_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.015 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="guide_roller_11" pos="0.119730884693 -0.108 -0.135615427019">
+          <inertial mass="0.014391172247" pos="0 0 0" fullinertia="9.61810011842e-07 1.6837671529e-06 9.61810011842e-07 0 0 0" />
+          <joint name="guide_roller_11_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_11_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_11_rubber" />
+          <geom name="collision_guide_roller_11_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.015 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="guide_roller_12" pos="0.119730884693 -0.086 -0.135615427019">
+          <inertial mass="0.014391172247" pos="0 0 0" fullinertia="9.61810011842e-07 1.6837671529e-06 9.61810011842e-07 0 0 0" />
+          <joint name="guide_roller_12_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_12_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_12_rubber" />
+          <geom name="collision_guide_roller_12_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.015 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="guide_roller_13" pos="0.119730884693 0.086 -0.135615427019">
+          <inertial mass="0.014391172247" pos="0 0 0" fullinertia="9.61810011842e-07 1.6837671529e-06 9.61810011842e-07 0 0 0" />
+          <joint name="guide_roller_13_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_13_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_13_rubber" />
+          <geom name="collision_guide_roller_13_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.015 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="guide_roller_14" pos="0.119730884693 0.108 -0.135615427019">
+          <inertial mass="0.014391172247" pos="0 0 0" fullinertia="9.61810011842e-07 1.6837671529e-06 9.61810011842e-07 0 0 0" />
+          <joint name="guide_roller_14_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_14_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_14_rubber" />
+          <geom name="collision_guide_roller_14_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.015 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="guide_roller_15" pos="0.15447 -0.108 -0.13135">
+          <inertial mass="0.014391172247" pos="0 0 0" fullinertia="9.61810011842e-07 1.6837671529e-06 9.61810011842e-07 0 0 0" />
+          <joint name="guide_roller_15_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_15_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_15_rubber" />
+          <geom name="collision_guide_roller_15_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.015 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="guide_roller_16" pos="0.15447 -0.086 -0.13135">
+          <inertial mass="0.014391172247" pos="0 0 0" fullinertia="9.61810011842e-07 1.6837671529e-06 9.61810011842e-07 0 0 0" />
+          <joint name="guide_roller_16_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_16_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_16_rubber" />
+          <geom name="collision_guide_roller_16_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.015 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="guide_roller_17" pos="0.15447 0.086 -0.13135">
+          <inertial mass="0.014391172247" pos="0 0 0" fullinertia="9.61810011842e-07 1.6837671529e-06 9.61810011842e-07 0 0 0" />
+          <joint name="guide_roller_17_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_17_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_17_rubber" />
+          <geom name="collision_guide_roller_17_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.015 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="guide_roller_18" pos="0.15447 0.108 -0.13135">
+          <inertial mass="0.014391172247" pos="0 0 0" fullinertia="9.61810011842e-07 1.6837671529e-06 9.61810011842e-07 0 0 0" />
+          <joint name="guide_roller_18_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_18_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_18_rubber" />
+          <geom name="collision_guide_roller_18_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.015 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="guide_roller_19" pos="0.257492501773 -0.136799752129 -0.116008010714">
+          <inertial mass="0.015049900138" pos="0 0 0" fullinertia="1.66426812359e-06 3.07770457822e-06 1.66426812359e-06 0 0 0" />
+          <joint name="guide_roller_19_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_19_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_19_rubber" />
+          <geom name="collision_guide_roller_19_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.02 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="guide_roller_20" pos="0.257492501773 0.136799752129 -0.116008010714">
+          <inertial mass="0.015049900138" pos="0 0 0" fullinertia="1.66426812359e-06 3.07770457822e-06 1.66426812359e-06 0 0 0" />
+          <joint name="guide_roller_20_joint" type="hinge" axis="0 1 0" damping="0.001" armature="0.00002" limited="false" />
+          <geom name="visual_guide_roller_20_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_guide_roller_20_rubber" />
+          <geom name="collision_guide_roller_20_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.02 0.005" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="left_hip" pos="0 0.178 0">
+          <inertial mass="0.43273438844" pos="-0.104463045137 -0.000333305418402 -0.0137829095183" fullinertia="0.000226002191594 0.00334018647091 0.00315665908932 1.80104118048e-05 -0.000292583212472 1.12055471081e-06" />
+          <joint name="left_hip_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+          <geom name="visual_left_hip_amber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.909803921569 0.611764705882 0.223529411765 1" mesh="m_left_hip_amber" />
+          <geom name="visual_left_hip_carbon" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.203921568627 0.247058823529 0.298039215686 1" mesh="m_left_hip_carbon" />
+          <geom name="visual_left_hip_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_left_hip_metal" />
+          <geom name="visual_left_hip_steel" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.392156862745 0.454901960784 0.517647058824 1" mesh="m_left_hip_steel" />
+          <geom name="collision_left_hip_thigh_1" type="mesh" pos="-0.2063635 0 -0.0246474757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_left_hip_thigh_1" />
+          <geom name="collision_left_hip_thigh_2" type="mesh" pos="-0.119964 0 -0.00957997570437" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_left_hip_thigh_2" />
+          <geom name="collision_left_hip_thigh_3" type="mesh" pos="-0.0110915 0 -0.00829547570437" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_left_hip_thigh_3" />
+          <geom name="collision_left_hip_stop" type="mesh" pos="-0.1560355 0.006 -0.0147514757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_left_hip_stop" />
+          <body name="left_knee" pos="-0.20842154739 0.009 -0.0256993887747">
+            <inertial mass="0.349414131511" pos="0.103673738385 0.0116105435442 -0.0673120438141" fullinertia="0.00147866196871 0.00453056052798 0.00316915400585 -0.000203933249674 0.00200034508741 0.000131233766655" />
+            <joint name="left_knee_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" range="0 1.14274534477" limited="true" />
+            <geom name="visual_left_knee_carbon" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.203921568627 0.247058823529 0.298039215686 1" mesh="m_left_knee_carbon" />
+            <geom name="visual_left_knee_amber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.909803921569 0.611764705882 0.223529411765 1" mesh="m_left_knee_amber" />
+            <geom name="visual_left_knee_pcb" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.141176470588 0.466666666667 0.403921568627 1" mesh="m_left_knee_pcb" />
+            <geom name="visual_left_knee_steel" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.392156862745 0.454901960784 0.517647058824 1" mesh="m_left_knee_steel" />
+            <geom name="visual_left_knee_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_left_knee_metal" />
+            <geom name="visual_left_knee_titanium" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.521568627451 0.588235294118 0.662745098039 1" mesh="m_left_knee_titanium" />
+            <geom name="collision_left_knee_shank_1" type="mesh" pos="-0.0323479526096 0.008 0.0183804130703" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_left_knee_shank_1" />
+            <geom name="collision_left_knee_shank_2" type="mesh" pos="0.0243910473904 0.008 -0.0200860869297" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_left_knee_shank_2" />
+            <geom name="collision_left_knee_shank_3" type="mesh" pos="0.10078054739 0.008 -0.0680450869297" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_left_knee_shank_3" />
+            <geom name="collision_left_knee_shank_4" type="mesh" pos="0.16021504739 0.008 -0.10870558693" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_left_knee_shank_4" />
+            <geom name="collision_left_knee_shank_5" type="mesh" pos="0.20789004739 0.008 -0.12897608693" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_left_knee_shank_5" />
+            <geom name="collision_left_knee_board" type="mesh" pos="0.11694704739 0.0085 -0.0769745869297" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_left_knee_board" />
+            <geom name="collision_left_knee_axle" type="cylinder" pos="0.20842154739 0.011 -0.13440408693" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.02 0.0135" euler="-1.57079632679 0 0" />
+            <body name="left_drive_wheel" pos="0.20842154739 0.039 -0.13440408693">
+              <inertial mass="0.455229953207" pos="0.000432496813395 -0.00265640400803 -0.000321604598152" fullinertia="0.00038020319675 0.000700727873523 0.000379172850625 3.30384244583e-06 -1.79421446663e-06 -2.48126753815e-06" />
+              <joint name="left_drive_wheel_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+              <geom name="visual_left_drive_wheel_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_left_drive_wheel_rubber" />
+              <geom name="visual_left_drive_wheel_carbon" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.203921568627 0.247058823529 0.298039215686 1" mesh="m_left_drive_wheel_carbon" />
+              <geom name="visual_left_drive_wheel_titanium" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.521568627451 0.588235294118 0.662745098039 1" mesh="m_left_drive_wheel_titanium" />
+              <geom name="visual_left_drive_wheel_steel" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.392156862745 0.454901960784 0.517647058824 1" mesh="m_left_drive_wheel_steel" />
+              <geom name="visual_left_drive_wheel_amber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.909803921569 0.611764705882 0.223529411765 1" mesh="m_left_drive_wheel_amber" />
+              <geom name="collision_left_drive_wheel_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.06 0.0125" euler="-1.57079632679 0 0" />
+            </body>
+          </body>
+          <body name="left_rear_link" pos="-0.112547635591 0.0135 -0.0138776699383">
+            <inertial mass="0.0592799187558" pos="0.031756802027 -0.0014145037905 -0.0146894698506" fullinertia="0.000143863543448 0.000374229449417 0.000233332714049 2.00191165358e-07 0.000178421611661 2.39078220172e-07" />
+            <joint name="left_rear_link_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+            <geom name="visual_left_rear_link_carbon" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.203921568627 0.247058823529 0.298039215686 1" mesh="m_left_rear_link_carbon" />
+            <geom name="visual_left_rear_link_steel" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.392156862745 0.454901960784 0.517647058824 1" mesh="m_left_rear_link_steel" />
+            <geom name="visual_left_rear_link_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_left_rear_link_metal" />
+            <geom name="collision_left_rear_link_arm_1" type="mesh" pos="-0.0235168644092 0 0.022041194234" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_left_rear_link_arm_1" />
+            <geom name="collision_left_rear_link_arm_2" type="mesh" pos="0.0331561355908 0 -0.013616305766" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_left_rear_link_arm_2" />
+            <geom name="collision_left_rear_link_arm_3" type="mesh" pos="0.0924916355908 0 -0.062282805766" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_left_rear_link_arm_3" />
+            <body name="left_front_link" pos="0.113455277813 -0.0095 -0.0731635150625">
+              <inertial mass="0.0541999563295" pos="0.0591072790542 0.000403795185475 0.032903167571" fullinertia="4.96553876126e-05 0.000163369498981 0.000114417250305 -4.40762247113e-08 -7.20341099192e-05 6.81379567621e-08" />
+              <joint name="left_front_link_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+              <geom name="visual_left_front_link_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_left_front_link_metal" />
+              <geom name="collision_left_front_link_arm_1" type="mesh" pos="0.00493385777749 0 -0.000496290703512" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_left_front_link_arm_1" />
+              <geom name="collision_left_front_link_arm_2" type="mesh" pos="0.110629857777 0 0.0690287092965" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_left_front_link_arm_2" />
+            </body>
+            <body name="left_parallel_link" pos="-0.0451667842254 -0.0095 0.049486984175">
+              <inertial mass="0.0424999634087" pos="-0.0479369628196 0.000338749459103 -0.00591085839431" fullinertia="2.69672002995e-06 7.11200691622e-05 6.89996238445e-05 0 -8.30168958496e-06 0" />
+              <joint name="left_parallel_link_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+              <geom name="visual_left_parallel_link_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_left_parallel_link_metal" />
+              <geom name="collision_left_parallel_link_arm" type="mesh" pos="-0.0479370801838 0 -0.00591078994103" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_left_parallel_link_arm" />
+            </body>
+          </body>
+          <body name="left_spring_rod" pos="-0.00952746809937 0.0023 -0.0501021691308">
+            <inertial mass="0.023286674422" pos="-0.0390284830608 0.00016750393351 -0.00196581263109" fullinertia="3.36332317065e-07 2.86343798287e-05 2.84889445503e-05 -1.05016328571e-07 -1.42161575777e-06 -5.28953049438e-09" />
+            <joint name="left_spring_rod_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+            <geom name="visual_left_spring_rod_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_left_spring_rod_metal" />
+            <geom name="visual_left_spring_rod_amber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.909803921569 0.611764705882 0.223529411765 1" mesh="m_left_spring_rod_amber" />
+            <geom name="collision_left_spring_rod_shaft" type="cylinder" pos="-0.0519341632301 0 -0.00261585351138" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.003 0.052" euler="0 -1.62112244297 0" />
+            <body name="left_spring_barrel" pos="-0.162810003265 0 -0.00820051950855">
+              <inertial mass="0.0680733631451" pos="0.0596931777838 0.000128790238889 0.00300666457298" fullinertia="2.0320783408e-06 0.000116710715252 0.000116405988975 6.33928114449e-07 -5.77551155479e-06 3.19301011321e-08" />
+              <joint name="left_spring_barrel_joint" type="slide" axis="-0.99873390827 0 -0.0503048752189" damping="5" armature="0.00002" range="-0.0090055797 0.0809944203" limited="true" />
+              <geom name="visual_left_spring_barrel_red" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.745098039216 0.266666666667 0.211764705882 1" mesh="m_left_spring_barrel_red" />
+              <geom name="visual_left_spring_barrel_amber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.909803921569 0.611764705882 0.223529411765 1" mesh="m_left_spring_barrel_amber" />
+              <geom name="visual_left_spring_barrel_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_left_spring_barrel_metal" />
+              <geom name="collision_left_spring_barrel_tube" type="cylinder" pos="0.0674145388083 0 0.00339557907727" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.006 0.0675" euler="0 1.52047021062 0" />
+            </body>
+          </body>
+        </body>
+        <body name="left_crank" pos="0 0.188 0">
+          <inertial mass="0.132259979346" pos="0.0327502745944 -0.0070187393663 -0.00393187151328" fullinertia="7.00393689442e-05 0.000354126311628 0.000332484637828 -4.39757639666e-05 3.19689507324e-05 5.279560907e-06" />
+          <joint name="left_crank_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+          <geom name="visual_left_crank_amber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.909803921569 0.611764705882 0.223529411765 1" mesh="m_left_crank_amber" />
+          <geom name="visual_left_crank_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_left_crank_metal" />
+          <geom name="visual_left_crank_steel" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.392156862745 0.454901960784 0.517647058824 1" mesh="m_left_crank_steel" />
+          <geom name="collision_left_crank_arm" type="mesh" pos="0.047619 0.003925 -6.47570437371e-06" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_left_crank_arm" />
+          <geom name="collision_left_crank_sprocket" type="cylinder" pos="0 -0.0295 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.0414 0.0043" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="left_front_sprocket" pos="0.08904863713 0.159 -0.035">
+          <inertial mass="0.0428999975901" pos="-1.01608023523e-08 0.00192874486427 -4.36623853739e-09" fullinertia="1.15675247562e-05 2.22568490781e-05 1.15575446738e-05 2.38862705657e-12 6.9255617447e-08 -1.00030487366e-12" />
+          <joint name="left_front_sprocket_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+          <geom name="visual_left_front_sprocket_amber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.909803921569 0.611764705882 0.223529411765 1" mesh="m_left_front_sprocket_amber" />
+          <geom name="collision_left_front_sprocket_teeth" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.0414 0.0059" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="left_rear_sprocket" pos="-0.08904863713 0.159 -0.035">
+          <inertial mass="0.0436999922472" pos="3.95277824361e-09 -0.00066343824444 4.85280537976e-09" fullinertia="1.15644101544e-05 2.25031439559e-05 1.14520884311e-05 -5.33812035373e-13 2.71192851727e-08 -3.19886695258e-13" />
+          <joint name="left_rear_sprocket_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+          <geom name="visual_left_rear_sprocket_amber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.909803921569 0.611764705882 0.223529411765 1" mesh="m_left_rear_sprocket_amber" />
+          <geom name="collision_left_rear_sprocket_teeth" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.0414 0.0059" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="right_hip" pos="0 -0.178 0">
+          <inertial mass="0.43273846159" pos="-0.10446348403 0.000333205695032 -0.0137829586881" fullinertia="0.000226002672229 0.00334019884122 0.00315667242023 -1.80128614337e-05 -0.000292580716902 -1.12036951599e-06" />
+          <joint name="right_hip_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+          <geom name="visual_right_hip_amber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.909803921569 0.611764705882 0.223529411765 1" mesh="m_right_hip_amber" />
+          <geom name="visual_right_hip_carbon" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.203921568627 0.247058823529 0.298039215686 1" mesh="m_right_hip_carbon" />
+          <geom name="visual_right_hip_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_right_hip_metal" />
+          <geom name="visual_right_hip_steel" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.392156862745 0.454901960784 0.517647058824 1" mesh="m_right_hip_steel" />
+          <geom name="collision_right_hip_thigh_1" type="mesh" pos="-0.2063635 0 -0.0246474757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_right_hip_thigh_1" />
+          <geom name="collision_right_hip_thigh_2" type="mesh" pos="-0.119964 0 -0.00957997570437" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_right_hip_thigh_2" />
+          <geom name="collision_right_hip_thigh_3" type="mesh" pos="-0.0110915 0 -0.00829547570437" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_right_hip_thigh_3" />
+          <geom name="collision_right_hip_stop" type="mesh" pos="-0.1560355 -0.006 -0.0147514757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_right_hip_stop" />
+          <body name="right_knee" pos="-0.20842154739 -0.009 -0.0256993887747">
+            <inertial mass="0.349414131511" pos="0.10367736405 -0.0116105435442 -0.0673322658535" fullinertia="0.00148182025698 0.00453170838358 0.00316714357318 0.00020375606142 0.00200219748153 -0.000131615570412" />
+            <joint name="right_knee_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" range="0 1.14274534477" limited="true" />
+            <geom name="visual_right_knee_carbon" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.203921568627 0.247058823529 0.298039215686 1" mesh="m_right_knee_carbon" />
+            <geom name="visual_right_knee_amber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.909803921569 0.611764705882 0.223529411765 1" mesh="m_right_knee_amber" />
+            <geom name="visual_right_knee_pcb" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.141176470588 0.466666666667 0.403921568627 1" mesh="m_right_knee_pcb" />
+            <geom name="visual_right_knee_steel" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.392156862745 0.454901960784 0.517647058824 1" mesh="m_right_knee_steel" />
+            <geom name="visual_right_knee_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_right_knee_metal" />
+            <geom name="visual_right_knee_titanium" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.521568627451 0.588235294118 0.662745098039 1" mesh="m_right_knee_titanium" />
+            <geom name="collision_right_knee_shank_1" type="mesh" pos="-0.0318934526096 -0.008 0.0157259130703" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_right_knee_shank_1" />
+            <geom name="collision_right_knee_shank_2" type="mesh" pos="0.0260010473904 -0.008 -0.0200860869297" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_right_knee_shank_2" />
+            <geom name="collision_right_knee_shank_3" type="mesh" pos="0.10078054739 -0.008 -0.0713535869297" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_right_knee_shank_3" />
+            <geom name="collision_right_knee_shank_4" type="mesh" pos="0.16002654739 -0.008 -0.11002158693" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_right_knee_shank_4" />
+            <geom name="collision_right_knee_shank_5" type="mesh" pos="0.20789354739 -0.008 -0.12897608693" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_right_knee_shank_5" />
+            <geom name="collision_right_knee_board" type="mesh" pos="0.11694704739 -0.0085 -0.0769745869297" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_right_knee_board" />
+            <geom name="collision_right_knee_axle" type="cylinder" pos="0.20842154739 -0.011 -0.13440408693" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.02 0.0135" euler="-1.57079632679 0 0" />
+            <body name="right_drive_wheel" pos="0.20842154739 -0.039 -0.13440408693">
+              <inertial mass="0.455229953207" pos="0.000529731178009 0.00265640589611 -9.93516288805e-05" fullinertia="0.000381435995128 0.000700727872223 0.000377940041814 -4.06459036732e-06 -6.54874749373e-07 7.4234574249e-07" />
+              <joint name="right_drive_wheel_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+              <geom name="visual_right_drive_wheel_rubber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.137254901961 0.152941176471 0.176470588235 1" mesh="m_right_drive_wheel_rubber" />
+              <geom name="visual_right_drive_wheel_carbon" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.203921568627 0.247058823529 0.298039215686 1" mesh="m_right_drive_wheel_carbon" />
+              <geom name="visual_right_drive_wheel_titanium" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.521568627451 0.588235294118 0.662745098039 1" mesh="m_right_drive_wheel_titanium" />
+              <geom name="visual_right_drive_wheel_steel" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.392156862745 0.454901960784 0.517647058824 1" mesh="m_right_drive_wheel_steel" />
+              <geom name="visual_right_drive_wheel_amber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.909803921569 0.611764705882 0.223529411765 1" mesh="m_right_drive_wheel_amber" />
+              <geom name="collision_right_drive_wheel_tread" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.06 0.0125" euler="-1.57079632679 0 0" />
+            </body>
+          </body>
+          <body name="right_rear_link" pos="-0.112547635591 -0.0135 -0.0138776699383">
+            <inertial mass="0.0592799187558" pos="0.0317568020201 0.0014145037905 -0.0146894698095" fullinertia="0.000143863543463 0.000374229449429 0.000233332714046 -2.00191159617e-07 0.000178421611652 -2.39078254253e-07" />
+            <joint name="right_rear_link_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+            <geom name="visual_right_rear_link_carbon" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.203921568627 0.247058823529 0.298039215686 1" mesh="m_right_rear_link_carbon" />
+            <geom name="visual_right_rear_link_steel" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.392156862745 0.454901960784 0.517647058824 1" mesh="m_right_rear_link_steel" />
+            <geom name="visual_right_rear_link_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_right_rear_link_metal" />
+            <geom name="collision_right_rear_link_arm_1" type="mesh" pos="-0.0235168644092 0 0.022041194234" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_right_rear_link_arm_1" />
+            <geom name="collision_right_rear_link_arm_2" type="mesh" pos="0.0331561355908 0 -0.013616305766" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_right_rear_link_arm_2" />
+            <geom name="collision_right_rear_link_arm_3" type="mesh" pos="0.0924916355908 0 -0.062282805766" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_right_rear_link_arm_3" />
+            <body name="right_front_link" pos="0.113455277813 0.0095 -0.0731635150625">
+              <inertial mass="0.0541999563295" pos="0.0591072790542 -0.000403795185476 0.032903167571" fullinertia="4.96553876126e-05 0.000163369498981 0.000114417250305 4.40762247141e-08 -7.20341099192e-05 -6.81379567602e-08" />
+              <joint name="right_front_link_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+              <geom name="visual_right_front_link_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_right_front_link_metal" />
+              <geom name="collision_right_front_link_arm_1" type="mesh" pos="0.00493385777749 0 -0.000496290703512" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_right_front_link_arm_1" />
+              <geom name="collision_right_front_link_arm_2" type="mesh" pos="0.110629857777 0 0.0690287092965" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_right_front_link_arm_2" />
+            </body>
+            <body name="right_parallel_link" pos="-0.0451667842254 0.0095 0.049486984175">
+              <inertial mass="0.0424999634087" pos="-0.0479369558998 -0.000338749459103 -0.00591085941818" fullinertia="2.69672002995e-06 7.11200691622e-05 6.89996238445e-05 0 -8.30168958496e-06 0" />
+              <joint name="right_parallel_link_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+              <geom name="visual_right_parallel_link_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_right_parallel_link_metal" />
+              <geom name="collision_right_parallel_link_arm" type="mesh" pos="-0.0479370801838 0 -0.00591078994103" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_right_parallel_link_arm" />
+            </body>
+          </body>
+          <body name="right_spring_rod" pos="-0.00952746809937 -0.0023 -0.0501021691308">
+            <inertial mass="0.023286674422" pos="-0.039028483622 -0.000167503934224 -0.00196581189677" fullinertia="3.3633230322e-07 2.86343800192e-05 2.84889447547e-05 1.05016328286e-07 -1.42161562554e-06 5.28953032091e-09" />
+            <joint name="right_spring_rod_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+            <geom name="visual_right_spring_rod_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_right_spring_rod_metal" />
+            <geom name="visual_right_spring_rod_amber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.909803921569 0.611764705882 0.223529411765 1" mesh="m_right_spring_rod_amber" />
+            <geom name="collision_right_spring_rod_shaft" type="cylinder" pos="-0.0519341632301 0 -0.00261585351138" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.003 0.052" euler="0 -1.62112244297 0" />
+            <body name="right_spring_barrel" pos="-0.162810003265 0 -0.00820051950855">
+              <inertial mass="0.0680733631451" pos="0.0596931777838 -0.000128790238889 0.00300666457298" fullinertia="2.0320783408e-06 0.000116710715252 0.000116405988975 -6.33928114448e-07 -5.7755115548e-06 -3.19301011326e-08" />
+              <joint name="right_spring_barrel_joint" type="slide" axis="-0.99873390827 0 -0.0503048752189" damping="5" armature="0.00002" range="-0.0090055797 0.0809944203" limited="true" />
+              <geom name="visual_right_spring_barrel_red" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.745098039216 0.266666666667 0.211764705882 1" mesh="m_right_spring_barrel_red" />
+              <geom name="visual_right_spring_barrel_amber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.909803921569 0.611764705882 0.223529411765 1" mesh="m_right_spring_barrel_amber" />
+              <geom name="visual_right_spring_barrel_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_right_spring_barrel_metal" />
+              <geom name="collision_right_spring_barrel_tube" type="cylinder" pos="0.0674145388083 0 0.00339557907727" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.006 0.0675" euler="0 1.52047021062 0" />
+            </body>
+          </body>
+        </body>
+        <body name="right_crank" pos="0 -0.188 0">
+          <inertial mass="0.132259979346" pos="0.0327502745903 0.0070187393663 -0.00393187150425" fullinertia="7.00393689227e-05 0.000354126311515 0.000332484637737 4.39757639692e-05 3.19689506282e-05 -5.27956091282e-06" />
+          <joint name="right_crank_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+          <geom name="visual_right_crank_amber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.909803921569 0.611764705882 0.223529411765 1" mesh="m_right_crank_amber" />
+          <geom name="visual_right_crank_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_right_crank_metal" />
+          <geom name="visual_right_crank_steel" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.392156862745 0.454901960784 0.517647058824 1" mesh="m_right_crank_steel" />
+          <geom name="collision_right_crank_arm" type="mesh" pos="0.047619 -0.003925 -6.47570437371e-06" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_right_crank_arm" />
+          <geom name="collision_right_crank_sprocket" type="cylinder" pos="0 0.0295 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.0414 0.0043" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="right_front_sprocket" pos="0.08904863713 -0.159 -0.035">
+          <inertial mass="0.0428999975901" pos="-4.36880250032e-09 -0.00192874486427 -1.0158242747e-08" fullinertia="1.15575446738e-05 2.22568490781e-05 1.15675247562e-05 1.00030498208e-12 6.92556174468e-08 -2.38862705657e-12" />
+          <joint name="right_front_sprocket_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+          <geom name="visual_right_front_sprocket_amber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.909803921569 0.611764705882 0.223529411765 1" mesh="m_right_front_sprocket_amber" />
+          <geom name="collision_right_front_sprocket_teeth" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.0414 0.0059" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="right_rear_sprocket" pos="-0.08904863713 -0.159 -0.035">
+          <inertial mass="0.0436999922472" pos="-6.17519700652e-09 0.000663438244438 -9.94584165026e-10" fullinertia="1.15036548518e-05 2.25031439559e-05 1.15128437337e-05 -5.4393609842e-13 6.21963754968e-08 -3.02351243001e-13" />
+          <joint name="right_rear_sprocket_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+          <geom name="visual_right_rear_sprocket_amber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.909803921569 0.611764705882 0.223529411765 1" mesh="m_right_rear_sprocket_amber" />
+          <geom name="collision_right_rear_sprocket_teeth" type="cylinder" pos="0 0 0" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.0414 0.0059" euler="-1.57079632679 0 0" />
+        </body>
+        <body name="gimbal" pos="0 0 0.0285">
+          <inertial mass="3.55957046828" pos="-0.00365363135074 -0.00025174968979 -0.0277786799414" fullinertia="0.0141401280408 0.0188876150551 0.017240122773 9.90425921269e-05 0.00188177611141 6.5771708499e-06" />
+          <geom name="visual_gimbal_cover" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.862745098039 0.870588235294 0.878431372549 1" mesh="m_gimbal_cover" />
+          <geom name="visual_gimbal_carbon" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.203921568627 0.247058823529 0.298039215686 1" mesh="m_gimbal_carbon" />
+          <geom name="visual_gimbal_titanium" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.521568627451 0.588235294118 0.662745098039 1" mesh="m_gimbal_titanium" />
+          <geom name="visual_gimbal_blue" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.152941176471 0.396078431373 0.588235294118 1" mesh="m_gimbal_blue" />
+          <geom name="visual_gimbal_steel" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.392156862745 0.454901960784 0.517647058824 1" mesh="m_gimbal_steel" />
+          <geom name="visual_gimbal_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_gimbal_metal" />
+          <geom name="collision_gimbal_lower" type="box" pos="-0.00154589913199 0 -0.0353034181888" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.168035899132 0.0935 0.065386581724" />
+          <geom name="collision_gimbal_mount" type="box" pos="-0.0272984218597 0 0.005" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" size="0.0682015781405 0.119462249756 0.005" />
+          <body name="gimbal_yaw" pos="0 0 0.021">
+            <inertial mass="0.853052999056" pos="-0.0554679206198 0.00437663449917 0.0533523148949" fullinertia="0.00175305923628 0.00300979691575 0.00249391020037 0.000156201290033 0.000891313521431 -0.000353545397419" />
+            <joint name="gimbal_yaw_joint" type="hinge" axis="0 0 1" damping="0.02" armature="0.00002" limited="false" />
+            <geom name="visual_gimbal_yaw_steel" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.392156862745 0.454901960784 0.517647058824 1" mesh="m_gimbal_yaw_steel" />
+            <geom name="visual_gimbal_yaw_titanium" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.521568627451 0.588235294118 0.662745098039 1" mesh="m_gimbal_yaw_titanium" />
+            <geom name="visual_gimbal_yaw_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_gimbal_yaw_metal" />
+            <geom name="visual_gimbal_yaw_carbon" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.203921568627 0.247058823529 0.298039215686 1" mesh="m_gimbal_yaw_carbon" />
+            <geom name="visual_gimbal_yaw_blue" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.152941176471 0.396078431373 0.588235294118 1" mesh="m_gimbal_yaw_blue" />
+            <geom name="collision_gimbal_yaw_motor" type="mesh" pos="-0.0719055 -0.0095 0.0484470242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_yaw_motor" />
+            <geom name="collision_gimbal_yaw_neck" type="mesh" pos="-0.037979 0.012 0.0738055242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_yaw_neck" />
+            <geom name="collision_gimbal_yaw_bracket" type="mesh" pos="-0.1014915 0.054 0.0941245242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_yaw_bracket" />
+            <geom name="collision_gimbal_yaw_receiver" type="mesh" pos="-0.198625 0.08275 0.156563524296" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_yaw_receiver" />
+            <body name="gimbal_pitch" pos="2.57615040411e-12 0 0.11795">
+              <inertial mass="2.27102884587" pos="0.0137834186468 -0.0275303515354 0.0390533073008" fullinertia="0.00817892106388 0.0227062356106 0.0215816022933 -0.00423558649719 0.000786702553877 4.46664763137e-05" />
+              <joint name="gimbal_pitch_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" range="-0.610865238198 0.348193185773" limited="true" />
+              <geom name="visual_gimbal_pitch_titanium" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.521568627451 0.588235294118 0.662745098039 1" mesh="m_gimbal_pitch_titanium" />
+              <geom name="visual_gimbal_pitch_steel" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.392156862745 0.454901960784 0.517647058824 1" mesh="m_gimbal_pitch_steel" />
+              <geom name="visual_gimbal_pitch_carbon" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.203921568627 0.247058823529 0.298039215686 1" mesh="m_gimbal_pitch_carbon" />
+              <geom name="visual_gimbal_pitch_pcb" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.141176470588 0.466666666667 0.403921568627 1" mesh="m_gimbal_pitch_pcb" />
+              <geom name="visual_gimbal_pitch_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_gimbal_pitch_metal" />
+              <geom name="visual_gimbal_pitch_cover" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.862745098039 0.870588235294 0.878431372549 1" mesh="m_gimbal_pitch_cover" />
+              <geom name="collision_gimbal_pitch_upper_0_1" type="mesh" pos="-0.0713325000026 -0.031375 -0.000265975704374" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_pitch_upper_0_1" />
+              <geom name="collision_gimbal_pitch_upper_0_2" type="mesh" pos="0.00751599999742 -0.0065 0.00621702429563" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_pitch_upper_0_2" />
+              <geom name="collision_gimbal_pitch_upper_0_3" type="mesh" pos="0.0569994999974 -0.0034075 -0.0116799757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_pitch_upper_0_3" />
+              <geom name="collision_gimbal_pitch_upper_0_4" type="mesh" pos="0.106504499997 -0.003693 -0.0113754757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_pitch_upper_0_4" />
+              <geom name="collision_gimbal_pitch_upper_1_1" type="mesh" pos="-0.0961540000026 -0.0315 0.0654360242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_pitch_upper_1_1" />
+              <geom name="collision_gimbal_pitch_upper_1_2" type="mesh" pos="-0.0375475000026 -0.00625 0.0654145242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_pitch_upper_1_2" />
+              <geom name="collision_gimbal_pitch_upper_1_3" type="mesh" pos="-0.00263450000258 -0.0045 0.0654175242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_pitch_upper_1_3" />
+              <geom name="collision_gimbal_pitch_upper_1_4" type="mesh" pos="0.0410369999974 -0.0042925 0.0650255242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_pitch_upper_1_4" />
+              <geom name="collision_gimbal_pitch_upper_1_5" type="mesh" pos="0.0915309999974 -0.0020025 0.0342700242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_pitch_upper_1_5" />
+              <geom name="collision_gimbal_pitch_upper_2_1" type="mesh" pos="-0.0775440000026 -0.0045 0.120039024296" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_pitch_upper_2_1" />
+              <geom name="collision_gimbal_pitch_upper_2_2" type="mesh" pos="0.00501599999742 -0.002 0.119224024296" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_pitch_upper_2_2" />
+              <geom name="collision_gimbal_pitch_upper_2_3" type="mesh" pos="0.0501264999974 -0.002 0.119215524296" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_pitch_upper_2_3" />
+              <geom name="collision_gimbal_pitch_computer" type="mesh" pos="-0.0549000000026 -0.0715 0.0404995242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_pitch_computer" />
+              <geom name="collision_gimbal_pitch_supply" type="mesh" pos="-0.130400000003 -0.0775 0.0364995242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_pitch_supply" />
+              <geom name="collision_gimbal_pitch_lens" type="mesh" pos="0.00269999999742 -0.0022285 0.0869160242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_pitch_lens" />
+              <geom name="collision_gimbal_pitch_tip" type="mesh" pos="0.167913499997 -0.004729 0.00199552429563" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_pitch_tip" />
+            </body>
+            <body name="gimbal_crank" pos="-0.0719009735678 0 0.04845">
+              <inertial mass="0.0299640001501" pos="-0.0107759217945 0.0197661928286 0.0115099213854" fullinertia="2.11015572399e-05 1.58157339299e-05 2.01465553479e-05 5.64195200207e-06 7.24112646053e-06 -6.02625234691e-06" />
+              <joint name="gimbal_crank_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+              <geom name="visual_gimbal_crank_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_gimbal_crank_metal" />
+              <geom name="visual_gimbal_crank_carbon" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.203921568627 0.247058823529 0.298039215686 1" mesh="m_gimbal_crank_carbon" />
+              <geom name="collision_gimbal_crank_arm" type="mesh" pos="-0.0165765264322 0.0335 0.0177590242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_crank_arm" />
+              <body name="gimbal_rod" pos="-0.0341723572495 0.043 0.0364999999991">
+                <inertial mass="0.0256150010134" pos="0.0359504867839 0 0.03475" fullinertia="2.54478316325e-05 5.22961369182e-05 2.71892404956e-05 0 -2.56318850896e-05 0" />
+                <joint name="gimbal_rod_joint" type="hinge" axis="0 1 0" damping="0.02" armature="0.00002" limited="false" />
+                <geom name="visual_gimbal_rod_metal" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.686274509804 0.745098039216 0.788235294118 1" mesh="m_gimbal_rod_metal" />
+                <geom name="visual_gimbal_rod_carbon" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.203921568627 0.247058823529 0.298039215686 1" mesh="m_gimbal_rod_carbon" />
+                <geom name="collision_gimbal_rod_rod" type="mesh" pos="0.0359508308174 0 0.0347500242965" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_gimbal_rod_rod" />
+              </body>
+            </body>
+          </body>
+        </body>
+        <body name="rear_light_bar" pos="-0.185699938 0 0.0258">
+          <inertial mass="0.350009776423" pos="-0.00952423891438 -0.00028564401198 0.0517409016326" fullinertia="0.00267019395467 0.000127251798735 0.00264861936554 3.64187018447e-06 -8.94591424036e-06 -5.37233529612e-06" />
+          <geom name="visual_rear_light_bar_red" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.745098039216 0.266666666667 0.211764705882 1" mesh="m_rear_light_bar_red" />
+          <geom name="visual_rear_light_bar_amber" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.909803921569 0.611764705882 0.223529411765 1" mesh="m_rear_light_bar_amber" />
+          <geom name="visual_rear_light_bar_lamp_mount" type="mesh" pos="0 0 0" group="2" contype="0" conaffinity="0" rgba="0.654901960784 0.701960784314 0.741176470588 1" mesh="m_rear_light_bar_lamp_mount" />
+          <geom name="collision_rear_light_bar_lamp_1" type="mesh" pos="-0.009780562 -0.132652 0.0520340242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_rear_light_bar_lamp_1" />
+          <geom name="collision_rear_light_bar_lamp_2" type="mesh" pos="-0.009778062 0.132652 0.0520350242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_rear_light_bar_lamp_2" />
+          <geom name="collision_rear_light_bar_lamp_3" type="mesh" pos="-0.009266062 0 0.0534620242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_rear_light_bar_lamp_3" />
+          <geom name="collision_rear_light_bar_lamp_4" type="mesh" pos="-0.003348562 -0.0525 0.0199585242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_rear_light_bar_lamp_4" />
+          <geom name="collision_rear_light_bar_lamp_5" type="mesh" pos="-0.003348562 0.0525 0.0199585242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_rear_light_bar_lamp_5" />
+          <geom name="collision_rear_light_bar_lamp_6" type="mesh" pos="-0.007159062 -0.040475 0.0430025242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_rear_light_bar_lamp_6" />
+          <geom name="collision_rear_light_bar_lamp_7" type="mesh" pos="0.044658438 -0.0417 -0.0247574757044" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_rear_light_bar_lamp_7" />
+          <geom name="collision_rear_light_bar_lamp_8" type="mesh" pos="-0.018903062 0 0.0399545242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_rear_light_bar_lamp_8" />
+          <geom name="collision_rear_light_bar_lamp_9" type="mesh" pos="-0.007391562 -0.04 0.0435350242956" group="3" contype="1" conaffinity="1" rgba="0.24 0.63 0.74 0.36" mesh="m_rear_light_bar_lamp_9" />
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <equality>
+    <joint name="left_front_sprocket_sync" joint1="left_front_sprocket_joint" joint2="left_crank_joint" polycoef="0 1 0 0 0" />
+    <joint name="left_rear_sprocket_sync" joint1="left_rear_sprocket_joint" joint2="left_hip_joint" polycoef="0 1 0 0 0" />
+    <joint name="right_front_sprocket_sync" joint1="right_front_sprocket_joint" joint2="right_crank_joint" polycoef="0 1 0 0 0" />
+    <joint name="right_rear_sprocket_sync" joint1="right_rear_sprocket_joint" joint2="right_hip_joint" polycoef="0 1 0 0 0" />
+    <connect name="left_front_pin" body1="left_front_link" body2="left_crank" anchor="0.1133518653366 0.005 0.073323629374936" solref="0.003 1" solimp="0.99 0.999 0.001" />
+    <connect name="left_parallel_pin" body1="left_parallel_link" body2="left_knee" anchor="-0.095873911799581 0.005 -0.011821718836371" solref="0.003 1" solimp="0.99 0.999 0.001" />
+    <connect name="left_spring_pin" body1="left_spring_barrel" body2="left_knee" anchor="0 0.007 0" solref="0.003 1" solimp="0.99 0.999 0.001" />
+    <connect name="right_front_pin" body1="right_front_link" body2="right_crank" anchor="0.1133518653366 -0.005 0.073323629374936" solref="0.003 1" solimp="0.99 0.999 0.001" />
+    <connect name="right_parallel_pin" body1="right_parallel_link" body2="right_knee" anchor="-0.095873911799581 -0.005 -0.011821718836371" solref="0.003 1" solimp="0.99 0.999 0.001" />
+    <connect name="right_spring_pin" body1="right_spring_barrel" body2="right_knee" anchor="0 -0.007 0" solref="0.003 1" solimp="0.99 0.999 0.001" />
+    <connect name="pitch_pin" body1="gimbal_rod" body2="gimbal_pitch" anchor="0.07190097357 0 0.0695" solref="0.003 1" solimp="0.99 0.999 0.001" />
+  </equality>
+</mujoco>

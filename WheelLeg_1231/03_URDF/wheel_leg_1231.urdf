@@ -1,0 +1,2709 @@
+<?xml version='1.0' encoding='utf-8'?>
+<robot name="wheel_leg_1231">
+  <mujoco>
+    <compiler strippath="false" discardvisual="false" fusestatic="false" balanceinertia="false" />
+  </mujoco>
+  <!-- SI. +X forward, +Y left, +Z up. Zero pose is at the mechanical stops. Ground is z=0. -->
+  <link name="base_footprint" />
+  <link name="base_link">
+    <inertial>
+      <origin xyz="-0.00171264777966 0.0014616943006 -0.0501220299547" rpy="0 0 0" />
+      <mass value="12.0183763163" />
+      <inertia ixx="0.192552372587" ixy="-0.00210020616208" ixz="0.00576934091388" iyy="0.211858190762" iyz="0.000835890836124" izz="0.357123959586" />
+    </inertial>
+    <visual name="base_link_cover">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/base_link_cover.stl" />
+      </geometry>
+      <material name="base_link_cover_mat">
+        <color rgba="0.862745098039 0.870588235294 0.878431372549 1" />
+      </material>
+    </visual>
+    <visual name="base_link_pcb">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/base_link_pcb.stl" />
+      </geometry>
+      <material name="base_link_pcb_mat">
+        <color rgba="0.141176470588 0.466666666667 0.403921568627 1" />
+      </material>
+    </visual>
+    <visual name="base_link_red">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/base_link_red.stl" />
+      </geometry>
+      <material name="base_link_red_mat">
+        <color rgba="0.745098039216 0.266666666667 0.211764705882 1" />
+      </material>
+    </visual>
+    <visual name="base_link_carbon">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/base_link_carbon.stl" />
+      </geometry>
+      <material name="base_link_carbon_mat">
+        <color rgba="0.203921568627 0.247058823529 0.298039215686 1" />
+      </material>
+    </visual>
+    <visual name="base_link_titanium">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/base_link_titanium.stl" />
+      </geometry>
+      <material name="base_link_titanium_mat">
+        <color rgba="0.521568627451 0.588235294118 0.662745098039 1" />
+      </material>
+    </visual>
+    <visual name="base_link_steel">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/base_link_steel.stl" />
+      </geometry>
+      <material name="base_link_steel_mat">
+        <color rgba="0.392156862745 0.454901960784 0.517647058824 1" />
+      </material>
+    </visual>
+    <visual name="base_link_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/base_link_metal.stl" />
+      </geometry>
+      <material name="base_link_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <visual name="base_link_blue">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/base_link_blue.stl" />
+      </geometry>
+      <material name="base_link_blue_mat">
+        <color rgba="0.152941176471 0.396078431373 0.588235294118 1" />
+      </material>
+    </visual>
+    <visual name="base_link_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/base_link_rubber.stl" />
+      </geometry>
+      <material name="base_link_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="base_link_frame_370">
+      <origin xyz="0.192 0 -0.102" rpy="0 0 0" />
+      <geometry>
+        <box size="0.156 0.245 0.004" />
+      </geometry>
+    </collision>
+    <collision name="base_link_frame_371">
+      <origin xyz="-0.192 0 -0.102" rpy="0 0 0" />
+      <geometry>
+        <box size="0.156 0.245 0.004" />
+      </geometry>
+    </collision>
+    <collision name="base_link_frame_414">
+      <origin xyz="0 0.083 -0.08" rpy="0 0 0" />
+      <geometry>
+        <box size="0.321 0.02 0.04" />
+      </geometry>
+    </collision>
+    <collision name="base_link_frame_415">
+      <origin xyz="0 -0.083 -0.08" rpy="0 0 0" />
+      <geometry>
+        <box size="0.321 0.02 0.04" />
+      </geometry>
+    </collision>
+    <collision name="base_link_frame_416">
+      <origin xyz="0.07 0 -0.115" rpy="0 0 0" />
+      <geometry>
+        <box size="0.04 0.292 0.03" />
+      </geometry>
+    </collision>
+    <collision name="base_link_frame_417">
+      <origin xyz="-0.07 0 -0.115" rpy="0 0 0" />
+      <geometry>
+        <box size="0.04 0.292 0.03" />
+      </geometry>
+    </collision>
+    <collision name="base_link_frame_376">
+      <origin xyz="-0.17539919281 0.097749874115 -0.0545" rpy="0 0 0" />
+      <geometry>
+        <box size="0.11079838562 0.04949974823 0.003" />
+      </geometry>
+    </collision>
+    <collision name="base_link_frame_377">
+      <origin xyz="0.17539919281 -0.097749874115 -0.0545" rpy="0 0 0" />
+      <geometry>
+        <box size="0.11079838562 0.04949974823 0.003" />
+      </geometry>
+    </collision>
+    <collision name="base_link_frame_379">
+      <origin xyz="0.17539919281 0.097749874115 -0.0545" rpy="0 0 0" />
+      <geometry>
+        <box size="0.11079838562 0.0494997634888 0.003" />
+      </geometry>
+    </collision>
+    <collision name="base_link_frame_381">
+      <origin xyz="-0.17539919281 -0.097749874115 -0.0545" rpy="0 0 0" />
+      <geometry>
+        <box size="0.11079838562 0.04949974823 0.003" />
+      </geometry>
+    </collision>
+    <collision name="base_link_frame_382">
+      <origin xyz="-0.182 0.0977529296875 -0.1055" rpy="0 0 0" />
+      <geometry>
+        <box size="0.136 0.049494140625 0.003" />
+      </geometry>
+    </collision>
+    <collision name="base_link_frame_383">
+      <origin xyz="0.182 -0.0977529296875 -0.1055" rpy="0 0 0" />
+      <geometry>
+        <box size="0.136 0.049494140625 0.003" />
+      </geometry>
+    </collision>
+    <collision name="base_link_frame_384">
+      <origin xyz="0.182 0.0977529335022 -0.105499999046" rpy="0 0 0" />
+      <geometry>
+        <box size="0.136 0.0494941329956 0.00300000190735" />
+      </geometry>
+    </collision>
+    <collision name="base_link_frame_386">
+      <origin xyz="-0.182 -0.0977529296875 -0.1055" rpy="0 0 0" />
+      <geometry>
+        <box size="0.136 0.049494140625 0.003" />
+      </geometry>
+    </collision>
+    <collision name="base_link_frame_57">
+      <origin xyz="-0.153200012207 0 -0.0125000038147" rpy="0 0 0" />
+      <geometry>
+        <box size="0.0693000259399 0.1035 0.135000007629" />
+      </geometry>
+    </collision>
+    <collision name="base_link_guard_20">
+      <origin xyz="-0.168385 0 -0.123777975704" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_guard_20.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_guard_22">
+      <origin xyz="0.1680475 0 -0.112066975704" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_guard_22.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_guard_31">
+      <origin xyz="0.1760355 0 -0.121998475704" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_guard_31.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_guard_372">
+      <origin xyz="0 0.096 -0.107500475704" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_guard_372.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_guard_373">
+      <origin xyz="0 -0.096 -0.107500475704" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_guard_373.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_guard_374">
+      <origin xyz="0.1371005 0.097 -0.101145975704" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_guard_374.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_guard_375">
+      <origin xyz="0.1371005 -0.097 -0.101145975704" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_guard_375.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_guard_387">
+      <origin xyz="0.2359955 0.1253 -0.0947609757044" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_guard_387.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_guard_389">
+      <origin xyz="-0.2359955 0.1253 -0.0947609757044" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_guard_389.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_guard_390">
+      <origin xyz="0.2359955 -0.1253 -0.0947609757044" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_guard_390.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_guard_391">
+      <origin xyz="-0.2359955 -0.1253 -0.0947609757044" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_guard_391.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_guard_434">
+      <origin xyz="-0.211466 0.0475 -0.0257499757044" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_guard_434.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_guard_435">
+      <origin xyz="-0.211466 -0.0475 -0.0257499757044" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_guard_435.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_guard_436">
+      <origin xyz="0.211466 -0.0475 -0.0257499757044" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_guard_436.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_guard_437">
+      <origin xyz="0.211466 0.0475 -0.0257499757044" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_guard_437.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_center">
+      <origin xyz="0 0 -0.105103475704" rpy="0 0 0" />
+      <geometry>
+        <box size="0.099 0.146 0.042" />
+      </geometry>
+    </collision>
+    <collision name="base_link_rear_electrics">
+      <origin xyz="-0.205 0 -0.0791034757044" rpy="0 0 0" />
+      <geometry>
+        <box size="0.064 0.156 0.044" />
+      </geometry>
+    </collision>
+    <collision name="base_link_front_electrics">
+      <origin xyz="0.193 0 -0.0761034757044" rpy="0 0 0" />
+      <geometry>
+        <box size="0.075 0.166 0.04" />
+      </geometry>
+    </collision>
+    <collision name="base_link_rear_cover">
+      <origin xyz="-0.166 0 -0.0101034757044" rpy="0 0 0" />
+      <geometry>
+        <box size="0.065 0.184 0.094" />
+      </geometry>
+    </collision>
+    <collision name="base_link_nose_cover">
+      <origin xyz="0.195 0 -0.00210347570437" rpy="0 0 0" />
+      <geometry>
+        <box size="0.061 0.186 0.11" />
+      </geometry>
+    </collision>
+    <collision name="base_link_power">
+      <origin xyz="-0.20309 0 -0.0832554757044" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_power.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_controller">
+      <origin xyz="0.167536 0 0.0637370242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_controller.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_plate_584">
+      <origin xyz="-2.22817311624e-09 0.242512586244 -0.037000001551" rpy="0 0 0" />
+      <geometry>
+        <box size="0.163999992371 0.0659748382568 0.00400000190735" />
+      </geometry>
+    </collision>
+    <collision name="base_link_plate_585">
+      <origin xyz="1.58652412097e-09 0.2724095589 -0.0810000001205" rpy="0 0 0" />
+      <geometry>
+        <box size="0.162 0.0451808929443 0.00399999904633" />
+      </geometry>
+    </collision>
+    <collision name="base_link_plate_610">
+      <origin xyz="-0.0769999977718 0.268750005372 -0.0589999998795" rpy="0 0 0" />
+      <geometry>
+        <box size="0.00600000762939 0.0525 0.0400000009537" />
+      </geometry>
+    </collision>
+    <collision name="base_link_plate_611">
+      <origin xyz="0.0770000022282 0.268750005372 -0.0589999998795" rpy="0 0 0" />
+      <geometry>
+        <box size="0.00600000762939 0.0525 0.0400000009537" />
+      </geometry>
+    </collision>
+    <collision name="base_link_plate_612">
+      <origin xyz="-6.32849086912e-10 0.245000005372 -0.0095113748299" rpy="0 0 0" />
+      <geometry>
+        <box size="0.0599999980927 0.01 0.0509772453308" />
+      </geometry>
+    </collision>
+    <collision name="base_link_motor_617">
+      <origin xyz="0.0890486371274 0.12335 -0.035" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.049" length="0.0581" />
+      </geometry>
+    </collision>
+    <collision name="base_link_motor_618">
+      <origin xyz="-0.0890486371274 0.12335 -0.035" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.049" length="0.0581" />
+      </geometry>
+    </collision>
+    <collision name="base_link_left_mount">
+      <origin xyz="1.15e-05 0.1274 -0.0340244757044" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_left_mount.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_left_housing">
+      <origin xyz="0.0279665 0.24425 4.02429562629e-06" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_left_housing.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_left_stub">
+      <origin xyz="0 0.221 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.048" />
+      </geometry>
+    </collision>
+    <collision name="base_link_plate_452">
+      <origin xyz="-2.2281734573e-09 -0.242512586244 -0.036999998449" rpy="0 0 0" />
+      <geometry>
+        <box size="0.163999992371 0.0659748382568 0.00400000190735" />
+      </geometry>
+    </collision>
+    <collision name="base_link_plate_453">
+      <origin xyz="1.58652382254e-09 -0.2724095589 -0.0809999998795" rpy="0 0 0" />
+      <geometry>
+        <box size="0.162 0.0451808929443 0.00399999904633" />
+      </geometry>
+    </collision>
+    <collision name="base_link_plate_478">
+      <origin xyz="-0.0770000022282 -0.268750005372 -0.0589999998795" rpy="0 0 0" />
+      <geometry>
+        <box size="0.00600000762939 0.0525 0.0400000009537" />
+      </geometry>
+    </collision>
+    <collision name="base_link_plate_479">
+      <origin xyz="0.0769999977718 -0.268750005372 -0.0589999998795" rpy="0 0 0" />
+      <geometry>
+        <box size="0.00600000762939 0.0525 0.0400000009537" />
+      </geometry>
+    </collision>
+    <collision name="base_link_plate_480">
+      <origin xyz="6.32849449289e-10 -0.245000005372 -0.0095113748299" rpy="0 0 0" />
+      <geometry>
+        <box size="0.0599999980927 0.01 0.0509772453308" />
+      </geometry>
+    </collision>
+    <collision name="base_link_motor_485">
+      <origin xyz="0.0890486371274 -0.12335 -0.035" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.049" length="0.0581" />
+      </geometry>
+    </collision>
+    <collision name="base_link_motor_486">
+      <origin xyz="-0.0890486371274 -0.12335 -0.035" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.049" length="0.0581" />
+      </geometry>
+    </collision>
+    <collision name="base_link_right_mount">
+      <origin xyz="-1.15e-05 -0.1274 -0.0340244757044" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_right_mount.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_right_housing">
+      <origin xyz="-0.027425 -0.24425 1.10242956263e-05" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/base_link_right_housing.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_link_right_stub">
+      <origin xyz="0 -0.221 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.048" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="base_link_joint" type="fixed">
+    <parent link="base_footprint" />
+    <child link="base_link" />
+    <origin xyz="0 0 0.220103475704" rpy="0 0 0" />
+  </joint>
+  <link name="guide_roller_01">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.015049900138" />
+      <inertia ixx="1.66426812359e-06" ixy="0" ixz="0" iyy="3.07770457822e-06" iyz="0" izz="1.66426812359e-06" />
+    </inertial>
+    <visual name="guide_roller_01_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_01_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_01_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_01_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.02" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_01_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_01" />
+    <origin xyz="-0.257492378206 -0.136799752129 -0.116008010714" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="guide_roller_02">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.015049900138" />
+      <inertia ixx="1.66426812359e-06" ixy="0" ixz="0" iyy="3.07770457822e-06" iyz="0" izz="1.66426812359e-06" />
+    </inertial>
+    <visual name="guide_roller_02_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_02_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_02_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_02_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.02" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_02_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_02" />
+    <origin xyz="-0.257492378206 0.136799752129 -0.116008010714" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="guide_roller_03">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.014391172247" />
+      <inertia ixx="9.61810011842e-07" ixy="0" ixz="0" iyy="1.6837671529e-06" iyz="0" izz="9.61810011842e-07" />
+    </inertial>
+    <visual name="guide_roller_03_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_03_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_03_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_03_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_03_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_03" />
+    <origin xyz="-0.03 -0.104 -0.148" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="guide_roller_04">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.014391172247" />
+      <inertia ixx="9.61810011842e-07" ixy="0" ixz="0" iyy="1.6837671529e-06" iyz="0" izz="9.61810011842e-07" />
+    </inertial>
+    <visual name="guide_roller_04_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_04_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_04_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_04_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_04_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_04" />
+    <origin xyz="-0.03 -0.088 -0.148" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="guide_roller_05">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.014391172247" />
+      <inertia ixx="9.61810011842e-07" ixy="0" ixz="0" iyy="1.6837671529e-06" iyz="0" izz="9.61810011842e-07" />
+    </inertial>
+    <visual name="guide_roller_05_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_05_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_05_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_05_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_05_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_05" />
+    <origin xyz="-0.03 0.088 -0.148" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="guide_roller_06">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.014391172247" />
+      <inertia ixx="9.61810011842e-07" ixy="0" ixz="0" iyy="1.6837671529e-06" iyz="0" izz="9.61810011842e-07" />
+    </inertial>
+    <visual name="guide_roller_06_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_06_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_06_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_06_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_06_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_06" />
+    <origin xyz="-0.03 0.104 -0.148" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="guide_roller_07">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.014391172247" />
+      <inertia ixx="9.61810011842e-07" ixy="0" ixz="0" iyy="1.6837671529e-06" iyz="0" izz="9.61810011842e-07" />
+    </inertial>
+    <visual name="guide_roller_07_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_07_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_07_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_07_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_07_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_07" />
+    <origin xyz="0.03 -0.104 -0.148" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="guide_roller_08">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.014391172247" />
+      <inertia ixx="9.61810011842e-07" ixy="0" ixz="0" iyy="1.6837671529e-06" iyz="0" izz="9.61810011842e-07" />
+    </inertial>
+    <visual name="guide_roller_08_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_08_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_08_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_08_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_08_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_08" />
+    <origin xyz="0.03 -0.088 -0.148" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="guide_roller_09">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.014391172247" />
+      <inertia ixx="9.61810011842e-07" ixy="0" ixz="0" iyy="1.6837671529e-06" iyz="0" izz="9.61810011842e-07" />
+    </inertial>
+    <visual name="guide_roller_09_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_09_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_09_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_09_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_09_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_09" />
+    <origin xyz="0.03 0.088 -0.148" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="guide_roller_10">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.014391172247" />
+      <inertia ixx="9.61810011842e-07" ixy="0" ixz="0" iyy="1.6837671529e-06" iyz="0" izz="9.61810011842e-07" />
+    </inertial>
+    <visual name="guide_roller_10_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_10_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_10_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_10_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_10_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_10" />
+    <origin xyz="0.03 0.104 -0.148" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="guide_roller_11">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.014391172247" />
+      <inertia ixx="9.61810011842e-07" ixy="0" ixz="0" iyy="1.6837671529e-06" iyz="0" izz="9.61810011842e-07" />
+    </inertial>
+    <visual name="guide_roller_11_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_11_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_11_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_11_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_11_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_11" />
+    <origin xyz="0.119730884693 -0.108 -0.135615427019" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="guide_roller_12">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.014391172247" />
+      <inertia ixx="9.61810011842e-07" ixy="0" ixz="0" iyy="1.6837671529e-06" iyz="0" izz="9.61810011842e-07" />
+    </inertial>
+    <visual name="guide_roller_12_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_12_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_12_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_12_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_12_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_12" />
+    <origin xyz="0.119730884693 -0.086 -0.135615427019" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="guide_roller_13">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.014391172247" />
+      <inertia ixx="9.61810011842e-07" ixy="0" ixz="0" iyy="1.6837671529e-06" iyz="0" izz="9.61810011842e-07" />
+    </inertial>
+    <visual name="guide_roller_13_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_13_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_13_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_13_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_13_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_13" />
+    <origin xyz="0.119730884693 0.086 -0.135615427019" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="guide_roller_14">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.014391172247" />
+      <inertia ixx="9.61810011842e-07" ixy="0" ixz="0" iyy="1.6837671529e-06" iyz="0" izz="9.61810011842e-07" />
+    </inertial>
+    <visual name="guide_roller_14_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_14_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_14_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_14_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_14_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_14" />
+    <origin xyz="0.119730884693 0.108 -0.135615427019" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="guide_roller_15">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.014391172247" />
+      <inertia ixx="9.61810011842e-07" ixy="0" ixz="0" iyy="1.6837671529e-06" iyz="0" izz="9.61810011842e-07" />
+    </inertial>
+    <visual name="guide_roller_15_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_15_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_15_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_15_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_15_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_15" />
+    <origin xyz="0.15447 -0.108 -0.13135" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="guide_roller_16">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.014391172247" />
+      <inertia ixx="9.61810011842e-07" ixy="0" ixz="0" iyy="1.6837671529e-06" iyz="0" izz="9.61810011842e-07" />
+    </inertial>
+    <visual name="guide_roller_16_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_16_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_16_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_16_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_16_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_16" />
+    <origin xyz="0.15447 -0.086 -0.13135" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="guide_roller_17">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.014391172247" />
+      <inertia ixx="9.61810011842e-07" ixy="0" ixz="0" iyy="1.6837671529e-06" iyz="0" izz="9.61810011842e-07" />
+    </inertial>
+    <visual name="guide_roller_17_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_17_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_17_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_17_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_17_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_17" />
+    <origin xyz="0.15447 0.086 -0.13135" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="guide_roller_18">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.014391172247" />
+      <inertia ixx="9.61810011842e-07" ixy="0" ixz="0" iyy="1.6837671529e-06" iyz="0" izz="9.61810011842e-07" />
+    </inertial>
+    <visual name="guide_roller_18_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_18_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_18_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_18_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_18_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_18" />
+    <origin xyz="0.15447 0.108 -0.13135" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="guide_roller_19">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.015049900138" />
+      <inertia ixx="1.66426812359e-06" ixy="0" ixz="0" iyy="3.07770457822e-06" iyz="0" izz="1.66426812359e-06" />
+    </inertial>
+    <visual name="guide_roller_19_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_19_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_19_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_19_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.02" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_19_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_19" />
+    <origin xyz="0.257492501773 -0.136799752129 -0.116008010714" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="guide_roller_20">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.015049900138" />
+      <inertia ixx="1.66426812359e-06" ixy="0" ixz="0" iyy="3.07770457822e-06" iyz="0" izz="1.66426812359e-06" />
+    </inertial>
+    <visual name="guide_roller_20_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/guide_roller_20_rubber.stl" />
+      </geometry>
+      <material name="guide_roller_20_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <collision name="guide_roller_20_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.02" length="0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="guide_roller_20_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="guide_roller_20" />
+    <origin xyz="0.257492501773 0.136799752129 -0.116008010714" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="100" />
+    <dynamics damping="0.001" friction="0" />
+  </joint>
+  <link name="left_hip">
+    <inertial>
+      <origin xyz="-0.104463045137 -0.000333305418402 -0.0137829095183" rpy="0 0 0" />
+      <mass value="0.43273438844" />
+      <inertia ixx="0.000226002191594" ixy="1.80104118048e-05" ixz="-0.000292583212472" iyy="0.00334018647091" iyz="1.12055471081e-06" izz="0.00315665908932" />
+    </inertial>
+    <visual name="left_hip_amber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_hip_amber.stl" />
+      </geometry>
+      <material name="left_hip_amber_mat">
+        <color rgba="0.909803921569 0.611764705882 0.223529411765 1" />
+      </material>
+    </visual>
+    <visual name="left_hip_carbon">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_hip_carbon.stl" />
+      </geometry>
+      <material name="left_hip_carbon_mat">
+        <color rgba="0.203921568627 0.247058823529 0.298039215686 1" />
+      </material>
+    </visual>
+    <visual name="left_hip_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_hip_metal.stl" />
+      </geometry>
+      <material name="left_hip_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <visual name="left_hip_steel">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_hip_steel.stl" />
+      </geometry>
+      <material name="left_hip_steel_mat">
+        <color rgba="0.392156862745 0.454901960784 0.517647058824 1" />
+      </material>
+    </visual>
+    <collision name="left_hip_thigh_1">
+      <origin xyz="-0.2063635 0 -0.0246474757044" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/left_hip_thigh_1.stl" />
+      </geometry>
+    </collision>
+    <collision name="left_hip_thigh_2">
+      <origin xyz="-0.119964 0 -0.00957997570437" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/left_hip_thigh_2.stl" />
+      </geometry>
+    </collision>
+    <collision name="left_hip_thigh_3">
+      <origin xyz="-0.0110915 0 -0.00829547570437" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/left_hip_thigh_3.stl" />
+      </geometry>
+    </collision>
+    <collision name="left_hip_stop">
+      <origin xyz="-0.1560355 0.006 -0.0147514757044" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/left_hip_stop.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="left_hip_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="left_hip" />
+    <origin xyz="0 0.178 0" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="left_knee">
+    <inertial>
+      <origin xyz="0.103673738385 0.0116105435442 -0.0673120438141" rpy="0 0 0" />
+      <mass value="0.349414131511" />
+      <inertia ixx="0.00147866196871" ixy="-0.000203933249674" ixz="0.00200034508741" iyy="0.00453056052798" iyz="0.000131233766655" izz="0.00316915400585" />
+    </inertial>
+    <visual name="left_knee_carbon">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_knee_carbon.stl" />
+      </geometry>
+      <material name="left_knee_carbon_mat">
+        <color rgba="0.203921568627 0.247058823529 0.298039215686 1" />
+      </material>
+    </visual>
+    <visual name="left_knee_amber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_knee_amber.stl" />
+      </geometry>
+      <material name="left_knee_amber_mat">
+        <color rgba="0.909803921569 0.611764705882 0.223529411765 1" />
+      </material>
+    </visual>
+    <visual name="left_knee_pcb">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_knee_pcb.stl" />
+      </geometry>
+      <material name="left_knee_pcb_mat">
+        <color rgba="0.141176470588 0.466666666667 0.403921568627 1" />
+      </material>
+    </visual>
+    <visual name="left_knee_steel">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_knee_steel.stl" />
+      </geometry>
+      <material name="left_knee_steel_mat">
+        <color rgba="0.392156862745 0.454901960784 0.517647058824 1" />
+      </material>
+    </visual>
+    <visual name="left_knee_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_knee_metal.stl" />
+      </geometry>
+      <material name="left_knee_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <visual name="left_knee_titanium">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_knee_titanium.stl" />
+      </geometry>
+      <material name="left_knee_titanium_mat">
+        <color rgba="0.521568627451 0.588235294118 0.662745098039 1" />
+      </material>
+    </visual>
+    <collision name="left_knee_shank_1">
+      <origin xyz="-0.0323479526096 0.008 0.0183804130703" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/left_knee_shank_1.stl" />
+      </geometry>
+    </collision>
+    <collision name="left_knee_shank_2">
+      <origin xyz="0.0243910473904 0.008 -0.0200860869297" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/left_knee_shank_2.stl" />
+      </geometry>
+    </collision>
+    <collision name="left_knee_shank_3">
+      <origin xyz="0.10078054739 0.008 -0.0680450869297" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/left_knee_shank_3.stl" />
+      </geometry>
+    </collision>
+    <collision name="left_knee_shank_4">
+      <origin xyz="0.16021504739 0.008 -0.10870558693" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/left_knee_shank_4.stl" />
+      </geometry>
+    </collision>
+    <collision name="left_knee_shank_5">
+      <origin xyz="0.20789004739 0.008 -0.12897608693" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/left_knee_shank_5.stl" />
+      </geometry>
+    </collision>
+    <collision name="left_knee_board">
+      <origin xyz="0.11694704739 0.0085 -0.0769745869297" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/left_knee_board.stl" />
+      </geometry>
+    </collision>
+    <collision name="left_knee_axle">
+      <origin xyz="0.20842154739 0.011 -0.13440408693" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.02" length="0.027" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="left_knee_joint" type="revolute">
+    <parent link="left_hip" />
+    <child link="left_knee" />
+    <origin xyz="-0.20842154739 0.009 -0.0256993887747" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" lower="0" upper="1.14274534477" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="left_drive_wheel">
+    <inertial>
+      <origin xyz="0.000432496813395 -0.00265640400803 -0.000321604598152" rpy="0 0 0" />
+      <mass value="0.455229953207" />
+      <inertia ixx="0.00038020319675" ixy="3.30384244583e-06" ixz="-1.79421446663e-06" iyy="0.000700727873523" iyz="-2.48126753815e-06" izz="0.000379172850625" />
+    </inertial>
+    <visual name="left_drive_wheel_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_drive_wheel_rubber.stl" />
+      </geometry>
+      <material name="left_drive_wheel_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <visual name="left_drive_wheel_carbon">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_drive_wheel_carbon.stl" />
+      </geometry>
+      <material name="left_drive_wheel_carbon_mat">
+        <color rgba="0.203921568627 0.247058823529 0.298039215686 1" />
+      </material>
+    </visual>
+    <visual name="left_drive_wheel_titanium">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_drive_wheel_titanium.stl" />
+      </geometry>
+      <material name="left_drive_wheel_titanium_mat">
+        <color rgba="0.521568627451 0.588235294118 0.662745098039 1" />
+      </material>
+    </visual>
+    <visual name="left_drive_wheel_steel">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_drive_wheel_steel.stl" />
+      </geometry>
+      <material name="left_drive_wheel_steel_mat">
+        <color rgba="0.392156862745 0.454901960784 0.517647058824 1" />
+      </material>
+    </visual>
+    <visual name="left_drive_wheel_amber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_drive_wheel_amber.stl" />
+      </geometry>
+      <material name="left_drive_wheel_amber_mat">
+        <color rgba="0.909803921569 0.611764705882 0.223529411765 1" />
+      </material>
+    </visual>
+    <collision name="left_drive_wheel_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.06" length="0.025" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="left_drive_wheel_joint" type="continuous">
+    <parent link="left_knee" />
+    <child link="left_drive_wheel" />
+    <origin xyz="0.20842154739 0.039 -0.13440408693" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="5" velocity="100" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="left_crank">
+    <inertial>
+      <origin xyz="0.0327502745944 -0.0070187393663 -0.00393187151328" rpy="0 0 0" />
+      <mass value="0.132259979346" />
+      <inertia ixx="7.00393689442e-05" ixy="-4.39757639666e-05" ixz="3.19689507324e-05" iyy="0.000354126311628" iyz="5.279560907e-06" izz="0.000332484637828" />
+    </inertial>
+    <visual name="left_crank_amber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_crank_amber.stl" />
+      </geometry>
+      <material name="left_crank_amber_mat">
+        <color rgba="0.909803921569 0.611764705882 0.223529411765 1" />
+      </material>
+    </visual>
+    <visual name="left_crank_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_crank_metal.stl" />
+      </geometry>
+      <material name="left_crank_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <visual name="left_crank_steel">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_crank_steel.stl" />
+      </geometry>
+      <material name="left_crank_steel_mat">
+        <color rgba="0.392156862745 0.454901960784 0.517647058824 1" />
+      </material>
+    </visual>
+    <collision name="left_crank_arm">
+      <origin xyz="0.047619 0.003925 -6.47570437371e-06" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/left_crank_arm.stl" />
+      </geometry>
+    </collision>
+    <collision name="left_crank_sprocket">
+      <origin xyz="0 -0.0295 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.0414" length="0.0086" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="left_crank_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="left_crank" />
+    <origin xyz="0 0.188 0" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="left_rear_link">
+    <inertial>
+      <origin xyz="0.031756802027 -0.0014145037905 -0.0146894698506" rpy="0 0 0" />
+      <mass value="0.0592799187558" />
+      <inertia ixx="0.000143863543448" ixy="2.00191165358e-07" ixz="0.000178421611661" iyy="0.000374229449417" iyz="2.39078220172e-07" izz="0.000233332714049" />
+    </inertial>
+    <visual name="left_rear_link_carbon">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_rear_link_carbon.stl" />
+      </geometry>
+      <material name="left_rear_link_carbon_mat">
+        <color rgba="0.203921568627 0.247058823529 0.298039215686 1" />
+      </material>
+    </visual>
+    <visual name="left_rear_link_steel">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_rear_link_steel.stl" />
+      </geometry>
+      <material name="left_rear_link_steel_mat">
+        <color rgba="0.392156862745 0.454901960784 0.517647058824 1" />
+      </material>
+    </visual>
+    <visual name="left_rear_link_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_rear_link_metal.stl" />
+      </geometry>
+      <material name="left_rear_link_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <collision name="left_rear_link_arm_1">
+      <origin xyz="-0.0235168644092 0 0.022041194234" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/left_rear_link_arm_1.stl" />
+      </geometry>
+    </collision>
+    <collision name="left_rear_link_arm_2">
+      <origin xyz="0.0331561355908 0 -0.013616305766" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/left_rear_link_arm_2.stl" />
+      </geometry>
+    </collision>
+    <collision name="left_rear_link_arm_3">
+      <origin xyz="0.0924916355908 0 -0.062282805766" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/left_rear_link_arm_3.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="left_rear_link_joint" type="continuous">
+    <parent link="left_hip" />
+    <child link="left_rear_link" />
+    <origin xyz="-0.112547635591 0.0135 -0.0138776699383" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" />
+    <mimic joint="left_knee_joint" multiplier="1" offset="0" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="left_front_link">
+    <inertial>
+      <origin xyz="0.0591072790542 0.000403795185475 0.032903167571" rpy="0 0 0" />
+      <mass value="0.0541999563295" />
+      <inertia ixx="4.96553876126e-05" ixy="-4.40762247113e-08" ixz="-7.20341099192e-05" iyy="0.000163369498981" iyz="6.81379567621e-08" izz="0.000114417250305" />
+    </inertial>
+    <visual name="left_front_link_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_front_link_metal.stl" />
+      </geometry>
+      <material name="left_front_link_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <collision name="left_front_link_arm_1">
+      <origin xyz="0.00493385777749 0 -0.000496290703512" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/left_front_link_arm_1.stl" />
+      </geometry>
+    </collision>
+    <collision name="left_front_link_arm_2">
+      <origin xyz="0.110629857777 0 0.0690287092965" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/left_front_link_arm_2.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="left_front_link_joint" type="continuous">
+    <parent link="left_rear_link" />
+    <child link="left_front_link" />
+    <origin xyz="0.113455277813 -0.0095 -0.0731635150625" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="left_parallel_link">
+    <inertial>
+      <origin xyz="-0.0479369628196 0.000338749459103 -0.00591085839431" rpy="0 0 0" />
+      <mass value="0.0424999634087" />
+      <inertia ixx="2.69672002995e-06" ixy="0" ixz="-8.30168958496e-06" iyy="7.11200691622e-05" iyz="0" izz="6.89996238445e-05" />
+    </inertial>
+    <visual name="left_parallel_link_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_parallel_link_metal.stl" />
+      </geometry>
+      <material name="left_parallel_link_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <collision name="left_parallel_link_arm">
+      <origin xyz="-0.0479370801838 0 -0.00591078994103" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/left_parallel_link_arm.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="left_parallel_link_joint" type="continuous">
+    <parent link="left_rear_link" />
+    <child link="left_parallel_link" />
+    <origin xyz="-0.0451667842254 -0.0095 0.049486984175" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" />
+    <mimic joint="left_knee_joint" multiplier="-1" offset="0" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="left_spring_rod">
+    <inertial>
+      <origin xyz="-0.0390284830608 0.00016750393351 -0.00196581263109" rpy="0 0 0" />
+      <mass value="0.023286674422" />
+      <inertia ixx="3.36332317065e-07" ixy="-1.05016328571e-07" ixz="-1.42161575777e-06" iyy="2.86343798287e-05" iyz="-5.28953049438e-09" izz="2.84889445503e-05" />
+    </inertial>
+    <visual name="left_spring_rod_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_spring_rod_metal.stl" />
+      </geometry>
+      <material name="left_spring_rod_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <visual name="left_spring_rod_amber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_spring_rod_amber.stl" />
+      </geometry>
+      <material name="left_spring_rod_amber_mat">
+        <color rgba="0.909803921569 0.611764705882 0.223529411765 1" />
+      </material>
+    </visual>
+    <collision name="left_spring_rod_shaft">
+      <origin xyz="-0.0519341632301 0 -0.00261585351138" rpy="0 -1.62112244297 0" />
+      <geometry>
+        <cylinder radius="0.003" length="0.104" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="left_spring_rod_joint" type="continuous">
+    <parent link="left_hip" />
+    <child link="left_spring_rod" />
+    <origin xyz="-0.00952746809937 0.0023 -0.0501021691308" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="left_spring_barrel">
+    <inertial>
+      <origin xyz="0.0596931777838 0.000128790238889 0.00300666457298" rpy="0 0 0" />
+      <mass value="0.0680733631451" />
+      <inertia ixx="2.0320783408e-06" ixy="6.33928114449e-07" ixz="-5.77551155479e-06" iyy="0.000116710715252" iyz="3.19301011321e-08" izz="0.000116405988975" />
+    </inertial>
+    <visual name="left_spring_barrel_red">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_spring_barrel_red.stl" />
+      </geometry>
+      <material name="left_spring_barrel_red_mat">
+        <color rgba="0.745098039216 0.266666666667 0.211764705882 1" />
+      </material>
+    </visual>
+    <visual name="left_spring_barrel_amber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_spring_barrel_amber.stl" />
+      </geometry>
+      <material name="left_spring_barrel_amber_mat">
+        <color rgba="0.909803921569 0.611764705882 0.223529411765 1" />
+      </material>
+    </visual>
+    <visual name="left_spring_barrel_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_spring_barrel_metal.stl" />
+      </geometry>
+      <material name="left_spring_barrel_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <collision name="left_spring_barrel_tube">
+      <origin xyz="0.0674145388083 0 0.00339557907727" rpy="0 1.52047021062 0" />
+      <geometry>
+        <cylinder radius="0.006" length="0.135" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="left_spring_barrel_joint" type="prismatic">
+    <parent link="left_spring_rod" />
+    <child link="left_spring_barrel" />
+    <origin xyz="-0.162810003265 0 -0.00820051950855" rpy="0 0 0" />
+    <axis xyz="-0.99873390827 0 -0.0503048752189" />
+    <limit effort="500" velocity="1" lower="-0.0090055797" upper="0.0809944203" />
+    <dynamics damping="5" friction="0" />
+  </joint>
+  <link name="left_front_sprocket">
+    <inertial>
+      <origin xyz="-1.01608023523e-08 0.00192874486427 -4.36623853739e-09" rpy="0 0 0" />
+      <mass value="0.0428999975901" />
+      <inertia ixx="1.15675247562e-05" ixy="2.38862705657e-12" ixz="6.9255617447e-08" iyy="2.22568490781e-05" iyz="-1.00030487366e-12" izz="1.15575446738e-05" />
+    </inertial>
+    <visual name="left_front_sprocket_amber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_front_sprocket_amber.stl" />
+      </geometry>
+      <material name="left_front_sprocket_amber_mat">
+        <color rgba="0.909803921569 0.611764705882 0.223529411765 1" />
+      </material>
+    </visual>
+    <collision name="left_front_sprocket_teeth">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.0414" length="0.0118" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="left_front_sprocket_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="left_front_sprocket" />
+    <origin xyz="0.08904863713 0.159 -0.035" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" />
+    <mimic joint="left_crank_joint" multiplier="1" offset="0" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="left_rear_sprocket">
+    <inertial>
+      <origin xyz="3.95277824361e-09 -0.00066343824444 4.85280537976e-09" rpy="0 0 0" />
+      <mass value="0.0436999922472" />
+      <inertia ixx="1.15644101544e-05" ixy="-5.33812035373e-13" ixz="2.71192851727e-08" iyy="2.25031439559e-05" iyz="-3.19886695258e-13" izz="1.14520884311e-05" />
+    </inertial>
+    <visual name="left_rear_sprocket_amber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/left_rear_sprocket_amber.stl" />
+      </geometry>
+      <material name="left_rear_sprocket_amber_mat">
+        <color rgba="0.909803921569 0.611764705882 0.223529411765 1" />
+      </material>
+    </visual>
+    <collision name="left_rear_sprocket_teeth">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.0414" length="0.0118" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="left_rear_sprocket_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="left_rear_sprocket" />
+    <origin xyz="-0.08904863713 0.159 -0.035" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" />
+    <mimic joint="left_hip_joint" multiplier="1" offset="0" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="right_hip">
+    <inertial>
+      <origin xyz="-0.10446348403 0.000333205695032 -0.0137829586881" rpy="0 0 0" />
+      <mass value="0.43273846159" />
+      <inertia ixx="0.000226002672229" ixy="-1.80128614337e-05" ixz="-0.000292580716902" iyy="0.00334019884122" iyz="-1.12036951599e-06" izz="0.00315667242023" />
+    </inertial>
+    <visual name="right_hip_amber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_hip_amber.stl" />
+      </geometry>
+      <material name="right_hip_amber_mat">
+        <color rgba="0.909803921569 0.611764705882 0.223529411765 1" />
+      </material>
+    </visual>
+    <visual name="right_hip_carbon">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_hip_carbon.stl" />
+      </geometry>
+      <material name="right_hip_carbon_mat">
+        <color rgba="0.203921568627 0.247058823529 0.298039215686 1" />
+      </material>
+    </visual>
+    <visual name="right_hip_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_hip_metal.stl" />
+      </geometry>
+      <material name="right_hip_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <visual name="right_hip_steel">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_hip_steel.stl" />
+      </geometry>
+      <material name="right_hip_steel_mat">
+        <color rgba="0.392156862745 0.454901960784 0.517647058824 1" />
+      </material>
+    </visual>
+    <collision name="right_hip_thigh_1">
+      <origin xyz="-0.2063635 0 -0.0246474757044" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/right_hip_thigh_1.stl" />
+      </geometry>
+    </collision>
+    <collision name="right_hip_thigh_2">
+      <origin xyz="-0.119964 0 -0.00957997570437" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/right_hip_thigh_2.stl" />
+      </geometry>
+    </collision>
+    <collision name="right_hip_thigh_3">
+      <origin xyz="-0.0110915 0 -0.00829547570437" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/right_hip_thigh_3.stl" />
+      </geometry>
+    </collision>
+    <collision name="right_hip_stop">
+      <origin xyz="-0.1560355 -0.006 -0.0147514757044" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/right_hip_stop.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="right_hip_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="right_hip" />
+    <origin xyz="0 -0.178 0" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="right_knee">
+    <inertial>
+      <origin xyz="0.10367736405 -0.0116105435442 -0.0673322658535" rpy="0 0 0" />
+      <mass value="0.349414131511" />
+      <inertia ixx="0.00148182025698" ixy="0.00020375606142" ixz="0.00200219748153" iyy="0.00453170838358" iyz="-0.000131615570412" izz="0.00316714357318" />
+    </inertial>
+    <visual name="right_knee_carbon">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_knee_carbon.stl" />
+      </geometry>
+      <material name="right_knee_carbon_mat">
+        <color rgba="0.203921568627 0.247058823529 0.298039215686 1" />
+      </material>
+    </visual>
+    <visual name="right_knee_amber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_knee_amber.stl" />
+      </geometry>
+      <material name="right_knee_amber_mat">
+        <color rgba="0.909803921569 0.611764705882 0.223529411765 1" />
+      </material>
+    </visual>
+    <visual name="right_knee_pcb">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_knee_pcb.stl" />
+      </geometry>
+      <material name="right_knee_pcb_mat">
+        <color rgba="0.141176470588 0.466666666667 0.403921568627 1" />
+      </material>
+    </visual>
+    <visual name="right_knee_steel">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_knee_steel.stl" />
+      </geometry>
+      <material name="right_knee_steel_mat">
+        <color rgba="0.392156862745 0.454901960784 0.517647058824 1" />
+      </material>
+    </visual>
+    <visual name="right_knee_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_knee_metal.stl" />
+      </geometry>
+      <material name="right_knee_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <visual name="right_knee_titanium">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_knee_titanium.stl" />
+      </geometry>
+      <material name="right_knee_titanium_mat">
+        <color rgba="0.521568627451 0.588235294118 0.662745098039 1" />
+      </material>
+    </visual>
+    <collision name="right_knee_shank_1">
+      <origin xyz="-0.0318934526096 -0.008 0.0157259130703" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/right_knee_shank_1.stl" />
+      </geometry>
+    </collision>
+    <collision name="right_knee_shank_2">
+      <origin xyz="0.0260010473904 -0.008 -0.0200860869297" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/right_knee_shank_2.stl" />
+      </geometry>
+    </collision>
+    <collision name="right_knee_shank_3">
+      <origin xyz="0.10078054739 -0.008 -0.0713535869297" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/right_knee_shank_3.stl" />
+      </geometry>
+    </collision>
+    <collision name="right_knee_shank_4">
+      <origin xyz="0.16002654739 -0.008 -0.11002158693" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/right_knee_shank_4.stl" />
+      </geometry>
+    </collision>
+    <collision name="right_knee_shank_5">
+      <origin xyz="0.20789354739 -0.008 -0.12897608693" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/right_knee_shank_5.stl" />
+      </geometry>
+    </collision>
+    <collision name="right_knee_board">
+      <origin xyz="0.11694704739 -0.0085 -0.0769745869297" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/right_knee_board.stl" />
+      </geometry>
+    </collision>
+    <collision name="right_knee_axle">
+      <origin xyz="0.20842154739 -0.011 -0.13440408693" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.02" length="0.027" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="right_knee_joint" type="revolute">
+    <parent link="right_hip" />
+    <child link="right_knee" />
+    <origin xyz="-0.20842154739 -0.009 -0.0256993887747" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" lower="0" upper="1.14274534477" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="right_drive_wheel">
+    <inertial>
+      <origin xyz="0.000529731178009 0.00265640589611 -9.93516288805e-05" rpy="0 0 0" />
+      <mass value="0.455229953207" />
+      <inertia ixx="0.000381435995128" ixy="-4.06459036732e-06" ixz="-6.54874749373e-07" iyy="0.000700727872223" iyz="7.4234574249e-07" izz="0.000377940041814" />
+    </inertial>
+    <visual name="right_drive_wheel_rubber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_drive_wheel_rubber.stl" />
+      </geometry>
+      <material name="right_drive_wheel_rubber_mat">
+        <color rgba="0.137254901961 0.152941176471 0.176470588235 1" />
+      </material>
+    </visual>
+    <visual name="right_drive_wheel_carbon">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_drive_wheel_carbon.stl" />
+      </geometry>
+      <material name="right_drive_wheel_carbon_mat">
+        <color rgba="0.203921568627 0.247058823529 0.298039215686 1" />
+      </material>
+    </visual>
+    <visual name="right_drive_wheel_titanium">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_drive_wheel_titanium.stl" />
+      </geometry>
+      <material name="right_drive_wheel_titanium_mat">
+        <color rgba="0.521568627451 0.588235294118 0.662745098039 1" />
+      </material>
+    </visual>
+    <visual name="right_drive_wheel_steel">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_drive_wheel_steel.stl" />
+      </geometry>
+      <material name="right_drive_wheel_steel_mat">
+        <color rgba="0.392156862745 0.454901960784 0.517647058824 1" />
+      </material>
+    </visual>
+    <visual name="right_drive_wheel_amber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_drive_wheel_amber.stl" />
+      </geometry>
+      <material name="right_drive_wheel_amber_mat">
+        <color rgba="0.909803921569 0.611764705882 0.223529411765 1" />
+      </material>
+    </visual>
+    <collision name="right_drive_wheel_tread">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.06" length="0.025" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="right_drive_wheel_joint" type="continuous">
+    <parent link="right_knee" />
+    <child link="right_drive_wheel" />
+    <origin xyz="0.20842154739 -0.039 -0.13440408693" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="5" velocity="100" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="right_crank">
+    <inertial>
+      <origin xyz="0.0327502745903 0.0070187393663 -0.00393187150425" rpy="0 0 0" />
+      <mass value="0.132259979346" />
+      <inertia ixx="7.00393689227e-05" ixy="4.39757639692e-05" ixz="3.19689506282e-05" iyy="0.000354126311515" iyz="-5.27956091282e-06" izz="0.000332484637737" />
+    </inertial>
+    <visual name="right_crank_amber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_crank_amber.stl" />
+      </geometry>
+      <material name="right_crank_amber_mat">
+        <color rgba="0.909803921569 0.611764705882 0.223529411765 1" />
+      </material>
+    </visual>
+    <visual name="right_crank_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_crank_metal.stl" />
+      </geometry>
+      <material name="right_crank_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <visual name="right_crank_steel">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_crank_steel.stl" />
+      </geometry>
+      <material name="right_crank_steel_mat">
+        <color rgba="0.392156862745 0.454901960784 0.517647058824 1" />
+      </material>
+    </visual>
+    <collision name="right_crank_arm">
+      <origin xyz="0.047619 -0.003925 -6.47570437371e-06" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/right_crank_arm.stl" />
+      </geometry>
+    </collision>
+    <collision name="right_crank_sprocket">
+      <origin xyz="0 0.0295 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.0414" length="0.0086" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="right_crank_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="right_crank" />
+    <origin xyz="0 -0.188 0" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="right_rear_link">
+    <inertial>
+      <origin xyz="0.0317568020201 0.0014145037905 -0.0146894698095" rpy="0 0 0" />
+      <mass value="0.0592799187558" />
+      <inertia ixx="0.000143863543463" ixy="-2.00191159617e-07" ixz="0.000178421611652" iyy="0.000374229449429" iyz="-2.39078254253e-07" izz="0.000233332714046" />
+    </inertial>
+    <visual name="right_rear_link_carbon">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_rear_link_carbon.stl" />
+      </geometry>
+      <material name="right_rear_link_carbon_mat">
+        <color rgba="0.203921568627 0.247058823529 0.298039215686 1" />
+      </material>
+    </visual>
+    <visual name="right_rear_link_steel">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_rear_link_steel.stl" />
+      </geometry>
+      <material name="right_rear_link_steel_mat">
+        <color rgba="0.392156862745 0.454901960784 0.517647058824 1" />
+      </material>
+    </visual>
+    <visual name="right_rear_link_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_rear_link_metal.stl" />
+      </geometry>
+      <material name="right_rear_link_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <collision name="right_rear_link_arm_1">
+      <origin xyz="-0.0235168644092 0 0.022041194234" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/right_rear_link_arm_1.stl" />
+      </geometry>
+    </collision>
+    <collision name="right_rear_link_arm_2">
+      <origin xyz="0.0331561355908 0 -0.013616305766" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/right_rear_link_arm_2.stl" />
+      </geometry>
+    </collision>
+    <collision name="right_rear_link_arm_3">
+      <origin xyz="0.0924916355908 0 -0.062282805766" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/right_rear_link_arm_3.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="right_rear_link_joint" type="continuous">
+    <parent link="right_hip" />
+    <child link="right_rear_link" />
+    <origin xyz="-0.112547635591 -0.0135 -0.0138776699383" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" />
+    <mimic joint="right_knee_joint" multiplier="1" offset="0" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="right_front_link">
+    <inertial>
+      <origin xyz="0.0591072790542 -0.000403795185476 0.032903167571" rpy="0 0 0" />
+      <mass value="0.0541999563295" />
+      <inertia ixx="4.96553876126e-05" ixy="4.40762247141e-08" ixz="-7.20341099192e-05" iyy="0.000163369498981" iyz="-6.81379567602e-08" izz="0.000114417250305" />
+    </inertial>
+    <visual name="right_front_link_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_front_link_metal.stl" />
+      </geometry>
+      <material name="right_front_link_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <collision name="right_front_link_arm_1">
+      <origin xyz="0.00493385777749 0 -0.000496290703512" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/right_front_link_arm_1.stl" />
+      </geometry>
+    </collision>
+    <collision name="right_front_link_arm_2">
+      <origin xyz="0.110629857777 0 0.0690287092965" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/right_front_link_arm_2.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="right_front_link_joint" type="continuous">
+    <parent link="right_rear_link" />
+    <child link="right_front_link" />
+    <origin xyz="0.113455277813 0.0095 -0.0731635150625" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="right_parallel_link">
+    <inertial>
+      <origin xyz="-0.0479369558998 -0.000338749459103 -0.00591085941818" rpy="0 0 0" />
+      <mass value="0.0424999634087" />
+      <inertia ixx="2.69672002995e-06" ixy="0" ixz="-8.30168958496e-06" iyy="7.11200691622e-05" iyz="0" izz="6.89996238445e-05" />
+    </inertial>
+    <visual name="right_parallel_link_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_parallel_link_metal.stl" />
+      </geometry>
+      <material name="right_parallel_link_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <collision name="right_parallel_link_arm">
+      <origin xyz="-0.0479370801838 0 -0.00591078994103" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/right_parallel_link_arm.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="right_parallel_link_joint" type="continuous">
+    <parent link="right_rear_link" />
+    <child link="right_parallel_link" />
+    <origin xyz="-0.0451667842254 0.0095 0.049486984175" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" />
+    <mimic joint="right_knee_joint" multiplier="-1" offset="0" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="right_spring_rod">
+    <inertial>
+      <origin xyz="-0.039028483622 -0.000167503934224 -0.00196581189677" rpy="0 0 0" />
+      <mass value="0.023286674422" />
+      <inertia ixx="3.3633230322e-07" ixy="1.05016328286e-07" ixz="-1.42161562554e-06" iyy="2.86343800192e-05" iyz="5.28953032091e-09" izz="2.84889447547e-05" />
+    </inertial>
+    <visual name="right_spring_rod_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_spring_rod_metal.stl" />
+      </geometry>
+      <material name="right_spring_rod_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <visual name="right_spring_rod_amber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_spring_rod_amber.stl" />
+      </geometry>
+      <material name="right_spring_rod_amber_mat">
+        <color rgba="0.909803921569 0.611764705882 0.223529411765 1" />
+      </material>
+    </visual>
+    <collision name="right_spring_rod_shaft">
+      <origin xyz="-0.0519341632301 0 -0.00261585351138" rpy="0 -1.62112244297 0" />
+      <geometry>
+        <cylinder radius="0.003" length="0.104" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="right_spring_rod_joint" type="continuous">
+    <parent link="right_hip" />
+    <child link="right_spring_rod" />
+    <origin xyz="-0.00952746809937 -0.0023 -0.0501021691308" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="right_spring_barrel">
+    <inertial>
+      <origin xyz="0.0596931777838 -0.000128790238889 0.00300666457298" rpy="0 0 0" />
+      <mass value="0.0680733631451" />
+      <inertia ixx="2.0320783408e-06" ixy="-6.33928114448e-07" ixz="-5.7755115548e-06" iyy="0.000116710715252" iyz="-3.19301011326e-08" izz="0.000116405988975" />
+    </inertial>
+    <visual name="right_spring_barrel_red">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_spring_barrel_red.stl" />
+      </geometry>
+      <material name="right_spring_barrel_red_mat">
+        <color rgba="0.745098039216 0.266666666667 0.211764705882 1" />
+      </material>
+    </visual>
+    <visual name="right_spring_barrel_amber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_spring_barrel_amber.stl" />
+      </geometry>
+      <material name="right_spring_barrel_amber_mat">
+        <color rgba="0.909803921569 0.611764705882 0.223529411765 1" />
+      </material>
+    </visual>
+    <visual name="right_spring_barrel_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_spring_barrel_metal.stl" />
+      </geometry>
+      <material name="right_spring_barrel_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <collision name="right_spring_barrel_tube">
+      <origin xyz="0.0674145388083 0 0.00339557907727" rpy="0 1.52047021062 0" />
+      <geometry>
+        <cylinder radius="0.006" length="0.135" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="right_spring_barrel_joint" type="prismatic">
+    <parent link="right_spring_rod" />
+    <child link="right_spring_barrel" />
+    <origin xyz="-0.162810003265 0 -0.00820051950855" rpy="0 0 0" />
+    <axis xyz="-0.99873390827 0 -0.0503048752189" />
+    <limit effort="500" velocity="1" lower="-0.0090055797" upper="0.0809944203" />
+    <dynamics damping="5" friction="0" />
+  </joint>
+  <link name="right_front_sprocket">
+    <inertial>
+      <origin xyz="-4.36880250032e-09 -0.00192874486427 -1.0158242747e-08" rpy="0 0 0" />
+      <mass value="0.0428999975901" />
+      <inertia ixx="1.15575446738e-05" ixy="1.00030498208e-12" ixz="6.92556174468e-08" iyy="2.22568490781e-05" iyz="-2.38862705657e-12" izz="1.15675247562e-05" />
+    </inertial>
+    <visual name="right_front_sprocket_amber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_front_sprocket_amber.stl" />
+      </geometry>
+      <material name="right_front_sprocket_amber_mat">
+        <color rgba="0.909803921569 0.611764705882 0.223529411765 1" />
+      </material>
+    </visual>
+    <collision name="right_front_sprocket_teeth">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.0414" length="0.0118" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="right_front_sprocket_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="right_front_sprocket" />
+    <origin xyz="0.08904863713 -0.159 -0.035" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" />
+    <mimic joint="right_crank_joint" multiplier="1" offset="0" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="right_rear_sprocket">
+    <inertial>
+      <origin xyz="-6.17519700652e-09 0.000663438244438 -9.94584165026e-10" rpy="0 0 0" />
+      <mass value="0.0436999922472" />
+      <inertia ixx="1.15036548518e-05" ixy="-5.4393609842e-13" ixz="6.21963754968e-08" iyy="2.25031439559e-05" iyz="-3.02351243001e-13" izz="1.15128437337e-05" />
+    </inertial>
+    <visual name="right_rear_sprocket_amber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/right_rear_sprocket_amber.stl" />
+      </geometry>
+      <material name="right_rear_sprocket_amber_mat">
+        <color rgba="0.909803921569 0.611764705882 0.223529411765 1" />
+      </material>
+    </visual>
+    <collision name="right_rear_sprocket_teeth">
+      <origin xyz="0 0 0" rpy="-1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.0414" length="0.0118" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="right_rear_sprocket_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="right_rear_sprocket" />
+    <origin xyz="-0.08904863713 -0.159 -0.035" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" />
+    <mimic joint="right_hip_joint" multiplier="1" offset="0" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="gimbal">
+    <inertial>
+      <origin xyz="-0.00365363135074 -0.00025174968979 -0.0277786799414" rpy="0 0 0" />
+      <mass value="3.55957046828" />
+      <inertia ixx="0.0141401280408" ixy="9.90425921269e-05" ixz="0.00188177611141" iyy="0.0188876150551" iyz="6.5771708499e-06" izz="0.017240122773" />
+    </inertial>
+    <visual name="gimbal_cover">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_cover.stl" />
+      </geometry>
+      <material name="gimbal_cover_mat">
+        <color rgba="0.862745098039 0.870588235294 0.878431372549 1" />
+      </material>
+    </visual>
+    <visual name="gimbal_carbon">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_carbon.stl" />
+      </geometry>
+      <material name="gimbal_carbon_mat">
+        <color rgba="0.203921568627 0.247058823529 0.298039215686 1" />
+      </material>
+    </visual>
+    <visual name="gimbal_titanium">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_titanium.stl" />
+      </geometry>
+      <material name="gimbal_titanium_mat">
+        <color rgba="0.521568627451 0.588235294118 0.662745098039 1" />
+      </material>
+    </visual>
+    <visual name="gimbal_blue">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_blue.stl" />
+      </geometry>
+      <material name="gimbal_blue_mat">
+        <color rgba="0.152941176471 0.396078431373 0.588235294118 1" />
+      </material>
+    </visual>
+    <visual name="gimbal_steel">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_steel.stl" />
+      </geometry>
+      <material name="gimbal_steel_mat">
+        <color rgba="0.392156862745 0.454901960784 0.517647058824 1" />
+      </material>
+    </visual>
+    <visual name="gimbal_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_metal.stl" />
+      </geometry>
+      <material name="gimbal_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <collision name="gimbal_lower">
+      <origin xyz="-0.00154589913199 0 -0.0353034181888" rpy="0 0 0" />
+      <geometry>
+        <box size="0.336071798264 0.187 0.130773163448" />
+      </geometry>
+    </collision>
+    <collision name="gimbal_mount">
+      <origin xyz="-0.0272984218597 0 0.005" rpy="0 0 0" />
+      <geometry>
+        <box size="0.136403156281 0.238924499512 0.01" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gimbal_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="gimbal" />
+    <origin xyz="0 0 0.0285" rpy="0 0 0" />
+  </joint>
+  <link name="gimbal_yaw">
+    <inertial>
+      <origin xyz="-0.0554679206198 0.00437663449917 0.0533523148949" rpy="0 0 0" />
+      <mass value="0.853052999056" />
+      <inertia ixx="0.00175305923628" ixy="0.000156201290033" ixz="0.000891313521431" iyy="0.00300979691575" iyz="-0.000353545397419" izz="0.00249391020037" />
+    </inertial>
+    <visual name="gimbal_yaw_steel">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_yaw_steel.stl" />
+      </geometry>
+      <material name="gimbal_yaw_steel_mat">
+        <color rgba="0.392156862745 0.454901960784 0.517647058824 1" />
+      </material>
+    </visual>
+    <visual name="gimbal_yaw_titanium">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_yaw_titanium.stl" />
+      </geometry>
+      <material name="gimbal_yaw_titanium_mat">
+        <color rgba="0.521568627451 0.588235294118 0.662745098039 1" />
+      </material>
+    </visual>
+    <visual name="gimbal_yaw_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_yaw_metal.stl" />
+      </geometry>
+      <material name="gimbal_yaw_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <visual name="gimbal_yaw_carbon">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_yaw_carbon.stl" />
+      </geometry>
+      <material name="gimbal_yaw_carbon_mat">
+        <color rgba="0.203921568627 0.247058823529 0.298039215686 1" />
+      </material>
+    </visual>
+    <visual name="gimbal_yaw_blue">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_yaw_blue.stl" />
+      </geometry>
+      <material name="gimbal_yaw_blue_mat">
+        <color rgba="0.152941176471 0.396078431373 0.588235294118 1" />
+      </material>
+    </visual>
+    <collision name="gimbal_yaw_motor">
+      <origin xyz="-0.0719055 -0.0095 0.0484470242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_yaw_motor.stl" />
+      </geometry>
+    </collision>
+    <collision name="gimbal_yaw_neck">
+      <origin xyz="-0.037979 0.012 0.0738055242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_yaw_neck.stl" />
+      </geometry>
+    </collision>
+    <collision name="gimbal_yaw_bracket">
+      <origin xyz="-0.1014915 0.054 0.0941245242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_yaw_bracket.stl" />
+      </geometry>
+    </collision>
+    <collision name="gimbal_yaw_receiver">
+      <origin xyz="-0.198625 0.08275 0.156563524296" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_yaw_receiver.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gimbal_yaw_joint" type="continuous">
+    <parent link="gimbal" />
+    <child link="gimbal_yaw" />
+    <origin xyz="0 0 0.021" rpy="0 0 0" />
+    <axis xyz="0 0 1" />
+    <limit effort="5" velocity="10" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="gimbal_pitch">
+    <inertial>
+      <origin xyz="0.0137834186468 -0.0275303515354 0.0390533073008" rpy="0 0 0" />
+      <mass value="2.27102884587" />
+      <inertia ixx="0.00817892106388" ixy="-0.00423558649719" ixz="0.000786702553877" iyy="0.0227062356106" iyz="4.46664763137e-05" izz="0.0215816022933" />
+    </inertial>
+    <visual name="gimbal_pitch_titanium">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_pitch_titanium.stl" />
+      </geometry>
+      <material name="gimbal_pitch_titanium_mat">
+        <color rgba="0.521568627451 0.588235294118 0.662745098039 1" />
+      </material>
+    </visual>
+    <visual name="gimbal_pitch_steel">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_pitch_steel.stl" />
+      </geometry>
+      <material name="gimbal_pitch_steel_mat">
+        <color rgba="0.392156862745 0.454901960784 0.517647058824 1" />
+      </material>
+    </visual>
+    <visual name="gimbal_pitch_carbon">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_pitch_carbon.stl" />
+      </geometry>
+      <material name="gimbal_pitch_carbon_mat">
+        <color rgba="0.203921568627 0.247058823529 0.298039215686 1" />
+      </material>
+    </visual>
+    <visual name="gimbal_pitch_pcb">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_pitch_pcb.stl" />
+      </geometry>
+      <material name="gimbal_pitch_pcb_mat">
+        <color rgba="0.141176470588 0.466666666667 0.403921568627 1" />
+      </material>
+    </visual>
+    <visual name="gimbal_pitch_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_pitch_metal.stl" />
+      </geometry>
+      <material name="gimbal_pitch_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <visual name="gimbal_pitch_cover">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_pitch_cover.stl" />
+      </geometry>
+      <material name="gimbal_pitch_cover_mat">
+        <color rgba="0.862745098039 0.870588235294 0.878431372549 1" />
+      </material>
+    </visual>
+    <collision name="gimbal_pitch_upper_0_1">
+      <origin xyz="-0.0713325000026 -0.031375 -0.000265975704374" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_pitch_upper_0_1.stl" />
+      </geometry>
+    </collision>
+    <collision name="gimbal_pitch_upper_0_2">
+      <origin xyz="0.00751599999742 -0.0065 0.00621702429563" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_pitch_upper_0_2.stl" />
+      </geometry>
+    </collision>
+    <collision name="gimbal_pitch_upper_0_3">
+      <origin xyz="0.0569994999974 -0.0034075 -0.0116799757044" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_pitch_upper_0_3.stl" />
+      </geometry>
+    </collision>
+    <collision name="gimbal_pitch_upper_0_4">
+      <origin xyz="0.106504499997 -0.003693 -0.0113754757044" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_pitch_upper_0_4.stl" />
+      </geometry>
+    </collision>
+    <collision name="gimbal_pitch_upper_1_1">
+      <origin xyz="-0.0961540000026 -0.0315 0.0654360242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_pitch_upper_1_1.stl" />
+      </geometry>
+    </collision>
+    <collision name="gimbal_pitch_upper_1_2">
+      <origin xyz="-0.0375475000026 -0.00625 0.0654145242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_pitch_upper_1_2.stl" />
+      </geometry>
+    </collision>
+    <collision name="gimbal_pitch_upper_1_3">
+      <origin xyz="-0.00263450000258 -0.0045 0.0654175242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_pitch_upper_1_3.stl" />
+      </geometry>
+    </collision>
+    <collision name="gimbal_pitch_upper_1_4">
+      <origin xyz="0.0410369999974 -0.0042925 0.0650255242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_pitch_upper_1_4.stl" />
+      </geometry>
+    </collision>
+    <collision name="gimbal_pitch_upper_1_5">
+      <origin xyz="0.0915309999974 -0.0020025 0.0342700242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_pitch_upper_1_5.stl" />
+      </geometry>
+    </collision>
+    <collision name="gimbal_pitch_upper_2_1">
+      <origin xyz="-0.0775440000026 -0.0045 0.120039024296" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_pitch_upper_2_1.stl" />
+      </geometry>
+    </collision>
+    <collision name="gimbal_pitch_upper_2_2">
+      <origin xyz="0.00501599999742 -0.002 0.119224024296" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_pitch_upper_2_2.stl" />
+      </geometry>
+    </collision>
+    <collision name="gimbal_pitch_upper_2_3">
+      <origin xyz="0.0501264999974 -0.002 0.119215524296" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_pitch_upper_2_3.stl" />
+      </geometry>
+    </collision>
+    <collision name="gimbal_pitch_computer">
+      <origin xyz="-0.0549000000026 -0.0715 0.0404995242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_pitch_computer.stl" />
+      </geometry>
+    </collision>
+    <collision name="gimbal_pitch_supply">
+      <origin xyz="-0.130400000003 -0.0775 0.0364995242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_pitch_supply.stl" />
+      </geometry>
+    </collision>
+    <collision name="gimbal_pitch_lens">
+      <origin xyz="0.00269999999742 -0.0022285 0.0869160242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_pitch_lens.stl" />
+      </geometry>
+    </collision>
+    <collision name="gimbal_pitch_tip">
+      <origin xyz="0.167913499997 -0.004729 0.00199552429563" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_pitch_tip.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gimbal_pitch_joint" type="revolute">
+    <parent link="gimbal_yaw" />
+    <child link="gimbal_pitch" />
+    <origin xyz="2.57615040411e-12 0 0.11795" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" lower="-0.610865238198" upper="0.348193185773" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="gimbal_crank">
+    <inertial>
+      <origin xyz="-0.0107759217945 0.0197661928286 0.0115099213854" rpy="0 0 0" />
+      <mass value="0.0299640001501" />
+      <inertia ixx="2.11015572399e-05" ixy="5.64195200207e-06" ixz="7.24112646053e-06" iyy="1.58157339299e-05" iyz="-6.02625234691e-06" izz="2.01465553479e-05" />
+    </inertial>
+    <visual name="gimbal_crank_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_crank_metal.stl" />
+      </geometry>
+      <material name="gimbal_crank_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <visual name="gimbal_crank_carbon">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_crank_carbon.stl" />
+      </geometry>
+      <material name="gimbal_crank_carbon_mat">
+        <color rgba="0.203921568627 0.247058823529 0.298039215686 1" />
+      </material>
+    </visual>
+    <collision name="gimbal_crank_arm">
+      <origin xyz="-0.0165765264322 0.0335 0.0177590242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_crank_arm.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gimbal_crank_joint" type="continuous">
+    <parent link="gimbal_yaw" />
+    <child link="gimbal_crank" />
+    <origin xyz="-0.0719009735678 0 0.04845" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" />
+    <mimic joint="gimbal_pitch_joint" multiplier="1" offset="0" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="gimbal_rod">
+    <inertial>
+      <origin xyz="0.0359504867839 0 0.03475" rpy="0 0 0" />
+      <mass value="0.0256150010134" />
+      <inertia ixx="2.54478316325e-05" ixy="0" ixz="-2.56318850896e-05" iyy="5.22961369182e-05" iyz="0" izz="2.71892404956e-05" />
+    </inertial>
+    <visual name="gimbal_rod_metal">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_rod_metal.stl" />
+      </geometry>
+      <material name="gimbal_rod_metal_mat">
+        <color rgba="0.686274509804 0.745098039216 0.788235294118 1" />
+      </material>
+    </visual>
+    <visual name="gimbal_rod_carbon">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/gimbal_rod_carbon.stl" />
+      </geometry>
+      <material name="gimbal_rod_carbon_mat">
+        <color rgba="0.203921568627 0.247058823529 0.298039215686 1" />
+      </material>
+    </visual>
+    <collision name="gimbal_rod_rod">
+      <origin xyz="0.0359508308174 0 0.0347500242965" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/gimbal_rod_rod.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gimbal_rod_joint" type="continuous">
+    <parent link="gimbal_crank" />
+    <child link="gimbal_rod" />
+    <origin xyz="-0.0341723572495 0.043 0.0364999999991" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="15" velocity="10" />
+    <mimic joint="gimbal_pitch_joint" multiplier="-1" offset="0" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <link name="rear_light_bar">
+    <inertial>
+      <origin xyz="-0.00952423891438 -0.00028564401198 0.0517409016326" rpy="0 0 0" />
+      <mass value="0.350009776423" />
+      <inertia ixx="0.00267019395467" ixy="3.64187018447e-06" ixz="-8.94591424036e-06" iyy="0.000127251798735" iyz="-5.37233529612e-06" izz="0.00264861936554" />
+    </inertial>
+    <visual name="rear_light_bar_red">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/rear_light_bar_red.stl" />
+      </geometry>
+      <material name="rear_light_bar_red_mat">
+        <color rgba="0.745098039216 0.266666666667 0.211764705882 1" />
+      </material>
+    </visual>
+    <visual name="rear_light_bar_amber">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/rear_light_bar_amber.stl" />
+      </geometry>
+      <material name="rear_light_bar_amber_mat">
+        <color rgba="0.909803921569 0.611764705882 0.223529411765 1" />
+      </material>
+    </visual>
+    <visual name="rear_light_bar_lamp_mount">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="meshes/rear_light_bar_lamp_mount.stl" />
+      </geometry>
+      <material name="rear_light_bar_lamp_mount_mat">
+        <color rgba="0.654901960784 0.701960784314 0.741176470588 1" />
+      </material>
+    </visual>
+    <collision name="rear_light_bar_lamp_1">
+      <origin xyz="-0.009780562 -0.132652 0.0520340242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/rear_light_bar_lamp_1.stl" />
+      </geometry>
+    </collision>
+    <collision name="rear_light_bar_lamp_2">
+      <origin xyz="-0.009778062 0.132652 0.0520350242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/rear_light_bar_lamp_2.stl" />
+      </geometry>
+    </collision>
+    <collision name="rear_light_bar_lamp_3">
+      <origin xyz="-0.009266062 0 0.0534620242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/rear_light_bar_lamp_3.stl" />
+      </geometry>
+    </collision>
+    <collision name="rear_light_bar_lamp_4">
+      <origin xyz="-0.003348562 -0.0525 0.0199585242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/rear_light_bar_lamp_4.stl" />
+      </geometry>
+    </collision>
+    <collision name="rear_light_bar_lamp_5">
+      <origin xyz="-0.003348562 0.0525 0.0199585242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/rear_light_bar_lamp_5.stl" />
+      </geometry>
+    </collision>
+    <collision name="rear_light_bar_lamp_6">
+      <origin xyz="-0.007159062 -0.040475 0.0430025242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/rear_light_bar_lamp_6.stl" />
+      </geometry>
+    </collision>
+    <collision name="rear_light_bar_lamp_7">
+      <origin xyz="0.044658438 -0.0417 -0.0247574757044" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/rear_light_bar_lamp_7.stl" />
+      </geometry>
+    </collision>
+    <collision name="rear_light_bar_lamp_8">
+      <origin xyz="-0.018903062 0 0.0399545242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/rear_light_bar_lamp_8.stl" />
+      </geometry>
+    </collision>
+    <collision name="rear_light_bar_lamp_9">
+      <origin xyz="-0.007391562 -0.04 0.0435350242956" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="collision/rear_light_bar_lamp_9.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="rear_light_bar_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="rear_light_bar" />
+    <origin xyz="-0.185699938 0 0.0258" rpy="0 0 0" />
+  </joint>
+</robot>
