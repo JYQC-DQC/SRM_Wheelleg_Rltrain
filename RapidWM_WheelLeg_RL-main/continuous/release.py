@@ -38,7 +38,12 @@ def samples(name, pi):
     cmd[::4, 4] = 0.5
     cmd[1::4, 4] = 1.0
     cmd[2::4, :3] = 0
-    return torch.cat((*history, noise)), torch.cat((*goals, cmd.repeat(1, 5)))
+    extra = cmd.repeat(1, 5)
+    # Exercise ramp transitions in addition to constant five-frame references.
+    extra[::4, 3::5] = torch.tensor([0.176, 0.176, 0.157, 0.157, 0.131])
+    extra[1::4, 3::5] = torch.tensor([0.68, 0.68, 0.54, 0.54, 0.48])
+    extra[3::8, 3::5] = torch.tensor([0.16, 0.168, 0.168, 0.176, 0.176])
+    return torch.cat((*history, noise)), torch.cat((*goals, extra))
 
 
 def ort_predictions(path, x, y):
