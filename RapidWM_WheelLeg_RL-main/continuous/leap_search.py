@@ -76,6 +76,8 @@ class Leap(population.Rollouts):
         self.crossed = torch.zeros_like(self.failed)
         self.entry = torch.zeros_like(self.peak)
         self.exit = torch.zeros_like(self.peak)
+        self.bounce = torch.zeros_like(self.peak)
+        self.controlled = False
         if envelope:
             model = env.mj_model
             ids = np.flatnonzero((model.geom_bodyid != 0) & ((model.geom_contype | model.geom_conaffinity) != 0))
@@ -98,6 +100,11 @@ class Leap(population.Rollouts):
         self.start_xyz.copy_(torch.where(t == 0, out["s"][:, :3], self.start_xyz))
         active = (t >= 0) & (self.touchdown == 0)
         up = clearance > 0.010
+        # Exclude early wheel lift during crouch even if the later extension leaves
+        # the ground normally. Penalize the clearance before the positive takeoff.
+        lifting = active & (self.takeoff == 0) & (v[:, 2] <= 0)
+        pre = torch.where(lifting, clearance, 0.0)
+        torch.maximum(self.bounce, pre, out=self.bounce)
         self.air_ticks.copy_(torch.where(active & up, self.air_ticks + 1, 0.0))
         launch = (self.air_ticks >= 3) & (self.takeoff == 0) & (v[:, 2] > 0)
         self.takeoff.copy_(torch.where(launch, t.float() - 2.0, self.takeoff))
@@ -169,6 +176,7 @@ class Leap(population.Rollouts):
             self.impact_speed,
             self.crossed,
             self.entry,
+            self.bounce,
         ):
             x.zero_()
         self.exit.fill_(100.0)
@@ -176,6 +184,8 @@ class Leap(population.Rollouts):
             self.runner()
         omega, rate, track, drift, angle, guide_time = self.total.unbind(1)
         failed = self.failed | (self.exceeded != 0) | (self.takeoff < 1) | (self.touchdown <= 0) | (self.settled <= 0)
+        if self.controlled:
+            failed |= (self.bounce > 0.008) | (self.takeoff < 15) | (self.peak < 0.25)
         moving = self.target.abs() >= 1.7
         loss = 20.0 * failed.float() + self.speed_cost * self.takeoff + 0.009 * self.settled
         loss -= (
@@ -193,6 +203,9 @@ class Leap(population.Rollouts):
             loss += 8.0 * (0.33 - self.peak).relu() + 0.25 * (self.takeoff - 27).relu()
             loss += 0.8 * (self.settled > 145)
             self.span.copy_(margin)
+        if self.controlled:
+            loss += (self.bounce - 0.002).relu() * 150 + 0.45 * (self.takeoff - 27).relu()
+            loss += (self.impact_speed - 3.3).relu() * 1.2 + 30.0 * (0.335 - self.peak).relu()
         z = loss.nan_to_num(30.0, 30.0, 30.0).view(self.pop, self.reps)
         quality = z.mean(1) + 0.13 * z.topk(3, 1).values.mean(1)
         info = torch.stack(
@@ -215,6 +228,7 @@ def train(args):
     topo = ev.RobotTopology.from_mj_model(flat, cfg)
     table = j001.asset.make_reset_table(flat, cfg, topo)
     engine = Leap(ev, pi, cfg, table, topo, args.pop, envelope=args.envelope, speed_cost=args.speed_cost)
+    engine.controlled = args.controlled
     gen = torch.Generator(device=DEV).manual_seed(args.seed)
     center = torch.zeros(D, device=DEV)
     std = torch.full_like(center, args.sigma)
@@ -272,6 +286,7 @@ if __name__ == "__main__":
     parser.add_argument("--sigma", type=float, default=0.16)
     parser.add_argument("--init")
     parser.add_argument("--envelope", action="store_true")
+    parser.add_argument("--controlled", action="store_true")
     parser.add_argument("--speed_cost", type=float, default=0.085)
     args = parser.parse_args()
     if not V5.is_dir():
