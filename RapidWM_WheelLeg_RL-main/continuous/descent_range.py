@@ -3,12 +3,15 @@
 import argparse
 import json
 import math
+from contextlib import contextmanager
+from importlib import import_module
+from pathlib import Path
 from statistics import mean
 
 import numpy as np
 import torch
 
-from shu_train.world_model import stair_eval, stairs
+from shu_train.world_model import reference, stair_eval, stairs
 
 from . import guide, lip, refine
 from .bootstrap import ROOT, V5
@@ -198,6 +201,38 @@ def scan(ckpt, rows):
     return env.report()
 
 
+@contextmanager
+def deployment(name, ckpt):
+    # The small cloud checkout of stair_eval predates its ONNX flag. Keep the
+    # same calibration and CPU scoring, replacing only the loaded actor in this process.
+    from .tunnel_window import OrtActor
+
+    ev = import_module(f"{reference.PACKAGE}.eval")
+    original = ev.load_policy_bundle
+    exported = OrtActor(name)
+    calls = 0
+
+    def infer(hist, goal):
+        nonlocal calls
+        calls += 1
+        return exported(hist, goal)
+
+    def load_export(path, *args, **kwargs):
+        if Path(path) != ckpt:
+            raise ValueError("Mismatched export requested")
+        model, cfg, saved = original(path, *args, **kwargs)
+        model.forward = infer
+        return model, cfg, saved
+
+    try:
+        ev.load_policy_bundle = load_export
+        yield
+        if calls != 800:
+            raise RuntimeError(f"Only {calls} ONNX actions for an eight-second confirmation")
+    finally:
+        ev.load_policy_bundle = original
+
+
 def confirm(ckpt, rows):
     old = stairs.COURSES, stairs.boxes, stair_eval._cases
     try:
@@ -216,6 +251,7 @@ def main():
     parser.add_argument("--seed", type=int, default=471022)
     parser.add_argument("--repeats", type=int, default=6)
     parser.add_argument("--cpu", action="store_true")
+    parser.add_argument("--onnx", action="store_true", help="Use the exported single-row ONNX policy on the CPU plant")
     parser.add_argument("--directions", type=int, nargs="+", default=[1, -1], choices=(1, -1))
     parser.add_argument("--speeds", type=float, nargs="+", default=[i / 10 for i in range(6, 22)])
     parser.add_argument(
@@ -232,7 +268,13 @@ def main():
     rows = cases(args.speeds, args.heights, args.repeats, args.seed, args.directions)
     path = PROBE / (args.tag + ".json")
     ckpt = refine.source(args.name)
-    result = (confirm if args.cpu else scan)(ckpt, rows)
+    if args.onnx:
+        args.cpu = True
+        with deployment(args.name, ckpt):
+            result = confirm(ckpt, rows)
+        ckpt = ROOT / "exports" / args.name / "policy.onnx"
+    else:
+        result = (confirm if args.cpu else scan)(ckpt, rows)
     summary = grouped(result)
     for sign in args.directions:
         pool = [r for r in summary if r["vx"] * sign > 0]
@@ -257,13 +299,23 @@ def main():
                 round(r["tilt_worst"], 1),
                 flush=True,
             )
-    path.write_text(
+    temp = path.with_suffix(".tmp")
+    temp.write_text(
         json.dumps(
-            dict(ckpt=str(ckpt), seed=args.seed, cpu=args.cpu, groups=summary, scenarios=result, guide_rule=guide.RULE),
+            dict(
+                ckpt=str(ckpt),
+                seed=args.seed,
+                cpu=args.cpu,
+                onnx=args.onnx,
+                groups=summary,
+                scenarios=result,
+                guide_rule=guide.RULE,
+            ),
             indent=2,
             allow_nan=False,
         )
     )
+    temp.replace(path)
 
 
 if __name__ == "__main__":

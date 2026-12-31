@@ -2,6 +2,7 @@ import json
 from importlib import import_module
 
 import numpy as np
+import pytest
 import torch
 
 pkg = "RapidWM_WheelLeg_RL-main.continuous."
@@ -103,3 +104,26 @@ def test_population_keeps_baseline_and_is_seeded():
     assert torch.equal(a, b) and not a[0].any() and torch.equal(a[1], center)
     new, std = pop.update_cem(a, torch.arange(len(a)), center, width, width * 0.10, 4)
     assert torch.isfinite(new).all() and (std >= width * 0.10).all()
+
+
+def test_stair_deployment_requires_real_onnx_calls_and_restores_loader(monkeypatch):
+    from pathlib import Path
+
+    export = import_module(pkg + "tunnel_window")
+    ev = import_module(descent.reference.PACKAGE + ".eval")
+    ckpt = Path("fixture.pt")
+
+    def fake_loader(path):
+        return torch.nn.Identity(), None, None
+
+    monkeypatch.setattr(ev, "load_policy_bundle", fake_loader)
+    monkeypatch.setattr(export, "OrtActor", lambda name: lambda a, b: a + b)
+    with pytest.raises(RuntimeError, match="Only 0 ONNX"):
+        with descent.deployment("test", ckpt):
+            pass
+    assert ev.load_policy_bundle is fake_loader
+    with descent.deployment("test", ckpt):
+        model, _, _ = ev.load_policy_bundle(str(ckpt))
+        for _ in range(800):
+            assert model(1, 2) == 3
+    assert ev.load_policy_bundle is fake_loader
