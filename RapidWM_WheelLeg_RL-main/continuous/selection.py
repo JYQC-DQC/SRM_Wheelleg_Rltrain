@@ -46,6 +46,8 @@ MIN_GAIN = dict(
     lip_up=0,
     lip_down=0,
     lip_reverse=0,
+    rough_passed=0,
+    grid_passed=0,
 )
 
 
@@ -99,6 +101,8 @@ def measure(name: str, path: Path) -> dict:
     )
     x = dict(
         faults=faults,
+        rough_passed=reports["mixed"]["summary"]["rough_passed"],
+        grid_passed=reports["mixed"]["summary"]["grid_passed"],
         online=28 - online["num_fell"],
         rise=rise["passed"],
         rise_motion=max(r["excursion_m"] for r in reports["rise"]["scenarios"]),

@@ -93,3 +93,34 @@ def test_publish_requires_both_references_and_a_valid_winner(tmp_path, monkeypat
     assert judge.publish(rows, "old") == "old"
     monkeypatch.setattr(judge, "write_json", lambda *_: pytest.fail("Repeated publication"))
     assert judge.publish(rows, "old") == "old"
+
+
+def test_rough_and_grid_holdout_reports_and_separate_regression_gates(tmp_path):
+    ckpt = Path("test.pt")
+    report = tmp_path / "mixed.json"
+    rows = [
+        dict(terrain=k, row=i, vx_cmd_m_s=s, passed=True)
+        for k in ("rough", "grid")
+        for i in (0, 8, 16)
+        for s in (-1.0, 1.0, -1.8, 1.8)
+    ]
+    data = dict(
+        ckpt=str(ckpt),
+        guide_rule=ev.GUIDE_RULE,
+        guide_summary=stats(24),
+        suite="mixed_holdout",
+        seed=ev.MIXED_SEED,
+        scenarios=rows,
+        summary=dict(rough_passed=12, grid_passed=12),
+    )
+    report.write_text(json.dumps(data))
+    assert ev.read_report(report, ckpt, "mixed") == data
+    for change in (dict(seed=42), dict(scenarios=rows[:-1] + rows[:1]), dict(summary=dict(rough_passed=11))):
+        report.write_text(json.dumps(data | change))
+        assert ev.read_report(report, ckpt, "mixed") is None
+    base = {k: 0.0 for k in selection.MAX_INCREASE | selection.MIN_GAIN}
+    base.update(faults=0, online=25, rise=32, spin_min=11.88, beam=2, rough_passed=12, grid_passed=12, height_time=0.16)
+    for key in ("rough_passed", "grid_passed"):
+        worse = dict(base, **{key: 11})
+        assert selection.regressions(worse, base) == [key]
+        assert selection.scores(worse) == selection.scores(base)

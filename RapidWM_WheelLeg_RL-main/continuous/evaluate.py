@@ -14,7 +14,8 @@ MODULE = "RapidWM_WheelLeg_RL-main.continuous"
 WM = "shu_train.world_model"
 GUIDE_RULE = "guide_v1"
 REPORTS = "reports_" + GUIDE_RULE
-COUNTS = dict(metrics=22, tunnel=25, rise=32, online=28, lip=9, lip_extra=9, stairs=30, idle=11, drive=24)
+MIXED_SEED = 2_026_123_101
+COUNTS = dict(metrics=22, tunnel=25, rise=32, online=28, lip=9, lip_extra=9, stairs=30, idle=11, drive=24, mixed=24)
 TESTS = {
     "metrics": [WM + ".metrics"],
     "tunnel": [WM + ".tunnel_eval", "--vx", "2.5"],
@@ -25,6 +26,7 @@ TESTS = {
     "stairs": [MODULE + ".stairs"],
     "idle": [WM + ".idle_eval"],
     "drive": [MODULE + ".drive"],
+    "mixed": [MODULE + ".mixed_eval"],
 }
 BASELINES = {name: V5 / name / "ckpt_iter_600.pt" for name in ("D2", "C2")}
 
@@ -56,6 +58,18 @@ def read_report(file: Path, path: Path, suite: str) -> dict | None:
             return None
     if not isinstance(rows, (list, dict)) or len(rows) != count:
         return None
+    if suite == "mixed":
+        if data.get("suite") != "mixed_holdout" or data.get("seed") != MIXED_SEED or not isinstance(rows, list):
+            return None
+        expected = {(k, r, s) for k in ("rough", "grid") for r in (0, 8, 16) for s in (1.0, -1.0, 1.8, -1.8)}
+        if any(not isinstance(r, dict) or type(r.get("passed")) is not bool for r in rows):
+            return None
+        if {(r.get("terrain"), r.get("row"), r.get("vx_cmd_m_s")) for r in rows} != expected:
+            return None
+        for kind in ("rough", "grid"):
+            passed = sum(r["passed"] for r in rows if r["terrain"] == kind)
+            if data.get("summary", {}).get(kind + "_passed") != passed:
+                return None
     return data
 
 

@@ -68,6 +68,8 @@ DEFAULTS = dict(
     retain_actor=4.5,
 )
 EXTRAS = dict(
+    rough_share=0.05,
+    grid_share=0.10,
     drift_weight=0.0,
     hold_teacher="",
     hold_bc=0.0,
@@ -111,6 +113,9 @@ def prepare(recipe: dict) -> tuple[list[str], dict]:
         raise ValueError("Require 0 < gamma < 1, lr > 0 and wm_only_iters < iterations")
     if not (0 < cfg["stair_prob"] < 1 - cfg["rise_prob"]) or not 0 < cfg["rise_prob"]:
         raise ValueError("Reserve resets for stairs, recovery and ordinary commands")
+    pool = (1 - cfg["stair_prob"] - cfg["rise_prob"]) * 6 / 7
+    if min(cfg["rough_share"], cfg["grid_share"]) <= 0 or cfg["rough_share"] + cfg["grid_share"] >= pool:
+        raise ValueError("Reserve resets for both P1 tiles and ordinary flat commands")
     if cfg["wm_window"] > cfg["warmup_steps"] or cfg["buffer_steps"] <= max(8, cfg["wm_window"]):
         raise ValueError("Warmup and replay must cover the WM window and observation history")
     if not 8 <= cfg["min_crouch"] <= 10 or (cfg["descent"] and not cfg["lip"]):
@@ -225,17 +230,23 @@ def install(trainer, options: dict, seed: int) -> None:
 
 
 def main() -> None:
-    from . import guide
+    from . import guide, mixed
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--recipe", type=Path, required=True)
     args = parser.parse_args()
-    argv, options = prepare(json.loads(args.recipe.read_text(encoding="utf-8-sig")))
+    recipe = json.loads(args.recipe.read_text(encoding="utf-8-sig"))
+    argv, options = prepare(recipe)
+    cfg = DEFAULTS | recipe
     guide.install()
     (args.recipe.parent / "guide_rule").write_text(guide.RULE)
-    install(wm.trainer, options, int(argv[argv.index("--seed") + 1]))
+    install(wm.trainer, options, cfg["seed"])
+    record = mixed.install(
+        cfg["seed"], cfg["stair_prob"], cfg["rise_prob"], options["rough_share"], options["grid_share"]
+    )
     sys.argv = argv
     wm.main()
+    record(cfg["log_dir"])
 
 
 if __name__ == "__main__":
