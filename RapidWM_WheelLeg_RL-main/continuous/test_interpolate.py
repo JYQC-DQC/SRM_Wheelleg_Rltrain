@@ -36,3 +36,19 @@ def test_partial_screens_never_enter_official_ranking(tmp_path, monkeypatch):
     assert base.name not in judge.checkpoints()
     marker.write_text(json.dumps({"complete": True}))
     assert judge.checkpoints()[base.name] == path
+
+
+def test_ranked_blend_and_its_descendant_produce_one_actor(tmp_path, monkeypatch):
+    monkeypatch.setattr(mix, "ROOT", tmp_path)
+    scores = {}
+    for key, value in (("blend_53_66_90", 0.0), ("trial_000078", 4.0)):
+        path = tmp_path / (key + ".pt")
+        scores[key] = dict(path=str(path))
+        actor = {"dec.0.weight": torch.tensor([[value]]), "obs_norm.mean": torch.zeros(1)}
+        torch.save(dict(robot_cfg={}, policy_meta={}, task_cfg={}, wm={}, critic={}, pi_ema=actor), path)
+    name, path = mix.make(scores, "blend_53_66_90", 78, 25)
+    assert name == "blend_blend_53_66_90_78_25"
+    data = torch.load(path, map_location="cpu", weights_only=True)
+    assert data["pi_ema"]["dec.0.weight"].item() == 1.0
+    assert data["args"]["ema_sources"] == [v["path"] for v in scores.values()]
+    assert len(set(mix.HOLD_PAIRS)) == 6
