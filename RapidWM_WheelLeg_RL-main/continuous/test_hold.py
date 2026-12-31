@@ -1,3 +1,4 @@
+import json
 from importlib import import_module
 from pathlib import Path
 
@@ -63,3 +64,36 @@ def test_hold_schedule_uses_incumbent_and_alternates_static_teacher(tmp_path):
         assert bool(opts["hold_teacher"]) == bool(opts["hold_bc"]) == (i != 70)
     with pytest.raises(ValueError, match="hold teacher"):
         train.prepare(dict(cfg, hold_teacher=str(path), hold_bc=0.0))
+
+
+def test_nine_height_teacher_uses_complete_stable_runs_only(tmp_path, monkeypatch):
+    monkeypatch.setattr(worker, "ROOT", tmp_path)
+    board = {"explore": {"hold": "standard.pt"}}
+    scores = {}
+    for name, drift in (("reliable", 0.06), ("outlier", 0.02), ("fell", 0.01), ("missing", 0.01), ("wrong", 0.01)):
+        path = tmp_path / (name + ".pt")
+        path.touch()
+        scores[name] = dict(path=str(path), blocked=["forward"])
+        rows = [
+            {
+                "height_m": 0.16 + i * 0.01,
+                "15": dict(failed=False, peak_m=drift, height_error_m=0.001),
+                "30": dict(failed=False, peak_m=drift * 2, height_error_m=0.002),
+            }
+            for i in range(9)
+        ]
+        if name == "outlier":
+            rows[4]["15"]["peak_m"] = 0.16
+        if name == "fell":
+            rows[3]["30"] = dict(failed=True)
+        if name == "missing":
+            rows.pop()
+        if name == "wrong":
+            rows[1]["15"]["height_error_m"] = 0.03
+        (tmp_path / f"hold30_{name}.json").write_text(json.dumps(dict(ckpt=str(path), scenarios=rows)))
+    (tmp_path / "scores.json").write_text(json.dumps(scores))
+    assert worker.hold_teacher(82, board) == tmp_path / "reliable.pt"
+    assert worker.hold_teacher(90, board) == Path("standard.pt")
+    scores["reliable"]["blocked"].append("required")
+    (tmp_path / "scores.json").write_text(json.dumps(scores))
+    assert worker.hold_teacher(82, board) == tmp_path / "outlier.pt"

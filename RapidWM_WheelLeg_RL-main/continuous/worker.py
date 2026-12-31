@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .bootstrap import ROOT, V5
 from .evaluate import BASELINES, MODULE
-from .search import FAMILIES, MIXED_DEMOS, recipe
+from .search import FAMILIES, MIXED_DEMOS, hold_recipe, recipe
 
 
 def write_json(path: Path, obj: dict) -> None:
@@ -53,13 +53,39 @@ def choose(i: int, board: dict) -> tuple[str, Path]:
     return family, parent
 
 
+def hold_teacher(index: int, board: dict) -> Path:
+    standard = Path(board["explore"]["hold"])
+    # Alternate the three-height teacher with a specialist that generalizes across the whole range.
+    # These extra probes choose a training target only. They cannot promote a student.
+    if index % 16 != 2:
+        return standard
+    rows = json.loads((ROOT / "scores.json").read_text())
+    choices = []
+    for file in sorted(ROOT.glob("hold30_*.json")):
+        name = file.stem.removeprefix("hold30_")
+        if name not in rows or "required" in rows[name]["blocked"]:
+            continue
+        data = json.loads(file.read_text())
+        path = Path(rows[name]["path"])
+        if data["ckpt"] != str(path) or not path.is_file():
+            continue
+        runs = data["scenarios"]
+        if len(runs) != 9 or len({r["height_m"] for r in runs}) != 9:
+            continue
+        if any(r[t]["failed"] or not r[t]["height_error_m"] <= 0.015 for r in runs for t in ("15", "30")):
+            continue
+        peaks = [r["15"]["peak_m"] for r in runs]
+        if not all(0 <= x < float("inf") for x in peaks):
+            continue
+        choices.append((max(peaks) + sum(peaks) / len(peaks), path))
+    return min(choices)[1] if choices else standard
+
+
 def launch(index: int, board: dict) -> tuple[Path, subprocess.Popen]:
     family, parent = choose(index, board)
     cfg = recipe(index, parent, family)
     if family == "hold" and board.get("rubric") == "idle_priority_v2":
-        from .search import hold_recipe
-
-        hold_recipe(cfg, index, Path(board["explore"]["hold"]))
+        hold_recipe(cfg, index, hold_teacher(index, board))
     folder = Path(cfg["log_dir"])
     folder.mkdir(exist_ok=False)
     write_json(folder / "recipe.json", cfg)

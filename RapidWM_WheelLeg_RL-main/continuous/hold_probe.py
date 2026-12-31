@@ -79,5 +79,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     torch.set_num_threads(1)
     result = evaluate(args.ckpt)
-    args.out_json.write_text(json.dumps(result, allow_nan=False, indent=2))
+    tmp = args.out_json.with_suffix(".tmp")
+    tmp.write_text(json.dumps(result, allow_nan=False, indent=2))
+    tmp.replace(args.out_json)
     print("complete", len(result["scenarios"]))
