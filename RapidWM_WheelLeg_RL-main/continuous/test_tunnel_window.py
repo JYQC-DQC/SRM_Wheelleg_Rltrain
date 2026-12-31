@@ -1,6 +1,9 @@
 from importlib import import_module
 
 import pytest
+import torch
+
+search = import_module("RapidWM_WheelLeg_RL-main.continuous.window_search")
 
 beam = import_module("RapidWM_WheelLeg_RL-main.continuous.tunnel_window")
 
@@ -45,3 +48,36 @@ def test_pairing_over_distances_keeps_cliff_and_reports_a_tested_middle():
     assert s["launch_ms"] == [300, 300] and s["min_landing_margin_m"] == 0.07
     with pytest.raises(ValueError):
         beam.summarize(rows[1:], 2, "cm")
+
+
+def test_round_wheel_has_a_reduced_chord_while_crossing_the_top_edge():
+    center = torch.tensor([[[1.0, 0.0, 0.336], [1.0, 0.0, 0.37], [0.7, 0.0, 0.30]]])
+    radius = torch.tensor([0.06, 0.06, 0.05])
+    radii = torch.ones_like(center) * 0.09
+    mat = torch.eye(3).repeat(1, 3, 1, 1)
+    mask = torch.tensor([True, True, False])
+    low, half = search.circular_bounds(center, radii, mat, radius, torch.zeros(3), mask, 0.30)
+    assert low.tolist() == [[True, False, True]]
+    torch.testing.assert_close(half, torch.tensor([[0.048, 0.0, 0.09]]))
+
+
+def test_flight_optimization_cannot_change_driving_standing_or_reversing():
+    torch.manual_seed(58)
+    h = torch.randn(8, 8, 22)
+    base = torch.randn(8, 6)
+    goal = torch.zeros(8, 25)
+    goal[:, 0::5] = torch.tensor([0.0, -2.5, 2.5, 2.5, 2.0, 1.8, 0.0, -2.0])[:, None]
+    goal[:, 3::5] = 0.22
+    goal[[0, 1, 3], 4::5] = 0.5
+    goal[4, 4::5] = 1.0
+    goal[5:, -2] = 0.228
+    params = torch.randn(8, 54)
+    u = search.feedback.flight_action(h, goal, base, params)
+    unchanged = [0, 1, 2, 6, 7]
+    assert torch.equal(base[unchanged], u[unchanged])
+    assert ((base[3:6] - u[3:6]).abs().amax(1) > 0.01).all()
+    assert torch.equal(base, search.feedback.flight_action(h, goal, base, torch.zeros(54)))
+    for i in range(8):
+        torch.testing.assert_close(
+            u[i], search.feedback.flight_action(h[i : i + 1], goal[i : i + 1], base[i : i + 1], params[i])[0]
+        )

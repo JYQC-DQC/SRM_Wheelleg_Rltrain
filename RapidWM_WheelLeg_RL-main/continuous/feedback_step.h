@@ -138,4 +138,20 @@ static inline void rl_policy_step(const float *o, const float *g, float *a) {
 #else
     (void)pulse;
 #endif
+#if RW_FLIGHT
+    const float dh=g[23]-g[3], crouch=rw_unit(1.f-fabsf(2.f*g[4]-1.f));
+    const float ramp=rw_unit(dh/.004f)*ordinary;
+    const float flight=rw_unit(crouch+push+ramp)*rw_unit((vx-.35f)/1.10f);
+    const float fast_approach=(vx-2.2f)/.65f;
+    const float ascent=rw_unit(dh/.075f)*push, descent=rw_unit(-dh/.075f)*push;
+    const float af[18]={crouch,crouch*(.19f-g[3])/.06f,crouch*(g[24]-.5f)*2.f,
+         ascent,rw_unit(push-ascent-descent),descent,ramp,ramp*(g[3]-.175f)/.04f,
+         fast_approach*push,fast_approach*ramp,fast_approach*crouch,
+         (rw_len(cur)-.8f)/.75f,rw_len(cur+4)/18.f,cur[13]*6.f,cur[11]/3.f,
+         rw_mean4(cur)*3.f,rw_mean4(cur+4)/5.f,(rw_pair(cur+8)*.06f-vx)/1.2f};
+    hip=.46f*rw_filter(RW_AIR_CONTROL,af,18)*flight;
+    stretch=1.65f*rw_filter(RW_AIR_CONTROL+18,af,18)*flight;
+    wheels=2.4f*rw_filter(RW_AIR_CONTROL+36,af,18)*flight;
+    for(int i=0;i<6;++i) a[i]+=i>=4?wheels:hip+((i%2)?stretch:-stretch);
+#endif
 }

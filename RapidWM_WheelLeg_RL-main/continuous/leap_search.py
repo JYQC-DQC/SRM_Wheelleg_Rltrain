@@ -46,12 +46,12 @@ def pulses(cfg, table, topo, seed):
 
 
 class Leap(population.Rollouts):
-    def __init__(self, ev, pi, cfg, table, topo, pop, *, envelope=False, speed_cost=0.085):
+    def __init__(self, ev, pi, cfg, table, topo, pop, *, envelope=False, speed_cost=0.085, samples=pulses, dim=D):
         pad = stairs.geo.StepPlateau("stair_far", 1, 52, 0.5, 1.8, 0.1, "0.3 0.5 0.6 1")
-        goals = pulses(cfg, table, topo, 0)
+        goals = samples(cfg, table, topo, 0)
         n = pop * len(goals)
         env = population.gpu_plant(ev, cfg, n, STEPS, (pad,))
-        super().__init__(pi, env, D)
+        super().__init__(pi, env, dim)
         self.pop = pop
         self.reps = len(goals)
         self.commands = goals.to(DEV).transpose(0, 1).contiguous()
@@ -91,6 +91,9 @@ class Leap(population.Rollouts):
         goal.copy_(active.repeat(self.pop, 1))
         return feedback.leap_action(hist, goal, self.pi(hist, goal), self.params)
 
+    def bounds_at_beam(self, center, radii, mat):
+        return (center[:, :, 2] - radii[:, :, 2] < 0.309), radii[:, :, 0]
+
     def measure(self, out, obs):
         env = self.env
         p, R, v, w = env.state()[:4]
@@ -122,11 +125,11 @@ class Leap(population.Rollouts):
             mat = drive.rot.quat_to_mat(self.geom_quat[:, self.ids])
             center = self.geom_pos[:, self.ids] + (mat * self.bounds[None, :, None, :3]).sum(-1)
             radii = (mat.abs() * self.bounds[None, :, None, 3:]).sum(-1)
-            low = center[:, :, 2] - radii[:, :, 2] < 0.309
+            low, x_radius = self.bounds_at_beam(center, radii, mat)
             along = (center[:, :, 0] - self.start_xyz[:, 0:1]) * self.target.sign()[:, None]
-            leading = (along + radii[:, :, 0]).masked_fill(~low, -100).amax(1)
+            leading = (along + x_radius).masked_fill(~low, -100).amax(1)
             trailing = along - radii[:, :, 0]
-            rear = trailing.masked_fill(~low, 100).amin(1)
+            rear = (along - x_radius).masked_fill(~low, 100).amin(1)
             self.entry.copy_(torch.where(active & ~self.crossed, torch.maximum(self.entry, leading), self.entry))
             self.crossed.logical_or_(flying & ~low.any(1))
             self.exit.copy_(torch.where(flying & self.crossed, torch.minimum(self.exit, rear), self.exit))
@@ -159,7 +162,7 @@ class Leap(population.Rollouts):
     def solve(self, pop, goals):
         self.reset(pop.repeat_interleave(self.reps, 0))
         self.commands.copy_(goals.transpose(0, 1))
-        self.target.copy_(goals[:, 0, 0].repeat(len(pop)))
+        self.target.copy_(goals[:, PRESS, 0].repeat(len(pop)))
         for x in (
             self.tick,
             self.start_xyz,

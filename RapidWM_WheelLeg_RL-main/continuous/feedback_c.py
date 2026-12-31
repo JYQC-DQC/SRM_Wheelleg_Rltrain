@@ -22,7 +22,18 @@ def header(pi, meta, path):
     if base.count(entry) != 1:
         raise ValueError("Ambiguous C99 entry point")
     parts = [base.replace(entry, "static inline void rw_core(")]
-    for key in ("support", "steady", "travel", "controls", "blend", "response", "relief", "righting", "launch"):
+    for key in (
+        "support",
+        "steady",
+        "travel",
+        "controls",
+        "blend",
+        "response",
+        "relief",
+        "righting",
+        "launch",
+        "air_control",
+    ):
         if key in pi._buffers:
             parts.append(native._format_c_array("RW_" + key.upper(), pi.get_buffer(key).cpu().numpy()))
     for i, layer in enumerate(pi.adapter):
@@ -32,6 +43,7 @@ def header(pi, meta, path):
     parts.extend(
         [
             f"#define RW_LAND {int(pi.landing)}",
+            f"#define RW_FLIGHT {int(pi.flight)}",
             f"#define RW_LEAP {int(pi.leap)}",
             f"#define RW_RECOVER {int(pi.recovery)}",
             Path(__file__).with_name("feedback_step.h").read_text(encoding="utf8"),

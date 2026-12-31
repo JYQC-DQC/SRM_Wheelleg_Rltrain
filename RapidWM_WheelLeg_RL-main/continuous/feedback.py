@@ -18,6 +18,8 @@ REC_FEATURES = 13
 LEAP_ARCH = "h7_feedback_v8"
 LEAP_FEATURES = 18
 LAND_ARCH = "h7_feedback_v9"
+FLIGHT_ARCH = "h7_feedback_v10"
+FLIGHT_FEATURES = 18
 N_FEATURES = 15
 
 
@@ -291,6 +293,52 @@ def leap_action(hist, goal, base, weights):
     return base + torch.stack((lean - extend, lean + extend, lean - extend, lean + extend, wheel, wheel), 1)
 
 
+def flight_action(hist, goal, base, params):
+    """Shape the flight of a forward jump through leg retraction and landing preparation."""
+    # The five frames are causal after a J button event. The recovery ramp is
+    # distinguishable from ordinary motion even though its phase is zero.
+    h, phase, end = goal[:, 3], goal[:, 4], goal[:, 23]
+    trend = end - h
+    crouch = (1 - (phase * 2 - 1).abs()).clamp(0, 1)
+    push = (phase * 2 - 1).clamp(0, 1)
+    ramp = (trend / 0.004).clamp(0, 1) * (1 - 2 * phase).clamp(0, 1)
+    cmd = goal[:, 0]
+    active = (crouch + push + ramp).clamp(0, 1) * ((cmd - 0.35) / 1.10).clamp(0, 1)
+    o = hist[:, -1]
+    reach = (o[:, 1:4:2] - o[:, 0:4:2]).mean(1)
+    extend = (o[:, 5:8:2] - o[:, 4:8:2]).mean(1)
+    speed = (cmd - 2.2) / 0.65
+    early = (trend / 0.075).clamp(0, 1) * push
+    late = (-trend / 0.075).clamp(0, 1) * push
+    crest = (push - early - late).clamp(0, 1)
+    f = torch.stack(
+        (
+            crouch,
+            crouch * (0.19 - h) / 0.06,
+            crouch * (goal[:, 24] - 0.5) * 2,
+            early,
+            crest,
+            late,
+            ramp,
+            ramp * (h - 0.175) / 0.04,
+            speed * push,
+            speed * ramp,
+            speed * crouch,
+            (reach - 0.8) / 0.75,
+            extend / 18,
+            o[:, 13] * 6,
+            o[:, 11] / 3,
+            o[:, :4].mean(1) * 3,
+            o[:, 4:8].mean(1) / 5,
+            (o[:, 8:10].mean(1) * 0.06 - cmd) / 1.2,
+        ),
+        1,
+    ).clamp(-2, 2)
+    y = (params.reshape(-1, 3, FLIGHT_FEATURES) * f[:, None]).sum(2).tanh() * active[:, None]
+    lean, stretch, wheel = 0.46 * y[:, 0], 1.65 * y[:, 1], 2.4 * y[:, 2]
+    return base + torch.stack((lean - stretch, lean + stretch, lean - stretch, lean + stretch, wheel, wheel), 1)
+
+
 class FeedbackPolicy(network.Policy):
     """One H7 actor with a folded-posture feature and a small low-speed feedback layer."""
 
@@ -306,6 +354,7 @@ class FeedbackPolicy(network.Policy):
         recovery=False,
         leap=False,
         landing=False,
+        flight=False,
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
@@ -318,6 +367,7 @@ class FeedbackPolicy(network.Policy):
         self.recovery = recovery
         self.leap = leap
         self.landing = landing
+        self.flight = flight
         if feedback:
             self.register_buffer("support", torch.tensor([2.8, 3.0]))
             self.register_buffer("steady", torch.zeros(18))
@@ -336,6 +386,8 @@ class FeedbackPolicy(network.Policy):
             self.register_buffer("righting", torch.zeros(3 * REC_FEATURES))
         if leap:
             self.register_buffer("launch", torch.zeros(3 * LEAP_FEATURES))
+        if flight:
+            self.register_buffer("air_control", torch.zeros(3 * FLIGHT_FEATURES))
 
     def forward(self, obs_hist, goal, amp_dtype=None):
         return self.control(obs_hist, goal, amp_dtype)
@@ -398,6 +450,8 @@ class FeedbackPolicy(network.Policy):
             base = base + air * (raw.clamp(-6.8, 6.8) - base)
         if self.leap:
             base = leap_action(h, goal, base, self.launch)
+        if self.flight:
+            base = flight_action(h, goal, base, self.air_control)
         return base
 
 
@@ -414,4 +468,5 @@ def install():
     ev.POLICY_ARCHS[RECOVER_ARCH] = dict(ev.POLICY_ARCHS[UNLOAD_ARCH], recovery=True)
     ev.POLICY_ARCHS[LEAP_ARCH] = dict(ev.POLICY_ARCHS[RECOVER_ARCH], leap=True)
     ev.POLICY_ARCHS[LAND_ARCH] = dict(ev.POLICY_ARCHS[LEAP_ARCH], landing=True)
+    ev.POLICY_ARCHS[FLIGHT_ARCH] = dict(ev.POLICY_ARCHS[LAND_ARCH], flight=True)
     ev.Policy = FeedbackPolicy
