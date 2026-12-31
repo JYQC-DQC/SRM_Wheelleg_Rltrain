@@ -33,6 +33,10 @@ def live(folder: Path) -> bool:
 def choose(i: int, board: dict) -> tuple[str, Path]:
     # One slot cycles through all objectives. The other favors the current weakest component.
     family = FAMILIES[((i - 3) // 2) % len(FAMILIES)] if i % 2 else board.get("weakest", "spin")
+    if board and i % 4 == 0:
+        metrics = board["champion"]["metrics"]
+        if min(metrics["lip_down"], metrics["lip_reverse"]) < 6:
+            family = "lip"
     if i in (3, 4):
         family = "spin" if i == 3 else "lip"
     parent = BASELINES["C2" if i % 4 == 2 else "D2"]

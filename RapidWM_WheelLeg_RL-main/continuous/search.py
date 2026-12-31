@@ -60,6 +60,7 @@ def recipe(index: int, parent: Path, family: str) -> dict:
     )
     if family == "lip":
         recipe.update(
+            descent=True,
             lip_share=pick((0.34, 0.42, 0.51)),
             stair_prob=pick((0.36, 0.41, 0.45)),
             stair_profile=pick(("native", "edge", "lift")),
@@ -74,6 +75,7 @@ def recipe(index: int, parent: Path, family: str) -> dict:
         )
     elif family == "jump":
         recipe.update(
+            min_crouch=pick((8, 9)),
             jump_vz=pick((6.6, 7.4, 8.2)),
             air_clear=pick((44.0, 48.0, 52.0)),
             jump_early=pick((1.8, 2.8, 3.8)),

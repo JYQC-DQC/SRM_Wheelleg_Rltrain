@@ -68,6 +68,8 @@ DEFAULTS = dict(
     retain_actor=4.5,
 )
 EXTRAS = dict(
+    descent=False,
+    min_crouch=10,
     drive=False,
     spin_weight=1.0,
     drive_weight=1.0,
@@ -107,6 +109,8 @@ def prepare(recipe: dict) -> tuple[list[str], dict]:
         raise ValueError("Reserve resets for stairs, recovery and ordinary commands")
     if cfg["wm_window"] > cfg["warmup_steps"] or cfg["buffer_steps"] <= max(8, cfg["wm_window"]):
         raise ValueError("Warmup and replay must cover the WM window and observation history")
+    if not 8 <= cfg["min_crouch"] <= 10 or (cfg["descent"] and not cfg["lip"]):
+        raise ValueError("Expected 8-10 crouch ticks and the lip terrain for descent drills")
     if cfg["stair_profile"] not in ("coverage", "native", "edge", "lift"):
         raise ValueError("Unknown stair profile")
     if cfg["focus"] == 0:
@@ -158,11 +162,18 @@ def jump_shaping(cmd, f, state: tuple, early: float, landing: float) -> torch.Te
     return valid * (early * launch * lift - landing * settle * torch.tanh(impact))
 
 
-def install(trainer, options: dict) -> None:
+def install(trainer, options: dict, seed: int) -> None:
     if options["lip"]:
         from . import lip
 
         lip.install(lip_share=options["lip_share"], seconds=options["seconds"])
+    if options["descent"] or options["min_crouch"] < 10:
+        from . import adapt
+
+        if options["descent"]:
+            adapt.install_descent()
+        if options["min_crouch"] < 10:
+            adapt.install_crouch(seed, options["min_crouch"])
     original = trainer.train
 
     def launch(args):
@@ -197,7 +208,7 @@ def main() -> None:
     parser.add_argument("--recipe", type=Path, required=True)
     args = parser.parse_args()
     argv, options = prepare(json.loads(args.recipe.read_text(encoding="utf-8-sig")))
-    install(wm.trainer, options)
+    install(wm.trainer, options, int(argv[argv.index("--seed") + 1]))
     sys.argv = argv
     wm.main()
 

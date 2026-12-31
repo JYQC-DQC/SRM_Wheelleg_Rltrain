@@ -3,6 +3,7 @@ from importlib import import_module
 from pathlib import Path
 
 import pytest
+import torch
 
 module = "RapidWM_WheelLeg_RL-main.continuous"
 selection = import_module(module + ".selection")
@@ -10,6 +11,7 @@ search = import_module(module + ".search")
 train = import_module(module + ".train")
 worker = import_module(module + ".worker")
 probe = import_module(module + ".descent_probe")
+adapt = import_module(module + ".adapt")
 
 
 def test_disjoint_trials_and_valid_search():
@@ -86,3 +88,32 @@ def test_snapshot_matches_source_when_local_policy_config_exists():
         ("commands", p2["training"]["commands"]),
     ]:
         assert actual[k] == {j: data[j] for j in actual[k]}
+
+
+def test_replay_keeps_uniform_slice_and_both_world_x_directions():
+    state = torch.zeros(10, 13)
+    state[5:8, 1] = 102
+    state[5:8, 0] = 2
+    state[5:8, 7] = torch.tensor([-1.5, 1.0, -1.5])
+    selected = adapt.both_directions(state, 7, 3, flight=True)
+    assert selected[:4].tolist() == [0, 1, 2, 3] and set(selected[4:].tolist()) == {5, 6, 7}
+    clips = adapt.descent_commands(adapt.stairs.commands(12))
+    up, down, reverse = clips.chunk(3)
+    assert (up[:, :, 0] >= 1).all() and (down[:, :, 0] >= 0).all() and (reverse[:, :, 0] <= 0).all()
+    assert (down[2::6, :, 0] == 1.5).all() and (reverse[2::6, :, 0] == -1.5).all()
+
+
+def test_crouch_duration_mixture_keeps_total_length_and_native_examples():
+    cmd = adapt.reference.command
+    original = cmd.inject_jump_pulse
+    lengths = set()
+    try:
+        adapt.install_crouch(31, 8)
+        for _ in range(40):
+            pulse = torch.zeros(60, 5)
+            assert cmd.inject_jump_pulse(pulse, 0, 0.22, 0.71) == 45
+            lengths.add(int((pulse[:, 4] == 0.5).sum()))
+            assert (pulse[:, 4] == 1).sum() == 16
+    finally:
+        cmd.inject_jump_pulse = original
+    assert lengths == {8, 9, 10}
