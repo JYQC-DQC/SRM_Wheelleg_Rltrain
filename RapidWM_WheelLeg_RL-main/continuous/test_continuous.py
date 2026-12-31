@@ -149,3 +149,28 @@ def test_regularized_search_preserves_control_groups():
         assert (opts["retain_skills"] > 0) == (index in (32, 33))
         if opts["retain_skills"]:
             assert cfg["lr"] * cfg["pi_lr_mult"] < 0.00002
+
+
+def test_descent_demonstrations_exclude_all_fixed_and_secondary_entries():
+    examples = import_module(module + ".descent_demo")
+    reserved = {r["spawn"][0] for holdout in (False, True) for r in examples.lip._cases(holdout)}
+    rows = [r for group in examples.GROUPS for r in examples.cases(group)]
+    assert len(rows) == len({(r["spawn"], r["vx_m_s"], r["height_m"]) for r in rows}) == 144
+    assert reserved.isdisjoint(r["spawn"][0] for r in rows)
+    assert all(r["course"] == "shu_21_lip" and (r["direction"] == "down") == (r["vx_m_s"] > 0) for r in rows)
+
+
+def test_guided_lip_recipe_needs_published_data_and_preserves_odd_controls(tmp_path, monkeypatch):
+    path = tmp_path / "mixed.pt"
+    for mod in (worker, search):
+        monkeypatch.setattr(mod, "MIXED_DEMOS", path)
+    base = worker.BASELINES["D2"]
+    assert search.recipe(48, base, "lip")["demo_path"] != str(path)
+    path.touch()
+    board = dict(weakest="hold", champion=dict(metrics=dict(lip_down=0, lip_reverse=0)))
+    assert worker.choose(48, board) == ("lip", base)
+    cfg = search.recipe(48, base, "lip")
+    _, flags = train.prepare(cfg)
+    assert flags["descent"] and cfg["demo_path"] == str(path) and cfg["demo_wm"] > 0 and cfg["demo_bc"] > 0
+    assert search.recipe(59, base, "lip")["demo_path"] != str(path)
+    assert search.recipe(48, base, "jump")["demo_path"] != str(path)

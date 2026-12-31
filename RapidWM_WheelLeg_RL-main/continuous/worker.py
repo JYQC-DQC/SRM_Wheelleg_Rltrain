@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .bootstrap import ROOT, V5
 from .evaluate import BASELINES, MODULE
-from .search import FAMILIES, recipe
+from .search import FAMILIES, MIXED_DEMOS, recipe
 
 
 def write_json(path: Path, obj: dict) -> None:
@@ -39,6 +39,10 @@ def choose(i: int, board: dict) -> tuple[str, Path]:
             family = "lip"
     if i in (3, 4):
         family = "spin" if i == 3 else "lip"
+    if board and MIXED_DEMOS.is_file() and i >= 46 and (i == 46 or i % 8 == 0):
+        metrics = board["champion"]["metrics"]
+        if min(metrics["lip_down"], metrics["lip_reverse"]) < 6:
+            return "lip", BASELINES["D2"]
     parent = BASELINES["C2" if i % 4 == 2 else "D2"]
     if board and i % 4 in (0, 1):
         path = Path(board["explore"][family] if i % 4 == 0 else board["champion"]["path"])

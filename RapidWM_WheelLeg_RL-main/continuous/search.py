@@ -6,6 +6,7 @@ from pathlib import Path
 from .bootstrap import ROOT, V5
 
 FAMILIES = ("lip", "spin", "jump", "drive", "hold", "rise", "balance")
+MIXED_DEMOS = ROOT / "teacher_lip_v1/mixed.pt"
 
 
 def recipe(index: int, parent: Path, family: str) -> dict:
@@ -111,5 +112,20 @@ def recipe(index: int, parent: Path, family: str) -> dict:
             demo_bc=pick((0.25, 0.45)),
             retain_actor=pick((6.0, 8.0)),
             action_noise=pick((0.03, 0.04)),
+        )
+    if family == "lip" and index >= 46 and index % 2 == 0 and MIXED_DEMOS.is_file():
+        # Compare training on mixed ascent/descent examples against the rotating odd-numbered
+        # ascent-only cohort. The score never uses the teacher or a different control interface.
+        recipe.update(
+            demo_path=str(MIXED_DEMOS),
+            demo_bc=pick((0.9, 1.5, 2.4)),
+            demo_end=pick((0.45, 0.65)),
+            demo_wm=pick((0.12, 0.2, 0.3)),
+            stair_profile="edge",
+            wm_window=pick((6, 8)),
+            retain_skills=pick((3.0, 6.0)),
+            retain_actor=8.0,
+            lr=pick((0.000032, 0.000045)),
+            pi_lr_mult=pick((0.8, 1.0)),
         )
     return recipe
