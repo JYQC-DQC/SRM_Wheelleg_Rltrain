@@ -64,6 +64,31 @@ def pack(name, parent, support, steady, travel=None):
     return path
 
 
+def derive(name, parent, arch, updates, note=""):
+    if Path(name).name != name or not name.startswith("ctrl_"):
+        raise ValueError("Expected a fresh ctrl_* label")
+    src = source(parent)
+    data = torch.load(src, map_location="cpu", weights_only=False)
+    weights = dict(data["pi_ema"])
+    for key, value in updates.items():
+        x = torch.as_tensor(value, dtype=torch.float32).detach().cpu()
+        if not torch.isfinite(x).all() or (key in weights and x.shape != weights[key].shape):
+            raise ValueError(f"Invalid {key}")
+        weights[key] = x
+    config = dict(parent=str(src), arch=arch, note=note, modified=sorted(updates))
+    directory = MODELS / name
+    directory.mkdir(exist_ok=False, parents=True)
+    out = {k: data[k] for k in ("robot_cfg", "task_cfg", "wm", "critic")}
+    out.update(pi=weights, pi_ema=weights, policy_meta=dict(data["policy_meta"], arch=arch), args=config, iteration=0)
+    tmp = directory / "staging.pt"
+    torch.save(out, tmp)
+    tracking_probe.load(tmp)
+    path = directory / "actor.pt"
+    tmp.replace(path)
+    (directory / "config.json").write_text(json.dumps(config, indent=2))
+    return path
+
+
 def verify(name, suites=tuple(evaluate.TESTS), jobs=3):
     path = source(name)
     if evaluate.evaluate({name: path}, suites=suites, jobs=jobs):
