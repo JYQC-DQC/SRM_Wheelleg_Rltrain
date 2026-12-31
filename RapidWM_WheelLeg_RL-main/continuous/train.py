@@ -225,10 +225,14 @@ def install(trainer, options: dict, seed: int) -> None:
 
 
 def main() -> None:
+    from . import guide
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--recipe", type=Path, required=True)
     args = parser.parse_args()
     argv, options = prepare(json.loads(args.recipe.read_text(encoding="utf-8-sig")))
+    guide.install()
+    (args.recipe.parent / "guide_rule").write_text(guide.RULE)
     install(wm.trainer, options, int(argv[argv.index("--seed") + 1]))
     sys.argv = argv
     wm.main()
