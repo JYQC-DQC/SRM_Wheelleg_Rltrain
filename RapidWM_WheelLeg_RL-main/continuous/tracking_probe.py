@@ -64,6 +64,7 @@ def summarize(obs, state, failed, targets):
         o = obs[:, i]
         end = min(200, len(s) // 3)
         xy = s[:, :2]
+        rest = s[min(100, len(s) // 3) :]
         z = float(s[-end:, 2].mean())
         v = s[-end:, 7:9].mean(0)
         rows.append(
@@ -77,6 +78,11 @@ def summarize(obs, state, failed, targets):
                     if t <= len(s)
                 ],
                 peak_mm=float(xy.norm(dim=-1).max() * 1000),
+                path_mm=float(rest[:, :2].diff(dim=0).norm(dim=-1).sum() * 1000),
+                span_mm=float((rest[:, :2].amax(0) - rest[:, :2].amin(0)).norm() * 1000),
+                angular_rms_deg_s=float(rest[:, 10:12].square().sum(-1).mean().sqrt().rad2deg()),
+                angular_change_deg_s=float(rest[:, 10:12].diff(dim=0).square().sum(-1).mean().sqrt().rad2deg()),
+                height_std_mm=float(rest[:, 2].std() * 1000),
                 mean_v_mm_s=(1000 * v).tolist(),
                 rms_v_mm_s=float(s[-end:, 7:9].square().sum(-1).mean().sqrt() * 1000),
                 wheel_rad_s=o[-end:, 8:10].mean(0).tolist(),
