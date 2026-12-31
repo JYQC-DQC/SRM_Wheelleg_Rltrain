@@ -1,0 +1,117 @@
+"""Evaluate line segments between compatible EMA policies. No change to the robot or the scoring suites."""
+
+import json
+import os
+from pathlib import Path
+
+import torch
+
+from .bootstrap import ROOT, V5
+from .evaluate import evaluate
+from .selection import MAX_INCREASE, STATIC
+
+# Both 63 and 66 started from 53. Try the two sides of the flat-accuracy / stair trade-off.
+PAIRS = ((53, 66, 80), (63, 66, 75), (53, 66, 60), (63, 66, 90), (53, 66, 90), (53, 63, 45))
+
+
+def interpolate(first: dict, second: dict, alpha: float) -> dict:
+    if not 0 < alpha < 1 or first.keys() != second.keys():
+        raise ValueError("Expected two compatible EMA actors and an interior point")
+    result = {}
+    for k, a in first.items():
+        b = second[k]
+        if a.shape != b.shape or a.dtype != b.dtype:
+            raise ValueError("Mismatched actor tensor " + k)
+        if k.startswith(("enc.", "dec.")) and k.endswith((".weight", ".bias")):
+            result[k] = torch.lerp(a, b, alpha)
+        elif torch.equal(a, b):
+            result[k] = a.clone()
+        else:
+            raise ValueError("Mismatched normalization or mirror " + k)
+    return result
+
+
+def make(scores: dict, left: int, right: int, percent: int) -> tuple[str, Path]:
+    name = f"blend_{left}_{right}_{percent}"
+    path = ROOT / "blends" / name / "actor.pt"
+    if path.is_file():
+        return name, path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    paths = [scores[f"trial_{n:06d}"]["path"] for n in (left, right)]
+    a, b = [torch.load(f, weights_only=False, map_location="cpu") for f in paths]
+    if any(a[key] != b[key] for key in ("robot_cfg", "policy_meta")):
+        raise ValueError("Incompatible robot or actor")
+    actor = interpolate(a["pi_ema"], b["pi_ema"], percent / 100)
+    # Keep the first parent's dynamics/critic only for fresh-schedule warm starts. No stale optimizer.
+    data = {k: a[k] for k in ("robot_cfg", "policy_meta", "task_cfg", "wm", "critic")}
+    data.update(
+        iteration=0,
+        pi=actor,
+        pi_ema=actor,
+        args=dict(ema_sources=paths, right_fraction=percent / 100, reset_schedule=True),
+    )
+    temp = path.with_suffix(".tmp")
+    torch.save(data, temp)
+    temp.replace(path)
+    return name, path
+
+
+def shortlist(name: str, ref: dict, champ: dict) -> list[str]:
+    def read(k):
+        return json.loads((ROOT / "reports" / name / (k + ".json")).read_text())
+
+    metrics = read("metrics")["summary"]
+    lips = [read(k)["summary"] for k in ("lip", "lip_extra")]
+    static = {r["name"]: r["15s"] for r in read("idle")["scenarios"] if r["goal_mode"] == "constant"}
+    drift = {
+        k: static["flat_stand" if k == "nominal" else k]["peak_drift_m"]
+        for k in STATIC
+        if not static["flat_stand" if k == "nominal" else k]["fell"]
+    }
+    issues = []
+    if metrics["forward_mae_m_s"] > min(ref["forward"], champ["forward"]) + MAX_INCREASE["forward"]:
+        issues.append("forward")
+    if sum(t["up_passed"] for t in lips) < max(ref["lip_up"], champ["lip_up"]):
+        issues.append("lip_up")
+    if len(drift) != 3 or max(drift.values()) > champ["drift_max"] or sum(drift.values()) / 3 > champ["drift_mean"]:
+        issues.append("drift")
+    print(
+        name,
+        "drift_cm",
+        [round(v * 100, 2) for v in drift.values()],
+        "forward",
+        round(metrics["forward_mae_m_s"], 5),
+        "lip_up",
+        sum(t["up_passed"] for t in lips),
+        "reject",
+        issues,
+        flush=True,
+    )
+    return issues
+
+
+def run() -> None:
+    if not os.environ.get("IR") or not V5.is_dir():
+        raise SystemExit("Cloud workspace only")
+    torch.set_num_threads(1)
+    scores = json.loads((ROOT / "scores.json").read_text())
+    champion = json.loads((ROOT / "board.json").read_text())["champion"]["metrics"]
+    for pair in PAIRS:
+        if (ROOT / "STOP").exists():
+            break
+        name, path = make(scores, *pair)
+        marker = path.parent / "screen.json"
+        if marker.exists():
+            continue
+        if evaluate({name: path}, ("metrics", "idle", "lip", "lip_extra"), jobs=4):
+            continue
+        issues = shortlist(name, scores["D2"]["metrics"], champion)
+        if not issues and evaluate({name: path}, jobs=4):
+            continue
+        tmp = marker.with_suffix(".tmp")
+        tmp.write_text(json.dumps(dict(rejected=issues, complete=not issues)))
+        tmp.replace(marker)
+
+
+if __name__ == "__main__":
+    run()

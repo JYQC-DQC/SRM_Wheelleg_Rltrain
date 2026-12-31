@@ -23,6 +23,11 @@ def checkpoints() -> dict[str, Path]:
         final = d / f"ckpt_iter_{n}.pt"
         if final.is_file() and (not (d / "returncode").exists() or (d / "returncode").read_text().strip() == "0"):
             jobs[d.name] = final
+    # The cloud probe owns partial tests. Only publish after its final atomic handoff.
+    for marker in sorted((ROOT / "blends").glob("blend_*/screen.json")):
+        path = marker.parent / "actor.pt"
+        if path.is_file() and json.loads(marker.read_text())["complete"]:
+            jobs[marker.parent.name] = path
     return jobs
 
 
