@@ -63,7 +63,7 @@ def evaluate(models: dict[str, Path], suites: tuple = tuple(TESTS), jobs: int = 
 
 def initial() -> dict[str, Path]:
     models = BASELINES.copy()
-    for family, steps in (("boot", (200, 400)), ("long", (480, 960))):
+    for family, steps in (("boot", (200, 400)), ("long", (480, 960)), ("lip", (600, 1200))):
         for ref in BASELINES:
             for step in steps:
                 name = f"{family}_{ref}"

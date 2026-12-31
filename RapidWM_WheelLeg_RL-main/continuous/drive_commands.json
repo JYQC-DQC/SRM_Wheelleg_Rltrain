@@ -1,0 +1,59 @@
+{
+  "p1": {
+    "combined_wz_limit_rad_s": 4.0,
+    "vx_range_m_s": [
+      -2.7,
+      2.7
+    ]
+  },
+  "spin": {
+    "spin_rates_rad_s": [
+      0,
+      -6,
+      6,
+      -8,
+      8,
+      -10,
+      10,
+      -12,
+      12,
+      -14,
+      14
+    ],
+    "spin_probabilities": [
+      0.2,
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.15,
+      0.15,
+      0.05,
+      0.05,
+      0.0,
+      0.0
+    ],
+    "variable_spin": {
+      "episode_probability": 0.5,
+      "resample_s": 0.5,
+      "magnitude_rad_s": [
+        7.0,
+        11.0
+      ]
+    }
+  },
+  "commands": {
+    "segment_duration_s": [
+      3.0,
+      8.0
+    ],
+    "height_duration_s": [
+      2.0,
+      6.0
+    ],
+    "height_range_m": [
+      0.16,
+      0.26
+    ]
+  }
+}

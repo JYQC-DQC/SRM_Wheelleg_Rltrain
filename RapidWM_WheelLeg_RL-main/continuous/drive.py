@@ -11,18 +11,14 @@ from xml.etree import ElementTree as ET
 
 import mujoco
 import torch
-import yaml
 
 from shu_train.world_model import j001, metrics
 from shu_train.world_model import reference as ref
 
 rot = import_module(f"{ref.PACKAGE}.rotations")
-POLICIES = j001.asset.ROOT / "config/policies"
-P1 = yaml.safe_load((POLICIES / "p1/policy_meta.yaml").read_text(encoding="utf-8"))["training"]["commands"]
-P2 = yaml.safe_load((POLICIES / "p2/policy_meta.yaml").read_text(encoding="utf-8"))
-SPIN = P2["stages"]["spin"]
+CONTRACT = json.loads(Path(__file__).with_name("drive_commands.json").read_text(encoding="utf-8"))
+P1, SPIN, SPIN_CMDS = CONTRACT["p1"], CONTRACT["spin"], CONTRACT["commands"]
 VARIABLE = SPIN["variable_spin"]
-SPIN_CMDS = P2["training"]["commands"]
 TURN_LIMIT = P1["combined_wz_limit_rad_s"]
 HZ = 100
 STEPS = 600
