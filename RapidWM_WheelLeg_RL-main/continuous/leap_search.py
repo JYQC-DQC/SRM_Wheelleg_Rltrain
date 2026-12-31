@@ -46,11 +46,13 @@ def pulses(cfg, table, topo, seed):
 
 
 class Leap(population.Rollouts):
-    def __init__(self, ev, pi, cfg, table, topo, pop, *, envelope=False, speed_cost=0.085, samples=pulses, dim=D):
+    def __init__(
+        self, ev, pi, cfg, table, topo, pop, *, envelope=False, speed_cost=0.085, samples=pulses, dim=D, spawns=None
+    ):
         pad = stairs.geo.StepPlateau("stair_far", 1, 52, 0.5, 1.8, 0.1, "0.3 0.5 0.6 1")
         goals = samples(cfg, table, topo, 0)
         n = pop * len(goals)
-        env = population.gpu_plant(ev, cfg, n, STEPS, (pad,))
+        env = population.gpu_plant(ev, cfg, n, STEPS, (pad,), spawns)
         super().__init__(pi, env, dim)
         self.pop = pop
         self.reps = len(goals)

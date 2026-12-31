@@ -61,6 +61,14 @@ def test_round_wheel_has_a_reduced_chord_while_crossing_the_top_edge():
     torch.testing.assert_close(half, torch.tensor([[0.048, 0.0, 0.09]]))
 
 
+def test_training_approaches_pair_noise_and_keep_reference_starts():
+    r = search.approach_variations(23, 16)
+    assert r == search.approach_variations(23, 16) and r != search.approach_variations(24, 16)
+    assert r[:5] == [(0.0, 0.0, 0.0, 0.0)] * 5
+    assert all(x == 0.0 and abs(y) <= 0.04 and abs(yaw) <= 0.024 and 0.08 <= eps <= 0.5 for x, y, yaw, eps in r[5:])
+    assert min(x[2] for x in r) < 0 < max(x[2] for x in r)
+
+
 def test_flight_optimization_cannot_change_driving_standing_or_reversing():
     torch.manual_seed(58)
     h = torch.randn(8, 8, 22)
