@@ -22,11 +22,15 @@ def penalty(pred: torch.Tensor, target: torch.Tensor, mask: torch.Tensor) -> tor
     return (loss * mask).sum() / mask.sum().clamp_min(1)
 
 
-def install(trainer, evaluation, args, weight: float) -> None:
-    teacher, cfg, _ = evaluation.load_policy_bundle(str(BASELINES["D2"]), device=args.device)
-    if cfg.id != args.robot or teacher.hist != args.hist:
-        raise ValueError("D2 and actor must have the same robot and history")
-    teacher.requires_grad_(False)
+def install(trainer, evaluation, args, options: dict) -> None:
+    def frozen(path):
+        policy, cfg, _ = evaluation.load_policy_bundle(str(path), device=args.device)
+        if cfg.id != args.robot or policy.hist != args.hist:
+            raise ValueError("Teacher and actor must have the same robot and history")
+        return policy.requires_grad_(False)
+
+    teacher = frozen(BASELINES["D2"])
+    idle = frozen(options["hold_teacher"]) if options["hold_bc"] else None
     student = mdp = samples = None
     objective = trainer.actor_objective
 
@@ -50,17 +54,22 @@ def install(trainer, evaluation, args, weight: float) -> None:
             with torch.no_grad():
                 obs = mdp.obs(trainer.unflatten_state(history["s"], mdp.nj), history["a_prev"])
                 goal = mdp.cmd.goal(start["f"], args.goal_frames)
-                samples = obs, goal, *masks(mdp.cmd, start["f"], start["s"][:, :3])
+                samples = obs, goal, start["f"], *masks(mdp.cmd, start["f"], start["s"][:, :3])
             return start, history
 
     def regularized(*params, **kwargs):
         value, survival, end = objective(*params, **kwargs)
-        obs, goal, stair, jump = samples
+        obs, goal, frames, stair, jump = samples
         with torch.no_grad():
             expert = teacher(obs, goal)
         pred = student(obs, goal)
         cost = penalty(pred, expert, stair) + 0.5 * penalty(pred, expert, jump)
-        return value - weight * cost, survival, end
+        value = value - options["retain_skills"] * cost
+        if idle is not None:
+            with torch.no_grad():
+                reference = idle(obs, goal)
+            value = value - options["hold_bc"] * penalty(pred, reference, mdp.holding[frames])
+        return value, survival, end
 
     trainer.Policy, trainer.UniversalMDP, trainer.ReplayBuffer = Actor, Task, Replay
     trainer.actor_objective = regularized

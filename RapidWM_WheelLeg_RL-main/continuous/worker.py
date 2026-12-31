@@ -33,6 +33,8 @@ def live(folder: Path) -> bool:
 def choose(i: int, board: dict) -> tuple[str, Path]:
     # One slot cycles through all objectives. The other favors the current weakest component.
     family = FAMILIES[((i - 3) // 2) % len(FAMILIES)] if i % 2 else board.get("weakest", "spin")
+    if board.get("rubric") == "idle_priority_v2" and (i == 63 or i % 4 == 2):
+        return "hold", Path(board["champion"]["path"])
     if board and i % 4 == 0:
         metrics = board["champion"]["metrics"]
         if min(metrics["lip_down"], metrics["lip_reverse"]) < 6:
@@ -54,6 +56,10 @@ def choose(i: int, board: dict) -> tuple[str, Path]:
 def launch(index: int, board: dict) -> tuple[Path, subprocess.Popen]:
     family, parent = choose(index, board)
     cfg = recipe(index, parent, family)
+    if family == "hold" and board.get("rubric") == "idle_priority_v2":
+        from .search import hold_recipe
+
+        hold_recipe(cfg, index, Path(board["explore"]["hold"]))
     folder = Path(cfg["log_dir"])
     folder.mkdir(exist_ok=False)
     write_json(folder / "recipe.json", cfg)

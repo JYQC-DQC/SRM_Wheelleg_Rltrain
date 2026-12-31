@@ -9,6 +9,26 @@ FAMILIES = ("lip", "spin", "jump", "drive", "hold", "rise", "balance")
 MIXED_DEMOS = ROOT / "teacher_lip_v1/mixed.pt"
 
 
+def hold_recipe(cfg: dict, index: int, teacher: Path) -> None:
+    # Keep full-speed driving clips available. Alternate the drift penalty alone with
+    # an additional action target from the best static specialist, only on neutral flat states.
+    pick = random.Random(321728 + index).choice
+    cfg.update(
+        drift_weight=pick((0.10, 0.18, 0.26)),
+        stop_clips=pick((30, 33, 36)),
+        idle_weight=pick((3.0, 3.8, 4.8)),
+        lr=pick((0.000010, 0.000016, 0.000022)),
+        pi_lr_mult=pick((0.55, 0.75)),
+        retain_actor=8.0,
+        retain_skills=6.0,
+        demo_bc=0.35,
+        action_noise=pick((0.02, 0.03)),
+        reward=dict(w_height=1.0, w_ang_vel_xy=-0.07, w_action_rate=-0.021, w_track_lin=1.45),
+    )
+    if index % 8 != 6 and teacher.is_file() and str(teacher) != cfg["resume"]:
+        cfg.update(hold_teacher=str(teacher), hold_bc=pick((3.0, 6.0, 10.0)))
+
+
 def recipe(index: int, parent: Path, family: str) -> dict:
     rng = random.Random(112931 + index)
     pick = rng.choice
