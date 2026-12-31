@@ -34,7 +34,16 @@ def test_disjoint_trials_and_valid_search():
 def test_selection_rejects_loss_of_a_skill_despite_better_scalar_score():
     x = {k: 0.0 for k in selection.MAX_INCREASE | selection.MIN_GAIN}
     x.update(
-        faults=0, online=25, rise=32, spin_min=11.9, stairs_down=9, lip_up=6, beam=1, stand_jump=0.34, moving_jump=0.41
+        faults=0,
+        online=25,
+        rise=32,
+        spin_min=11.9,
+        stairs_down=9,
+        lip_up=6,
+        beam=1,
+        stand_jump=0.34,
+        moving_jump=0.41,
+        height_time=0.3,
     )
 
     def row(name, **overrides):
@@ -59,6 +68,23 @@ def test_selection_rejects_loss_of_a_skill_despite_better_scalar_score():
         assert selection.select({"D2": old, "new": bad}, "D2")["champion"] == old
     gain = row("gain", lip_down=1)
     assert selection.select({"D2": old, "gain": gain}, "D2")["champion"] == gain
+
+
+def test_lower_drift_beats_fast_height_change_but_not_loss_of_tracking():
+    x = {k: 0.0 for k in selection.MAX_INCREASE | selection.MIN_GAIN}
+    x.update(faults=0, online=25, rise=32, spin_min=11.9, beam=1, low=0.10, nominal=0.06, high=0.08, height_time=0.1)
+    slow = dict(x, height_time=5.0, height_misses=1)
+
+    def total(m):
+        return sum(selection.WEIGHTS[k] * v for k, v in selection.scores(m).items())
+
+    assert 0 < total(x) - total(slow) <= 0.5
+    assert not selection.regressions(slow, x)
+    better = dict(slow, low=0.09, nominal=0.05, high=0.07)
+    assert total(better) > total(x) and not selection.regressions(better, x)
+    assert "height" in selection.regressions(dict(better, height=0.002), x)
+    assert "drift_max" in selection.regressions(dict(x, low=0.106, nominal=0.02), x)
+    assert "drift_mean" in selection.regressions(dict(x, low=0.095, nominal=0.068), x)
 
 
 def test_descent_probe_has_matching_entry_geometry_and_keeps_sign():

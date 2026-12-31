@@ -9,7 +9,9 @@ from .bootstrap import ROOT
 from .evaluate import TESTS
 from .search import FAMILIES
 
-WEIGHTS = dict(drive=21, spin=16, lip=18, jump=18, hold=9, rise=8, balance=10)
+RUBRIC = "idle_priority_v2"
+WEIGHTS = dict(drive=17, spin=14, lip=16, jump=15, hold=24, rise=6, balance=8)
+STATIC = ("low", "nominal", "high")
 # Small engineering bands for continuous metrics. Always compare with D2 as well as the incumbent.
 MAX_INCREASE = dict(
     forward=0.018,
@@ -20,14 +22,13 @@ MAX_INCREASE = dict(
     brake=0.025,
     brake_m=0.025,
     accel=0.04,
-    height_time=0.04,
     spin_error=0.025,
     variable_error=0.02,
     spin_drift=0.008,
     variable_drift=0.008,
-    low=0.02,
-    nominal=0.012,
-    high=0.02,
+    low=0.01,
+    nominal=0.01,
+    high=0.01,
     latency=0.005,
     rise_motion=0.05,
     rise_time=0.10,
@@ -92,7 +93,6 @@ def measure(name: str, path: Path) -> dict:
         + m["landing_failures"]
         + m["brake_misses"]
         + d["falls"]
-        + d["height_misses"]
         + d["accel_misses"]
         + d["brake_misses"]
         + sum(int(v["fell"]) for v in idle.values())
@@ -117,6 +117,7 @@ def measure(name: str, path: Path) -> dict:
         brake_m=m["brake_distance_m"],
         accel=d["accel_time_s"],
         height_time=d["height_time_s"],
+        height_misses=d["height_misses"],
         spin_min=d["spin_min_rad_s"],
         spin_error=d["spin_mae_rad_s"],
         variable_error=d["variable_mae_rad_s"],
@@ -124,8 +125,20 @@ def measure(name: str, path: Path) -> dict:
         variable_drift=d["variable_drift_m"],
         lip_risk=max(t["max_passed_counter_s"] for t in lips),
     )
-    for label, slot in [("nominal", "flat_stand"), ("low", "low"), ("high", "high")]:
-        x[label] = 1.0 if idle[slot]["fell"] else idle[slot]["peak_drift_m"]
+    holds = [row for row in reports["idle"]["scenarios"] if row["goal_mode"] == "constant"]
+    if len(holds) != 3 or {r["name"] for r in holds} != {"flat_stand", "low", "high"}:
+        raise ValueError("Expected three static 15 s holds")
+    for row in holds:
+        label = "nominal" if row["name"] == "flat_stand" else row["name"]
+        hold = row["15s"]
+        x[label] = 1.0 if hold["fell"] else hold["peak_drift_m"]
+        # Allow a slower transition, but never reward a policy for staying at the wrong height.
+        if not hold["fell"]:
+            error = abs(hold["tail_height_m"] - row["height_cmd_m"])
+            if not math.isfinite(error) or error > 0.015:
+                x["faults"] += 1
+    x["drift_mean"] = mean(x[k] for k in STATIC)
+    x["drift_max"] = max(x[k] for k in STATIC)
     for direction in ("up", "down", "reverse"):
         x["stairs_" + direction] = s[direction + "_passed"]
         x["lip_" + direction] = sum(r[direction + "_passed"] for r in lips)
@@ -138,8 +151,12 @@ def scores(x: dict) -> dict:
     def q(key, scale):
         return math.exp(-max(0, x[key]) / scale)
 
+    # Only half a point of the 100-point total depends on height response time.
+    height_response = 0.5 / WEIGHTS["drive"]
     return dict(
-        drive=mean(
+        drive=height_response * q("height_time", 0.6)
+        + (1 - height_response)
+        * mean(
             [
                 q("forward", 0.55),
                 q("reverse", 0.55),
@@ -148,7 +165,6 @@ def scores(x: dict) -> dict:
                 q("brake", 0.65),
                 q("brake_m", 0.6),
                 q("accel", 0.7),
-                q("height_time", 0.6),
             ]
         ),
         spin=mean(
@@ -166,7 +182,7 @@ def scores(x: dict) -> dict:
         jump=mean(
             [min(1, x["beam"] / 3), min(1, x["stand_jump"] / 0.48), min(1, x["moving_jump"] / 0.5), q("latency", 0.3)]
         ),
-        hold=mean([q("nominal", 0.08), q("low", 0.15), q("high", 0.15)]),
+        hold=0.5 * math.exp(-mean(x[k] for k in STATIC) / 0.08) + 0.5 * math.exp(-max(x[k] for k in STATIC) / 0.10),
         rise=0.70 * x["rise"] / 32 + 0.15 * q("rise_motion", 1) + 0.15 * q("rise_time", 2.5),
         balance=0.55 * x["online"] / 28 + 0.45 * q("tilt", 12),
     )
@@ -174,6 +190,10 @@ def scores(x: dict) -> dict:
 
 def regressions(x: dict, old: dict) -> list[str]:
     issues = [k for k, band in MAX_INCREASE.items() if x[k] > old[k] + band]
+    if mean(x[k] for k in STATIC) > mean(old[k] for k in STATIC):
+        issues.append("drift_mean")
+    if max(x[k] for k in STATIC) > max(old[k] for k in STATIC):
+        issues.append("drift_max")
     issues.extend(k for k, delta in MIN_GAIN.items() if x[k] < old[k] + delta)
     if x["faults"] or x["spin_min"] <= 11.5 or x["rise"] != 32 or not x["beam"] or x["online"] < 25:
         issues.append("required")
@@ -199,7 +219,10 @@ def select(rows: dict, previous: str) -> dict:
             champ = r
     # Never publish a specialist as an accepted policy just because it beats one metric.
     parents = {k: max(viable or [base], key=lambda r: r["parts"][k] + 0.005 * r["total"])["path"] for k in FAMILIES}
+    for r in rows.values():
+        r["blocked"] = sorted(set(r["blocked"]) | set(regressions(r["metrics"], champ["metrics"])))
     return dict(
+        rubric=RUBRIC,
         champion=champ,
         explore=parents,
         weakest=min(FAMILIES, key=lambda k: champ["parts"][k]),
