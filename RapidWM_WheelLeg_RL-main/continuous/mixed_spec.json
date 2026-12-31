@@ -1,0 +1,20 @@
+{
+  "tile_size_m": [12.0, 12.0],
+  "rows": 17,
+  "rough": {
+    "noise_range": [0.0, 0.03],
+    "noise_step": 0.005,
+    "downsampled_scale": 0.20,
+    "border_width": 1.0,
+    "horizontal_scale": 0.10,
+    "vertical_scale": 0.005,
+    "slope_threshold": 0.5
+  },
+  "grid": {
+    "grid_bar_count_range": [2, 4],
+    "grid_width_range_m": [0.05, 0.20],
+    "grid_height_range_m": [0.01, 0.03],
+    "grid_bar_length_ratio": 0.95,
+    "ground_thickness_m": 0.05
+  }
+}
