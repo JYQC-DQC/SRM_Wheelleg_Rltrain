@@ -213,6 +213,7 @@ def install(trainer, options: dict, seed: int) -> None:
             from . import hold
 
             hold.install(trainer, args.stop_clips, options["drift_weight"])
+            args.hold_sampling = "three_fixed_nine_stratified"
         if options["retain_skills"]:
             from . import retention
 

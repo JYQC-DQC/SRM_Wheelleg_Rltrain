@@ -21,6 +21,11 @@ def test_static_slots_and_neutral_mask_exclude_other_tasks():
     assert (clips[::6] == 1).all()
     assert torch.allclose(clips[[10, 16, 22], 0, 3], torch.tensor([0.16, 0.2225, 0.28]))
     assert (clips[10:82:6, :, 3].std(dim=1) == 0).all()
+    heights = clips[28:82:6, 0, 3].clone()
+    bins = ((heights - 0.16) * (9 / 0.12)).floor().long()
+    assert torch.equal(bins.sort().values, torch.arange(9))
+    hold.add_holds(lib, 16, 91, (0.1302, 0.3148))
+    assert torch.equal(heights, clips[28:82:6, 0, 3])
     clips[10, 200:203, 0] = 1
     clips[10, 500:, 3] = 0.25
     clips[10, 700, 2] = 2

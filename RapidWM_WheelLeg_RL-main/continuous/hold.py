@@ -11,9 +11,12 @@ def add_holds(lib, count: int, seed: int, bounds: tuple[float, float]) -> None:
     slots = flat[torch.linspace(0, len(flat) - 1, count).round().long()][1:13]
     clips = lib.cmd.view(len(lib.names), 1600, 5)
     low, high = bounds
-    heights = torch.tensor([0.16, (low + high) / 2, 0.28]).repeat(4)
+    standard = torch.tensor([0.16, (low + high) / 2, 0.28])
     g = torch.Generator().manual_seed(seed + 801)
-    heights[3:] += torch.empty(9).uniform_(-0.012, 0.012, generator=g)
+    # Sampling only near the three targets left 19 and 25 cm prone to sustained creep.
+    # Give every subinterval a separate random height without fixing diagnostic test points.
+    fraction = (torch.randperm(9, generator=g) + torch.rand(9, generator=g)) / 9
+    heights = torch.cat((standard, torch.lerp(standard[0], standard[-1], fraction)))
     indices = slots.to(lib.device)
     clips[indices] = 0.0
     clips[indices, :, 3] = heights.clamp(low, high).to(lib.device)[:, None]
