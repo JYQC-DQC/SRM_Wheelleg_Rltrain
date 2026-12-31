@@ -8,6 +8,52 @@ right = import_module(root + "righting_search")
 tracking = import_module(root + "tracking_search")
 leap = import_module(root + "leap_search")
 probe = import_module(root + "tracking_probe")
+transfer = import_module(root + "transfer_search")
+
+
+def test_transfer_population_uses_the_same_parameters_as_individual_exports():
+    torch.manual_seed(19)
+    pi = fb.FeedbackPolicy(
+        22,
+        25,
+        6,
+        feedback=True,
+        terrain_head=True,
+        slip=True,
+        balanced=True,
+        tracking=True,
+        unload=True,
+        recovery=True,
+        leap=True,
+        landing=True,
+    )
+    for k, n in (("obs", 22), ("act", 6), ("goal", 25)):
+        pi.register_buffer("m_" + k + "_perm", torch.arange(n))
+        pi.register_buffer("m_" + k + "_sign", torch.ones(n))
+    h = torch.randn(7, 8, 22) * 0.2
+    g = torch.zeros(7, 25)
+    g[:, 0::5] = torch.tensor([1.0, -1.0, -1.3, -1.7, 0, 2.5, 1.5])[:, None]
+    g[:, 3::5] = 0.24
+    g[-1, 4::5] = 1.0
+    z = torch.randn(7, transfer.D) * 0.1
+    z[0].zero_()
+    projected = transfer.project(pi, z)
+    together = pi.control(h, g, **projected)
+    torch.testing.assert_close(together[0], pi(h, g)[0])
+    for i in range(len(h)):
+        for key, batch in projected.items():
+            getattr(pi, key).copy_(batch[i])
+        torch.testing.assert_close(together[i], pi(h[i : i + 1], g[i : i + 1])[0])
+
+
+def test_joint_routes_keep_flat_braking_and_both_lip_directions_separate():
+    rows = transfer.routes(3521, 5)
+    assert rows == transfer.routes(3521, 5) and rows != transfer.routes(3521, 6)
+    assert len(rows) == transfer.COUNT
+    assert [r["kind"] for r in rows] == ["flat"] * 8 + ["down"] * 12 + ["up"] * 3
+    assert all(r["vx_m_s"] > 0 for r in rows[8:14] + rows[20:])
+    assert all(r["vx_m_s"] < 0 for r in rows[14:20])
+    assert sum(bool(r["turn"]) for r in rows) == 2
 
 
 def test_pose_feedback_is_quiet_at_rest_and_fades_for_jumps():

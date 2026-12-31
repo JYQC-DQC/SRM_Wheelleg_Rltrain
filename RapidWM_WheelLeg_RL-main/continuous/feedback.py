@@ -153,8 +153,8 @@ def reverse_gain(hist, goal, controls):
     demand = ((vx - 0.18) / 0.72).clamp(0, 1) * ((2.65 - vx) / 0.65).clamp(0, 1)
     demand *= (1 - goal[:, 2].abs() / 3).clamp(0, 1) * (1 - 2 * goal[:, 4]).clamp(0, 1)
     folded = leg_posture(hist)
-    weight = ((controls[1] - folded) / controls[2]).clamp(0, 1)
-    return (controls[0] * demand * weight)[:, None]
+    weight = ((controls[..., 1] - folded) / controls[..., 2]).clamp(0, 1)
+    return (controls[..., 0] * demand * weight)[:, None]
 
 
 def tracking_features(hist, goal):
@@ -338,6 +338,9 @@ class FeedbackPolicy(network.Policy):
             self.register_buffer("launch", torch.zeros(3 * LEAP_FEATURES))
 
     def forward(self, obs_hist, goal, amp_dtype=None):
+        return self.control(obs_hist, goal, amp_dtype)
+
+    def control(self, obs_hist, goal, amp_dtype=None, *, travel=None, response=None, controls=None, blend=None):
         if not self.feedback:
             return super().forward(obs_hist, goal, amp_dtype)
         h = obs_hist.reshape(-1, 8, 22)
@@ -350,12 +353,13 @@ class FeedbackPolicy(network.Policy):
         base = steady_action(h, goal, base, self.steady)
         before = base
         if self.terrain_head:
-            params = torch.where((goal[:, :1] < 0), self.travel[1], self.travel[0])
+            table = self.travel if travel is None else travel
+            params = torch.where((goal[:, :1] < 0), table[..., 1, :], table[..., 0, :])
             base = terrain_action(h, goal, base, params)
         if self.slip:
             core = base.clamp(-6.8, 6.8)
             residual = self.adapter(slip_context(h, goal, core))
-            gain = reverse_gain(h, goal, self.controls)
+            gain = reverse_gain(h, goal, self.controls if controls is None else controls)
             if self.balanced:
                 # Match the same sagittal mirror used by the H7 decoder. Suppress
                 # a drift in yaw on the flat exit after the last obstacle.
@@ -367,14 +371,15 @@ class FeedbackPolicy(network.Policy):
                     )
                 )
                 corrected = mirror[..., self.m_act_perm] * self.m_act_sign
-                residual = residual + self.blend[0] * (corrected - residual)
+                profile = self.blend[None] if blend is None else blend
+                residual = residual + profile[:, 0:1] * (corrected - residual)
                 speed = -goal[:, :1]
-                extra = (1 - (speed - self.blend[1]).relu() / self.blend[2]).clamp(0, 1)
+                extra = (1 - (speed - profile[:, 1:2]).relu() / profile[:, 2:3]).clamp(0, 1)
                 stress = terrain_features(h, goal, core)[0][:, None]
-                gain = gain * extra * (1 - self.blend[3] * (1 - stress))
+                gain = gain * extra * (1 - profile[:, 3:4] * (1 - stress))
             base = core + residual * gain
         if self.tracking:
-            base = tracking_action(h, goal, base, self.response)
+            base = tracking_action(h, goal, base, self.response if response is None else response)
         if self.unload:
             # Do not reapply a driving correction while the tucked policy is unloading.
             fold = leg_posture(h)
