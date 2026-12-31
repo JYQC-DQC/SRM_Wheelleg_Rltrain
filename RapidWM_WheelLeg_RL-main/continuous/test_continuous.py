@@ -130,6 +130,21 @@ def test_replay_keeps_uniform_slice_and_both_world_x_directions():
     assert (down[2::6, :, 0] == 1.5).all() and (reverse[2::6, :, 0] == -1.5).all()
 
 
+def test_descent_edge_band_preserves_braking_yaw_and_nominal_commands():
+    raw = adapt.stairs.commands(12)
+    base = adapt.descent_commands(raw.clone()).view(3, 24, -1, 5)
+    extra = adapt.descent_commands(raw.clone(), edge_band=True).view_as(base)
+    assert torch.equal(base[0], extra[0])
+    assert torch.equal(base[..., [1, 2, 4]], extra[..., [1, 2, 4]])
+    keep = torch.arange(24) % 6 != 3
+    assert torch.equal(base[:, keep], extra[:, keep])
+    assert torch.equal(base[:, ::4], extra[:, ::4])
+    assert torch.equal(base[:, 2::6], extra[:, 2::6])
+    assert (extra[1, 3, :, 0] == 1.0).all() and (extra[1, 3, :, 3] == 0.30).all()
+    assert (extra[2, 3, :, 0] == -2.0).all() and (extra[2, 3, :, 3] == 0.24).all()
+    assert (extra[1:, 3::6, :, 3] >= 0.24).all() and (extra[1:, 3::6, :, 3] <= 0.30).all()
+
+
 def test_crouch_duration_mixture_keeps_total_length_and_native_examples():
     cmd = adapt.reference.command
     original = cmd.inject_jump_pulse

@@ -18,19 +18,29 @@ def both_directions(state: torch.Tensor, batch: int, quota: int, *, flight: bool
     return torch.cat((torch.arange(n, device=x.device), n + priority.topk(quota, sorted=False).indices))
 
 
-def descent_commands(clips: torch.Tensor) -> torch.Tensor:
+def descent_commands(clips: torch.Tensor, *, edge_band: bool = False) -> torch.Tensor:
     clips = clips.view(3, stairs.PER_DIRECTION, -1, 5)
     # Include slower forward drop-offs and the actual test command in addition to the full fast pool.
     clips[1, ::3, :, 0] *= 0.70
     for i in (1, 2):
         clips[i, 2::6, :, 0] = 1.5 if i == 1 else -1.5
         clips[i, 2::6, :, 3] = 0.24
+    if edge_band:
+        # The 90-case probe found forward completions near 1 m/s at 30 cm.
+        # Reverse made most progress near -2 m/s. Keep the stops and standard ±1.5 clips.
+        forward = [(1.0, 0.30), (1.05, 0.295), (1.0, 0.30), (1.12, 0.285)]
+        reverse = [(-2.0, 0.24), (-1.95, 0.25), (-2.0, 0.30), (-1.90, 0.28)]
+        for direction, pairs in enumerate((forward, reverse), 1):
+            for slot, (vx, height) in enumerate(pairs):
+                segment = clips[direction, 3 + 6 * slot]
+                segment[:, 0] = vx
+                segment[:, 3] = height
     return clips.flatten(0, 1)
 
 
-def install_descent() -> None:
+def install_descent(*, edge_band: bool = False) -> None:
     original = stairs.commands
-    stairs.commands = lambda seed: descent_commands(original(seed))
+    stairs.commands = lambda seed: descent_commands(original(seed), edge_band=edge_band)
     focus.indices = both_directions
 
 

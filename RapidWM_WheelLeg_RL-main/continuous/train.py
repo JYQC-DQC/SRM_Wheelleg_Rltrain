@@ -188,7 +188,9 @@ def install(trainer, options: dict, seed: int) -> None:
         from . import adapt
 
         if options["descent"]:
-            adapt.install_descent()
+            # Separate cohorts without changing the live scheduler or any evaluation commands.
+            options["descent_edge_band"] = seed % 2 == 0
+            adapt.install_descent(edge_band=options["descent_edge_band"])
         if options["min_crouch"] < 10:
             adapt.install_crouch(seed, options["min_crouch"])
     original = trainer.train
