@@ -68,6 +68,7 @@ DEFAULTS = dict(
     retain_actor=4.5,
 )
 EXTRAS = dict(
+    retain_skills=0.0,
     descent=False,
     min_crouch=10,
     drive=False,
@@ -111,6 +112,8 @@ def prepare(recipe: dict) -> tuple[list[str], dict]:
         raise ValueError("Warmup and replay must cover the WM window and observation history")
     if not 8 <= cfg["min_crouch"] <= 10 or (cfg["descent"] and not cfg["lip"]):
         raise ValueError("Expected 8-10 crouch ticks and the lip terrain for descent drills")
+    if cfg["retain_skills"] and not cfg["lip"]:
+        raise ValueError("Skill retention requires the 21 cm lip command table")
     if cfg["stair_profile"] not in ("coverage", "native", "edge", "lift"):
         raise ValueError("Unknown stair profile")
     if cfg["focus"] == 0:
@@ -197,6 +200,10 @@ def install(trainer, options: dict, seed: int) -> None:
                     return out + extra
 
             trainer.UniversalMDP = JumpMDP
+        if options["retain_skills"]:
+            from . import retention
+
+            retention.install(trainer, wm.evaluation, args, options["retain_skills"])
         args.continuous = options
         return original(args)
 

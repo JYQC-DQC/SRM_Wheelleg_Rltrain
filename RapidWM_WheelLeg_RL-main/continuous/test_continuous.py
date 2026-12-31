@@ -12,6 +12,7 @@ train = import_module(module + ".train")
 worker = import_module(module + ".worker")
 probe = import_module(module + ".descent_probe")
 adapt = import_module(module + ".adapt")
+retention = import_module(module + ".retention")
 
 
 def test_disjoint_trials_and_valid_search():
@@ -117,3 +118,34 @@ def test_crouch_duration_mixture_keeps_total_length_and_native_examples():
     finally:
         cmd.inject_jump_pulse = original
     assert lengths == {8, 9, 10}
+
+
+def test_retention_masks_only_existing_stair_skills_and_current_jump():
+    commands = import_module("shu_train.world_model.j001").OnlineCommands
+    n = retention.stairs.PER_DIRECTION
+    clips = torch.zeros(3 * n + 2, 120, 5)
+    clips[0, 10:30, 4] = 0.5
+    cmd = commands(clips.flatten(0, 1), [120] * len(clips))
+    cmd.stair_start = 1
+    frames = cmd.clip_start[[0, 0, 1, 1 + n, 1 + 2 * n, 1 + n, 1 + 2 * n, 1 + 3 * n]] + 20
+    frames[1] += 80
+    pos = torch.zeros(len(frames), 3)
+    pos[2:5, 1] = retention._LIP.y
+    pos[5:7, 1] = retention._LIP.y - 5
+    stair, jump = retention.masks(cmd, frames, pos)
+    assert stair.tolist() == [False, False, True, False, False, True, True, False]
+    assert jump.tolist() == [True, False, False, False, False, False, False, False]
+    action = torch.ones(len(frames), 6, requires_grad=True)
+    baseline = torch.zeros_like(action)
+    assert retention.penalty(action, baseline, stair & jump).item() == 0
+    retention.penalty(action, baseline, stair).backward()
+    assert torch.equal(action.grad.abs().sum(-1) > 0, stair)
+
+
+def test_regularized_search_preserves_control_groups():
+    for index in (31, 32, 33, 34):
+        cfg = search.recipe(index, Path("actor.pt"), "lip")
+        _, opts = train.prepare(cfg)
+        assert (opts["retain_skills"] > 0) == (index in (32, 33))
+        if opts["retain_skills"]:
+            assert cfg["lr"] * cfg["pi_lr_mult"] < 0.00002

@@ -101,4 +101,15 @@ def recipe(index: int, parent: Path, family: str) -> dict:
         )
     elif family != "balance":
         raise ValueError(family)
+    # Full sweeps often improve drift while losing previously successful stairs. Pair them
+    # with smaller actor updates and D2 rehearsal without changing the nine acceptance suites.
+    if index >= 31 and index % 4 in (0, 1):
+        recipe.update(
+            retain_skills=pick((3.0, 6.0, 9.0)),
+            lr=pick((0.000012, 0.000018, 0.000024)),
+            pi_lr_mult=pick((0.45, 0.65, 0.8)),
+            demo_bc=pick((0.25, 0.45)),
+            retain_actor=pick((6.0, 8.0)),
+            action_noise=pick((0.03, 0.04)),
+        )
     return recipe
