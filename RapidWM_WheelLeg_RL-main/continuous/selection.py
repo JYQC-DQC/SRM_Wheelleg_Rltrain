@@ -1,12 +1,11 @@
 """Rank only complete, matched cloud trials. Keep exploration parents distinct from the accepted actor."""
 
-import json
 import math
 from pathlib import Path
 from statistics import mean
 
 from .bootstrap import ROOT
-from .evaluate import TESTS
+from .evaluate import GUIDE_RULE, REPORTS, TESTS, read_report
 from .search import FAMILIES
 
 RUBRIC = "idle_priority_v2"
@@ -51,9 +50,9 @@ MIN_GAIN = dict(
 
 
 def measure(name: str, path: Path) -> dict:
-    reports = {key: json.loads((ROOT / "reports" / name / f"{key}.json").read_text()) for key in TESTS}
-    if any(r["ckpt"] != str(path) for r in reports.values()):
-        raise ValueError("Mixed model reports")
+    reports = {key: read_report(ROOT / REPORTS / name / f"{key}.json", path, key) for key in TESTS}
+    if any(r is None for r in reports.values()):
+        raise ValueError("Incomplete or mismatched guide reports")
     m, d, s, rise = [reports[k]["summary"] for k in ("metrics", "drive", "stairs", "rise")]
     online, tunnel = reports["online"], reports["tunnel"]
     if (m["cases"], m["jump_count"], d["cases"], s["cases"], rise["cases"], online["num_scenarios"]) != (
@@ -203,7 +202,8 @@ def regressions(x: dict, old: dict) -> list[str]:
 def candidate(name: str, path: Path) -> dict:
     x = measure(name, path)
     parts = scores(x)
-    return dict(name=name, path=str(path), metrics=x, parts=parts, total=sum(WEIGHTS[k] * parts[k] for k in FAMILIES))
+    total = sum(WEIGHTS[k] * parts[k] for k in FAMILIES)
+    return dict(name=name, path=str(path), guide_rule=GUIDE_RULE, metrics=x, parts=parts, total=total)
 
 
 def select(rows: dict, previous: str) -> dict:
@@ -223,6 +223,7 @@ def select(rows: dict, previous: str) -> dict:
         r["blocked"] = sorted(set(r["blocked"]) | set(regressions(r["metrics"], champ["metrics"])))
     return dict(
         rubric=RUBRIC,
+        guide_rule=GUIDE_RULE,
         champion=champ,
         explore=parents,
         weakest=min(FAMILIES, key=lambda k: champ["parts"][k]),

@@ -1,6 +1,7 @@
 """Run independent online J001 tests on cloud CPUs and publish only complete per-suite reports."""
 
 import json
+import math
 import os
 import subprocess
 import sys
@@ -11,6 +12,9 @@ from .bootstrap import ROOT, V5
 
 MODULE = "RapidWM_WheelLeg_RL-main.continuous"
 WM = "shu_train.world_model"
+GUIDE_RULE = "guide_v1"
+REPORTS = "reports_" + GUIDE_RULE
+COUNTS = dict(metrics=22, tunnel=25, rise=32, online=28, lip=9, lip_extra=9, stairs=30, idle=11, drive=24)
 TESTS = {
     "metrics": [WM + ".metrics"],
     "tunnel": [WM + ".tunnel_eval", "--vx", "2.5"],
@@ -25,14 +29,45 @@ TESTS = {
 BASELINES = {name: V5 / name / "ckpt_iter_600.pt" for name in ("D2", "C2")}
 
 
+def read_report(file: Path, path: Path, suite: str) -> dict | None:
+    """Only reuse an atomic result from this checkpoint and the full guide-enabled suite."""
+    try:
+        data = json.loads(file.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return None
+    if not isinstance(data, dict) or data.get("ckpt") != str(path) or data.get("guide_rule") != GUIDE_RULE:
+        return None
+    guide = data.get("guide_summary")
+    rows = data.get("scenarios")
+    count = COUNTS[suite]
+    if not isinstance(guide, dict) or guide.get("cases") != count:
+        return None
+    indices = guide.get("terminated_indices")
+    if not isinstance(indices, list) or any(type(i) is not int or not 0 <= i < count for i in indices):
+        return None
+    if guide.get("terminations") != len(indices) or len(set(indices)) != len(indices):
+        return None
+    contacts = guide.get("contact_cases")
+    if type(contacts) is not int or not len(indices) <= contacts <= count:
+        return None
+    for key in ("max_counter_s", "max_force_n"):
+        value = guide.get(key)
+        if not isinstance(value, (float, int)) or not math.isfinite(value) or value < 0:
+            return None
+    if not isinstance(rows, (list, dict)) or len(rows) != count:
+        return None
+    return data
+
+
 def test_one(name: str, path: Path, suite: str) -> None:
-    folder = ROOT / "reports" / name
+    folder = ROOT / REPORTS / name
     folder.mkdir(exist_ok=True, parents=True)
     out = folder / (suite + ".json")
-    if out.exists() and json.loads(out.read_text())["ckpt"] == str(path):
+    if read_report(out, path, suite) is not None:
         return
-    tmp = out.with_suffix(".tmp")
-    command = [sys.executable, "-B", "-m", *TESTS[suite], "--ckpt", str(path), "--out_json", str(tmp)]
+    tmp = out.with_suffix(f".{os.getpid()}.tmp")
+    command = [sys.executable, "-B", "-m", MODULE + ".checked_eval", *TESTS[suite]]
+    command.extend(["--ckpt", str(path), "--out_json", str(tmp)])
     with out.with_suffix(".log").open("w") as log:
         subprocess.run(
             command,
@@ -42,8 +77,8 @@ def test_one(name: str, path: Path, suite: str) -> None:
             check=True,
             env=dict(os.environ, CUDA_VISIBLE_DEVICES="", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1"),
         )
-    if json.loads(tmp.read_text())["ckpt"] != str(path):
-        raise ValueError(f"Wrong model for {name}/{suite}")
+    if read_report(tmp, path, suite) is None:
+        raise ValueError(f"Missing or mismatched guide evaluation for {name}/{suite}")
     tmp.replace(out)
 
 

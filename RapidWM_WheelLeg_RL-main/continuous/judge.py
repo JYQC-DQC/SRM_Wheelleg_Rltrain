@@ -9,7 +9,7 @@ import traceback
 from pathlib import Path
 
 from .bootstrap import ROOT, V5
-from .evaluate import TESTS, evaluate, initial
+from .evaluate import GUIDE_RULE, REPORTS, TESTS, evaluate, initial, read_report
 from .selection import candidate, select
 from .worker import live, write_json
 
@@ -48,14 +48,33 @@ def finite(path: Path) -> bool:
     )
 
 
-def publish(rows: dict, previous: str) -> str:
-    if "D2" not in rows:
-        raise ValueError("Missing D2 reference")
-    board = select(rows, previous if previous in rows else "D2")
-    board["time"] = time.time()
-    write_json(ROOT / "scores.json", rows)
-    write_json(ROOT / "board.json", board)
+def priority(name: str, previous: str) -> tuple:
+    # Recompute before each dispatch so a large legacy queue cannot delay new training results.
+    if name in {"D2", previous}:
+        return (4 if name == "D2" else 3, name)
+    if name.startswith("trial_"):
+        marker = ROOT / name / "guide_rule"
+        current = marker.is_file() and marker.read_text().strip() == GUIDE_RULE
+        return (2 if current else 1, int(name.removeprefix("trial_")))
+    return (0, name)
+
+
+def publish(rows: dict, previous: str) -> str | None:
+    if not {"D2", previous} <= rows.keys() or any(r.get("guide_rule") != GUIDE_RULE for r in rows.values()):
+        raise ValueError("Missing references or mixed guide rules")
+    board = select(rows, previous)
+    if board["champion"]["blocked"]:
+        return None
     winner = board["champion"]["name"]
+    target, scores = ROOT / "board.json", ROOT / "scores.json"
+    if target.is_file() and scores.is_file():
+        old = json.loads(target.read_text())
+        old.pop("time", None)
+        if old == board and json.loads(scores.read_text()) == rows:
+            return winner
+    board["time"] = time.time()
+    write_json(scores, rows)
+    write_json(target, board)
     if winner != previous:
         with (ROOT / "promotions.jsonl").open("a") as log:
             print(json.dumps(dict(time=board["time"], previous=previous, winner=board["champion"])), file=log)
@@ -100,6 +119,7 @@ def run() -> None:
     prev = json.loads(board.read_text())["champion"]["name"] if board.is_file() else "D2"
     rows = {}
     retry = {}
+    blocked = []
     while not (ROOT / "STOP").exists():
         jobs = checkpoints()
         pending = {}
@@ -107,7 +127,7 @@ def run() -> None:
         for name, path in jobs.items():
             if name in rows or retry.get(name, 0) > time.time():
                 continue
-            if not all((ROOT / "reports" / name / (key + ".json")).is_file() for key in TESTS):
+            if any(read_report(ROOT / REPORTS / name / f"{key}.json", path, key) is None for key in TESTS):
                 pending[name] = path
                 continue
             try:
@@ -118,16 +138,25 @@ def run() -> None:
             except (KeyError, ValueError, RuntimeError, OSError, EOFError):
                 traceback.print_exc()
                 retry[name] = time.time() + 1800
-        if changed and "D2" in rows:
-            prev = publish(rows, prev)
-            maintain(rows)
-            rows = {k: r for k, r in rows.items() if Path(r["path"]).is_file()}
+        waiting = sorted({"D2", prev} - rows.keys())
+        if changed and not waiting:
+            winner = publish(rows, prev)
+            if winner is None:
+                blocked = rows[prev]["blocked"]
+            else:
+                prev, blocked = winner, []
+                maintain(rows)
+                rows = {k: r for k, r in rows.items() if Path(r["path"]).is_file()}
+        queue = sorted(pending, key=lambda name: priority(name, prev), reverse=True)
         write_json(
             ROOT / "judge_status.json",
             dict(
                 time=time.time(),
                 pid=os.getpid(),
-                pending=list(pending),
+                guide_rule=GUIDE_RULE,
+                waiting_for=waiting,
+                blocked=blocked,
+                pending=queue,
                 retry=[k for k, t in retry.items() if t > time.time()],
                 ranked=len(rows),
             ),
@@ -144,7 +173,7 @@ def run() -> None:
         if not pending:
             time.sleep(10)
             continue
-        name = next(iter(pending))
+        name = queue[0]
         errors = evaluate({name: pending[name]})
         if errors:
             retry[name] = time.time() + 300

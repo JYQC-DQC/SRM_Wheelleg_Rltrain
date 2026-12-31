@@ -8,7 +8,7 @@ from pathlib import Path
 import torch
 
 from .bootstrap import ROOT, V5
-from .evaluate import evaluate
+from .evaluate import GUIDE_RULE, REPORTS, evaluate, read_report
 from .selection import MAX_INCREASE, STATIC
 
 # Both 63 and 66 started from 53. Try the two sides of the flat-accuracy / stair trade-off.
@@ -61,7 +61,11 @@ def make(scores: dict, left: int | str, right: int, percent: int) -> tuple[str, 
 
 def shortlist(name: str, ref: dict, champ: dict) -> list[str]:
     def read(k):
-        return json.loads((ROOT / "reports" / name / (k + ".json")).read_text())
+        path = ROOT / "blends" / name / "actor.pt"
+        report = read_report(ROOT / REPORTS / name / f"{k}.json", path, k)
+        if report is None:
+            raise ValueError(f"Missing guide screen for {name}/{k}")
+        return report
 
     metrics = read("metrics")["summary"]
     lips = [read(k)["summary"] for k in ("lip", "lip_extra")]
@@ -98,7 +102,10 @@ def run(pairs: tuple = PAIRS) -> None:
         raise SystemExit("Cloud workspace only")
     torch.set_num_threads(1)
     scores = json.loads((ROOT / "scores.json").read_text())
-    champion = json.loads((ROOT / "board.json").read_text())["champion"]["metrics"]
+    board = json.loads((ROOT / "board.json").read_text())
+    if board.get("guide_rule") != GUIDE_RULE or scores["D2"].get("guide_rule") != GUIDE_RULE:
+        raise SystemExit("Wait for the guide-enabled reference and champion")
+    champion = board["champion"]["metrics"]
     for pair in pairs:
         if (ROOT / "STOP").exists():
             break
@@ -112,7 +119,7 @@ def run(pairs: tuple = PAIRS) -> None:
         if not issues and evaluate({name: path}, jobs=4):
             continue
         tmp = marker.with_suffix(".tmp")
-        tmp.write_text(json.dumps(dict(rejected=issues, complete=not issues)))
+        tmp.write_text(json.dumps(dict(guide_rule=GUIDE_RULE, rejected=issues, complete=not issues)))
         tmp.replace(marker)
 
 
