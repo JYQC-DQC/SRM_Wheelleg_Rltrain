@@ -1,6 +1,8 @@
 # 1129 RapidWM 云端持续训练
 
-所有新增源码位于 WorldModel 分支的 RapidWM_WheelLeg_RL-main/continuous。只读引用 SHU-Train 内的 1129 几何、辨识、观测、执行器和已有世界模型接口。训练、仿真、权重和完整报告均留在原 L40 实例。本机只做代码维护和读取摘要。禁止将密码、私钥或访问令牌写入代码、日志或 Git。
+所有新增源码位于 WorldModel 分支的 RapidWM_WheelLeg_RL-main/continuous。只读引用 SHU-Train 内的 1129 几何、辨识、观测、执行器和已有世界模型接口。训练和评测均在原 L40 实例运行，训练权重和完整报告留在云端。定时检查只读取汇总和必要诊断。禁止将密码、私钥或访问令牌写入代码、日志或 Git。
+
+用户要求打开 Sim2Sim 时，在本机运行 MuJoCo 和 ONNX 推理。只按需取指定版本的 policy.onnx 和隧道按键时机摘要，保存在 RapidWM_WheelLeg_RL-main/outputs/sim2sim/ 对应版本目录。未指定版本时选云端 board.json 的 champion。使用 shu_train.world_model.play 的 Player，明确指定 shu_j001_1129。定时任务不自动下载策略或打开窗口。
 
 ## 运行位置与状态
 
