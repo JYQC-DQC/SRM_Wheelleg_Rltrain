@@ -49,10 +49,7 @@ def scenarios(seed: int):
     return rows
 
 
-def setup(ev, cfg, rows, steps):
-    model = mujoco.MjModel.from_xml_path(ev.compile_robot_xml(cfg))
-    topo = ev.RobotTopology.from_mj_model(model, cfg)
-    table = j001.asset.make_reset_table(model, cfg, topo)
+def course():
     old = lip.stairs.COURSES
     try:
         lip.stairs.COURSES = (lip._LIP,)
@@ -62,6 +59,15 @@ def setup(ev, cfg, rows, steps):
     geo = lip.stairs.geo
     for h in (0.14, 0.20, 0.26):
         boxes += (geo.StepPlateau(f"curb_{round(100 * h)}", 0.075, -70 - 25 * h, 0.075, 1.20, h, "0.53 0.32 0.22 1"),)
+    return boxes
+
+
+def setup(ev, cfg, rows, steps):
+    model = mujoco.MjModel.from_xml_path(ev.compile_robot_xml(cfg))
+    topo = ev.RobotTopology.from_mj_model(model, cfg)
+    table = j001.asset.make_reset_table(model, cfg, topo)
+    geo = lip.stairs.geo
+    boxes = course()
     terrain = geo.ArenaTerrain(boxes, "cpu", probe_offsets=geo._ALL_PROBES_9, terrain_mode="all")
     path = ev.compile_robot_xml(cfg, extra_worldbody_xml=geo.plateaus_to_xml_snippet(boxes), extra_tag="carry_v1")
     clips = torch.zeros(len(rows), steps + 6, 5)

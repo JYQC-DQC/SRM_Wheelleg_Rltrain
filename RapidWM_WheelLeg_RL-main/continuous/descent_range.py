@@ -74,6 +74,7 @@ class Flight(Rollouts):
     def __init__(self, ev, pi, cfg, rows, steps=800, nparams=1):
         self.rows = rows
         self.steps = steps
+        self.lane_mask = torch.tensor([r.get("kind") != "flat" for r in rows], device=DEVICE)
         env = gpu_plant(ev, cfg, len(rows), steps, lip_boxes(), [r["spawn"] for r in rows])
         super().__init__(pi, env, nparams)
         self.goal.view(-1, 5, 5)[:, :, 0] = self.goal.new_tensor([r["vx_m_s"] for r in rows])[:, None]
@@ -124,7 +125,7 @@ class Flight(Rollouts):
         side = (wheels[:, :, 1] - lip._LIP.y).abs().amax(1)
         progress = ((rear + lip._LIP.end) / (lip._LIP.end + 0.10)).clamp(0, 1)
         live = ~self.was_failed
-        self.left_lane.logical_or_(live & (side > 1.8))
+        self.left_lane.logical_or_(live & self.lane_mask & (side > 1.8))
         self.failed.logical_or_(self.left_lane)
         p, R, v, w = env.state()[:4]
         tilt = R[:, 2, 2].clamp(-1, 1).acos().rad2deg()
