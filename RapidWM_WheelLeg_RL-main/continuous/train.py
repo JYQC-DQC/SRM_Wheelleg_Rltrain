@@ -68,6 +68,7 @@ DEFAULTS = dict(
     retain_actor=4.5,
 )
 EXTRAS = dict(
+    moving_recovery=0.0,
     rough_share=0.05,
     grid_share=0.10,
     drift_weight=0.0,
@@ -124,6 +125,8 @@ def prepare(recipe: dict) -> tuple[list[str], dict]:
         raise ValueError("Skill retention requires the 21 cm lip command table")
     if cfg["drift_weight"] and not 13 <= cfg["stop_clips"] <= 50:
         raise ValueError("Steady holds require at least 13 stop clips including the rise reference")
+    if cfg["moving_recovery"] and not (cfg["rise_guide"] and cfg["stop_clips"]):
+        raise ValueError("Recovery training requires the J001 release library")
     if bool(cfg["hold_bc"]) != bool(cfg["hold_teacher"]) or (
         cfg["hold_bc"] and not (cfg["retain_skills"] and cfg["drift_weight"])
     ):
@@ -225,6 +228,10 @@ def install(trainer, options: dict, seed: int) -> None:
             from . import retention
 
             retention.install(trainer, wm.evaluation, args, options)
+        if options["moving_recovery"]:
+            from . import moving_rise
+
+            moving_rise.install(trainer, wm.evaluation, args, options["moving_recovery"])
         args.continuous = options
         return original(args)
 
