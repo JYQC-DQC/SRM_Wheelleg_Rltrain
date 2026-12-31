@@ -7,11 +7,12 @@ from pathlib import Path
 
 
 def main() -> None:
-    from . import guide
+    from . import feedback, guide
 
     sys.argv = sys.argv[1:]
     output = Path(sys.argv[sys.argv.index("--out_json") + 1])
     guide.install()
+    feedback.install()
     runpy.run_module(sys.argv[0], run_name="__main__", alter_sys=True)
     data = json.loads(output.read_text(encoding="utf-8"))
     data.update(guide_rule=guide.RULE, guide_summary=guide.summary())
