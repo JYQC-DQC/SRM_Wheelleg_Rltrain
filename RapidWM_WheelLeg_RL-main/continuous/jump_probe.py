@@ -9,14 +9,19 @@ import torch
 
 from shu_train.world_model import metrics, reference, tunnel_eval
 
+from . import guide
+
 
 def evaluate(ckpt: Path, steps: int) -> dict:
+    guide.install()
     # Reallocate the removed crouch ticks to the landing tail. The causal pulse still spans 90 actions.
     original = reference.command.inject_jump_pulse
     reference.command.inject_jump_pulse = partial(original, crouch_steps=steps, land_steps=29 - steps)
     try:
         flat = metrics.evaluate(ckpt)
+        flat.update(guide_rule=guide.RULE, guide_summary=guide.summary())
         beam = tunnel_eval.evaluate(ckpt, 2.5)
+        beam.update(guide_rule=guide.RULE, guide_summary=guide.summary())
     finally:
         reference.command.inject_jump_pulse = original
     m = flat["summary"]

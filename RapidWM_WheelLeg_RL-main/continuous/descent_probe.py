@@ -44,11 +44,15 @@ def evaluate(ckpt: Path) -> dict:
 
 
 if __name__ == "__main__":
+    from . import guide
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ckpt", type=Path, required=True)
     parser.add_argument("--out_json", type=Path, required=True)
     args = parser.parse_args()
     torch.set_num_threads(1)
+    guide.install()
     result = evaluate(args.ckpt)
+    result.update(guide_rule=guide.RULE, guide_summary=guide.summary())
     args.out_json.write_text(json.dumps(result, allow_nan=False))
     print("passed", result["summary"]["passed"], {k: v["passed"] for k, v in result["groups"].items() if v["passed"]})
