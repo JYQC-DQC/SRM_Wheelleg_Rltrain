@@ -1,8 +1,38 @@
 # 1129 RapidWM 云端持续训练
 
-所有新增源码位于 WorldModel 分支的 RapidWM_WheelLeg_RL-main/continuous。只读引用 SHU-Train 内的 1129 几何、辨识、观测、执行器和已有世界模型接口。训练和评测均在原 L40 实例运行，训练权重和完整报告留在云端。定时检查只读取汇总和必要诊断。禁止将密码、私钥或访问令牌写入代码、日志或 Git。
+所有新增源码位于 WorldModel 分支的 RapidWM_WheelLeg_RL-main/continuous。只读引用 SHU-Train 内的 1129 几何、辨识、观测、执行器和已有世界模型接口。训练和评测均在原 L40 实例运行，训练权重和完整报告留在云端。当前由持续会话跟进，旧的定时任务已删除。检查时只读取汇总和必要诊断。禁止将密码、私钥或访问令牌写入代码、日志或 Git。
 
-用户要求打开 Sim2Sim 时，在本机运行 MuJoCo 和 ONNX 推理。只按需取指定版本的 policy.onnx 和隧道按键时机摘要，保存在 RapidWM_WheelLeg_RL-main/outputs/sim2sim/ 对应版本目录。未指定版本时选云端 board.json 的 champion。使用 shu_train.world_model.play 的 Player，明确指定 shu_j001_1129。定时任务不自动下载策略或打开窗口。
+仅在用户要求打开 Sim2Sim 时，在本机运行 MuJoCo 和 ONNX 推理。只按需取指定版本的 policy.onnx 和隧道按键时机摘要，保存在 RapidWM_WheelLeg_RL-main/outputs/sim2sim/ 对应版本目录。未指定版本时优先核对云端 `$V/refine/practical.json` 的 recommended 和 `$V/exports/<版本>/export_parity.json`。若无合格的导出候选，再查 `$V/board.json` 的 champion。使用 shu_train.world_model.play 的 Player，明确指定 shu_j001_1129。持续训练期间不自动下载策略或打开窗口。
+
+## 当前实操复核和选模
+
+原 `board.json` 仅用于继续训练 H7 及重放旧分数。新版保留 RapidWM 的历史观测、因果指令和六个动作，在同一个策略内加入[本体反馈](feedback.py)。闭环搜索只改变部分参数，伺服参数、机器人惯量、碰撞体、跳跃脉冲和终止标准保持原值。策略看不到地形类别、梁位置、距离或未来按键。后退楼梯的动作参考来自训练期的 [P1 蒸馏](reverse_fit.py)。[速度和地形联合优化](transfer_search.py)在同一轮检查换向制动、上行、正下和倒下。[事故重放](incident_bank.py)保留最近动作、执行器状态和观测，起身训练只用 `carry_*.pt`。
+
+1. 每个 `ctrl_*` 权重存于 `$V/refine/models/<版本>/actor.pt`。[复核脚本](refine.py)在 `$V/reports_guide_v1/<版本>/` 生成原十套报告。[专项导出](release.py)包含所有附加层，用实测和随机输入对拍 PyTorch、ONNX 和 C99。不要用仅了解 H7 主干的导出入口处理这些模型。
+2. [连续操控](handling.py)测 13 档静止、6 组换向转弯、6 组自转刹停、6 组连续跳和再行驶。另用新的站高和训练观测噪声幅值的 25% 复测。15 秒静止看最大偏移、往返范围、末端速度、角速度变化和高度扰动，约 4 cm 内的缓慢往返不会因为累计路程长被淘汰。[不自动复位测试](continuation.py)分别记录第一次失误与后续能否抬起、恢复跟踪，重摔后重新站起仍计原始失败。
+3. [隧道测量](tunnel_window.py)在原 30 cm 高、35 cm 长横梁与 80 cm 净宽通道上，每 10 ms 改一次按键。要求不碰梁、不擦栏、首次落地只有主轮接触且整车已过梁，随后持续 150 ms 双轮落稳。窗口宽度取最长连续成功段的两个端点之差。另以车体中心距横梁前缘的距离模拟操作手，每隔 3 cm 测 10 组起步距离、横向偏移、入射角、站高和观测噪声，分别报告每点 10/10 和至少 9/10 的连续区间。距离仅用来决定发出按键的时刻。
+4. [凸沿范围](descent_range.py)在站高指令 28 cm 下，每个方向从 0.8 至 1.4 m/s 每隔 0.1 m/s 各测 10 个起始位置与角度。统计完整通过数，并单列倾角不超过 40°、未碰云台的通过数。固定 24 cm、1.5 m/s 测试持续保留。测过的范围仅代表仿真中这些离散速度与起点。
+5. [实操榜](practical.py)只比较完成同一套复核的云端导出。保留专项参考和原十套分数。实操评分把隧道有效区间、连续动作、站姿质量和可稳定下楼的速度段单列，分数不可同原榜横比。榜首的 `tunnel_eval.json` 把最长连续窗口的实测中间时刻放在第一项，供 T 键使用。F 键的速度指令为 1.8 m/s，T 键为 2.5 m/s，两个窗口要分开看。所有结果均为仿真。
+
+首个按此流程验证的 ctrl_m01 在梁前 3 m 起步、2.5 m/s 指令下，ONNX 和 PyTorch 在 1.01–1.18 秒的 18 个连续按键时刻均通过。换十组起步条件后，距离阈值 96–129 cm 每个点至少 9/10，1.8 m/s 只有 78 cm 这一个达到 9/10 的点。28 cm 站高指令下的 21 cm 带沿楼梯，正下 0.8–1.2 m/s 通过 50/50，倒下 0.9–1.0 m/s 通过 20/20。固定 24 cm、1.5 m/s 正下仍为 0/6。三档静止峰值 1.19、1.25、0.85 cm，带噪声 13 档的最差峰值 8.81 cm。撞击后恢复与更低速隧道仍需改进。
+
+在原 L40 工作区执行以下复核命令。先按下一节设置 `V` 和 `M`，将 `N` 设为已生成的版本。单项报告留在云端，核对已完成的项目后只运行缺项。
+
+~~~bash
+N=ctrl_m01
+"$IR" -B -m "$M.refine" --name "$N" --jobs 2
+"$IR" -B -m "$M.refine" --name "$N" --continue_seed 481793 --stand_s 15
+"$IR" -B -m "$M.handling" --name "$N"
+"$IR" -B -m "$M.handling" --name "$N" --seed 560402 --noise 0.25
+"$IR" -B -m "$M.release" --name "$N" --with-c
+"$IR" -B -m "$M.tunnel_window" --name "$N" --onnx --ticks 60 150 1
+"$IR" -B -m "$M.tunnel_window" --name "$N" --onnx --speed 1.8 --profile confirm --seed 951644 --cm 66 141 3
+"$IR" -B -m "$M.tunnel_window" --name "$N" --onnx --speed 2.5 --profile confirm --seed 951644 --cm 78 180 3
+for sign in 1 -1; do
+  "$IR" -B -m "$M.descent_range" --name "$N" --onnx --directions "$sign" --seed 824993 --repeats 10 --heights .28 --speeds .8 .9 1 1.1 1.2 1.3 1.4 --tag "band_${N}_onnx_824993_$sign"
+done
+"$IR" -B -m "$M.practical" --names "$N"
+~~~
 
 ## 运行位置与状态
 
@@ -30,7 +60,7 @@ if [ ! -e "$V/STOP" ]; then
 fi
 ~~~
 
-用户明确要求结束后，取消同一对话里的定时检查，并在云端该任务目录创建 STOP 标记。管理器不再派新试验，已在执行的任务自然结束。若用户要求立刻停，先逐一核对本任务进程的命令行及目录。不要停止其他用户任务、关闭实例或新租实例。恢复时只在用户明确重新授权后移除该标记。
+用户明确要求结束后，在云端该任务目录创建 STOP 标记。管理器不再派新试验，已在执行的任务自然结束。若用户要求立刻停，先逐一核对本任务进程的命令行及目录。不要停止其他用户任务、关闭实例或新租实例。恢复时只在用户明确重新授权后移除该标记。
 
 ## 导轮触地终止（guide_v1）
 
